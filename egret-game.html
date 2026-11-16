@@ -355,14 +355,21 @@
       background: rgba(8,5,26,.72); font-size: 13px; color: #ffe9a8; letter-spacing: .5px;
     }
     .dmax-share-tpls { display: flex; gap: 8px; }
+    /* R157：切换按钮直接显示两张背景的缩略图，让「背景图可切换」一眼可见。 */
     .dmax-share-tpl {
-      flex: 1; padding: 7px 4px; border-radius: 99px; cursor: pointer;
+      flex: 1; display: flex; align-items: center; gap: 8px; text-align: left;
+      padding: 5px 8px 5px 5px; border-radius: 12px; cursor: pointer;
       border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05);
       color: #c9bde8; font-size: 12px; font-weight: 600;
+    }
+    .dmax-share-tpl img {
+      width: 34px; height: 48px; flex: none; object-fit: cover; object-position: top center;
+      border-radius: 6px; border: 1px solid rgba(255,255,255,.18);
     }
     .dmax-share-tpl.is-active {
       border-color: rgba(251,191,36,.65); background: rgba(251,191,36,.14); color: #ffe9a8;
     }
+    .dmax-share-tpl.is-active img { border-color: rgba(251,191,36,.75); }
     .dmax-share-actions { display: flex; gap: 8px; }
     .dmax-share-actions button {
       flex: 1; padding: 11px 4px; border-radius: 10px; cursor: pointer;
@@ -453,7 +460,7 @@
       <div class="dmax-share-head">
         <div>
           <div class="dmax-share-title">分享战绩海报</div>
-          <div class="dmax-share-sub">保存图片发给朋友，或直接复制链接</div>
+          <div class="dmax-share-sub">选一张背景，保存图片或直接复制链接</div>
         </div>
         <button type="button" id="dmax-share-close" aria-label="关闭">×</button>
       </div>
@@ -462,8 +469,12 @@
         <div id="dmax-share-busy">海报生成中…</div>
       </div>
       <div class="dmax-share-tpls">
-        <button type="button" class="dmax-share-tpl is-active" data-tpl="0">星夜插画</button>
-        <button type="button" class="dmax-share-tpl" data-tpl="1">天空战场</button>
+        <button type="button" class="dmax-share-tpl is-active" data-tpl="0">
+          <img src="assets/generated/share-poster-v1/poster-splash.jpg" alt=""><span>晴空集结</span>
+        </button>
+        <button type="button" class="dmax-share-tpl" data-tpl="1">
+          <img src="assets/generated/share-poster-v1/poster-battle.jpg" alt=""><span>雷夜远征</span>
+        </button>
       </div>
       <div class="dmax-share-actions">
         <button type="button" id="dmax-share-copy">复制链接</button>
@@ -480,9 +491,11 @@
     // 二维码永远指向线上 H5（本地预览时也如此，因为别人扫的是公网地址）。
     // 想换域名只改这一行；归因 query 由 game.js getSharePayload() 提供，保留 R23 分享回执闭环。
     var BASE_URL = 'https://raoshemm.github.io/guaji/egret-game.html';
+    // R157：换成号主提供的即梦二次重绘封面插画（晴空城堡群像 / 雷夜远征群像）。
+    // 源图为 *-source.jpg，随源码仓入库；这里只在运行时加载 750×1334 的成品 jpg。
     var TEMPLATES = [
-      { name: '星夜插画', src: 'assets/generated/share-poster-v1/poster-splash.jpg' },
-      { name: '天空战场', src: 'assets/generated/share-poster-v1/poster-battle.jpg' }
+      { name: '晴空集结', src: 'assets/generated/share-poster-v1/poster-splash.jpg' },
+      { name: '雷夜远征', src: 'assets/generated/share-poster-v1/poster-battle.jpg' }
     ];
     var W = 750, H = 1334;
     var FONT = '"PingFang SC","Microsoft YaHei","Heiti SC",-apple-system,BlinkMacSystemFont,sans-serif';
