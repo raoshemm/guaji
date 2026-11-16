@@ -105,7 +105,11 @@
   var stats = { posted: 0, played: 0, droppedByCooldown: 0, droppedByBudget: 0,
                 droppedByMute: 0, stolen: 0, unknown: 0, rawPlayed: 0 };
 
-  var M = { timer: null, running: false, scene: 'battle', pending: null,
+  // R117：曲库 key 换成 field_1/2/3 + boss_1/2 + defeat，默认场景必须跟着改。
+  // pendingAt / sceneSwitches / lastScene 用于把「场景真的换了」变成可断言的事实，
+  // 号主真机反馈「从挂机到 BOSS 音乐始终没变」正是这条链缺少可验证状态。
+  var M = { timer: null, running: false, scene: 'field_1', pending: null,
+            pendingAt: 0, sceneSwitches: 0, lastScene: 'field_1',
             step: 0, nextTime: 0, intensity: 0.6, switching: false };
 
   // ---------------------------------------------------------------- 上下文与总线
@@ -463,18 +467,22 @@
   function startFallbackMusic() {
     var w = wxApi();
     if (!w || typeof w.createInnerAudioContext !== 'function') return;
-    if (!fallbackMusic) {
-      try { fallbackMusic = w.createInnerAudioContext(); } catch (e) { return; }
+    // R117 接线修复：微信基础库对「同一个 InnerAudioContext 上 stop() → 改 src → play()」
+    // 支持不稳（stop 是异步的，紧接着改 src 常被吞掉）。这正是真机上「场景状态切了、
+    // 音乐却始终没换」的高嫌疑路径。改成销毁旧实例、新建实例再播，彻底绕开。
+    if (fallbackMusic) {
+      try { fallbackMusic.stop(); } catch (e) {}
+      try { fallbackMusic.destroy(); } catch (e2) {}
+      fallbackMusic = null;
     }
+    try { fallbackMusic = w.createInnerAudioContext(); } catch (e3) { return; }
     try {
-      // 换曲必须先 stop：部分基础库在播放中改 src 不会生效
-      fallbackMusic.stop();
       fallbackMusic.src = sampleMusicPath(M.scene);
       fallbackMusic.loop = true;
       fallbackMusic.volume = clamp(S.music * (S.musicMuted ? 0 : 1), 0, 1);
       fallbackMusic.play();
       fallbackMusicPaused = false;
-    } catch (e2) {}
+    } catch (e4) {}
   }
 
   function stopFallbackMusic() {
@@ -485,7 +493,7 @@
 
   // ---------------------------------------------------------------- 音乐调度器
 
-  function musicNote(type, f0, f1, dur, vol, when, dest) {
+  function musicNote(type, f0, f1, dur, vol, when, dest, shape, atk) {
     if (!ctx || typeof ctx.createOscillator !== 'function') return;
     try {
       var o = ctx.createOscillator();
@@ -493,9 +501,26 @@
       o.frequency.setValueAtTime(Math.max(20, f0), when);
       if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), when + dur);
       var g = ctx.createGain();
-      g.gain.setValueAtTime(0, when);
-      g.gain.linearRampToValueAtTime(Math.max(0.0002, vol), when + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      var v = Math.max(0.0002, vol);
+      // R115：pad = 淡入/保持/淡出（重叠成持续和弦层）；soft = 45ms 软起音，
+      // 避免 6ms 硬起音把每个音符都变成一颗「哒」。
+      if (shape === 'pad') {
+        g.gain.setValueAtTime(0, when);
+        g.gain.linearRampToValueAtTime(v, when + Math.min(0.45, dur * 0.25));
+        g.gain.setValueAtTime(v, when + dur * 0.70);
+        g.gain.linearRampToValueAtTime(0, when + dur);
+      } else if (shape === 'soft') {
+        // R118：起音时长改由配方 leadAtk/各层固定值驱动，与离线母版 soft_tone 对齐。
+        // 45ms 固定软起音会把快档旋律糊成一片「呜」，BOSS 的短音头就没了颗粒。
+        var a = Math.max(0.002, Math.min(0.12, atk || Math.min(0.05, dur * 0.15)));
+        g.gain.setValueAtTime(0, when);
+        g.gain.linearRampToValueAtTime(v, when + a);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      } else {
+        g.gain.setValueAtTime(0, when);
+        g.gain.linearRampToValueAtTime(v, when + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      }
       o.connect(g); g.connect(dest);
       o.start(when); o.stop(when + dur + 0.02);
       o.onended = function () {
@@ -537,17 +562,101 @@
   function scheduleMusicStep(sc, step, when) {
     var unit = sc.stepMs / 1000;
     var dest = G.music || G.master;
-    var mel = sc.melody[step % sc.melody.length];
+    var bars = sc.barSteps || BAR_STEPS;
+    var bar = Math.floor(step / bars);
+    var pos = step % bars;
     var intensity = 0.55 + M.intensity * 0.45;
-    musicNote(sc.leadType, mel, mel * 0.995, unit * 0.78, sc.leadVol * intensity, when, dest);
-    if (step % 2 === 0) {
-      var bass = sc.bass[Math.floor(step / 2) % sc.bass.length];
-      musicNote('sine', bass, bass, unit * 1.55, sc.bassVol, when, dest);
+    var gains = sc.barGain || [1];
+    var g = (gains[bar % gains.length] || 1) * intensity;
+    var chords = (sc.chords && sc.chords.length) ? sc.chords : [sc.pad];
+    var chord = chords[bar % chords.length] || [];
+    var root = (sc.bass && sc.bass.length) ? sc.bass[bar % sc.bass.length] : 98;
+    var every = sc.bassEvery || 4;
+    var mel = sc.melody[step % sc.melody.length];
+    var pulsePos = sc.pulsePos || [0, 4];
+    var pluckPos = sc.pluckPos || [2, 6];
+    // R118 ③ 旋律层：短音（0.85~1.45 step）+ 配方起音，节奏型自带休止（0）。
+    //     快档要颗粒感，起音由 sc.leadAtk 决定（挂机 14~18ms，BOSS 8~9ms）。
+    if (mel > 0) {
+      musicNote(sc.leadType, mel, mel, unit * (sc.leadLen || 1.6),
+                sc.leadVol * g, when, dest, 'soft', sc.leadAtk || 0.018);
     }
-    if (step % 4 === 2) {
-      musicNote('sine', mel * 2, mel * 2, Math.min(0.10, unit * 0.6), sc.sparkVol, when, dest);
+    // R117 ① 和弦 stab 层：每小节头一个「短和弦」，不再是贯穿整圈的长垫。
+    //     stabLen（0.45~0.85 小节）与 chordWave（sine / triangle）每首不同，
+    //     是六首之间呼吸感不同、且「快而不糊」的关键。
+    // R120「去嗡嗡」：和弦 stab 改成短促拨击包络（'soft' 而不是 'pad' 的
+    //    淡入/保持/淡出）并大幅缩短。旧的持续三音垫是「老是有一个嗡嗡」的
+    //    第二来源。stabEvery 保留为可调字段，当前全 1 保证首尾等响。
+    if (pos === 0 && bar % (sc.stabEvery || 1) === 0 && chord.length && sc.padVol > 0) {
+      var sd = unit * bars * (sc.stabLen || 0.6);
+      var cw = sc.chordWave || 'sine';
+      for (var p = 0; p < chord.length; p++) {
+        musicNote(cw, chord[p], chord[p], sd, sc.padVol, when, dest, 'soft', 0.010);
+      }
+      // ② 空气层：五音二倍频（0.8~1.2kHz）补清楚度，sine，不碰 4.5kHz 以上
+      if (chord.length > 2 && sc.airVol > 0) {
+        var air = chord[2] * 2.0;
+        musicNote('sine', air, air, sd, sc.airVol, when, dest, 'soft', 0.008);
+      }
+    }
+    if (pos % every === 0) {
+      // R120 头号嗡鸣源：纯 sine 根音 → triangle（有奇次泛音，是「低音音符」
+      //    而非「电流嗡」），时长 0.88→0.45 步、起音 0.10→0.006 变短点。
+      musicNote('triangle', root, root, unit * every * 0.45,
+                sc.bassVol, when, dest, 'soft', 0.006);
+    }
+    // ⑤ R118 脉搏层：挂机 4~6 个 / BOSS 全 8 个（16 分驱动），
+    //    root×2 + triangle，从「低频心跳」变成听得清的鼓点。
+    if (sc.pulseVol > 0 && pulsePos.indexOf(pos) >= 0) {
+      var pf = root * 2.0;
+      musicNote('triangle', pf, pf * 0.78, Math.min(0.22, unit * 0.72),
+                sc.pulseVol * g, when, dest, 'soft', 0.010);
+    }
+    // ⑥ 拨弦层：位置每首不同（pluckPos），triangle 倍频补 1~4.5kHz。
+    if (sc.pluckVol > 0 && pluckPos.indexOf(pos) >= 0) {
+      var cf = (chord[(pos + 1) % chord.length] || 440) * 2.0;
+      musicNote('triangle', cf, cf, Math.min(0.26, unit * 0.85),
+                sc.pluckVol * g, when, dest, 'soft', 0.006);
+    }
+    // ⑦ R118 亮颗粒层：每个旋律音带一颗 sine 二倍频（1.2~2.6kHz），
+    //    5~6 次/小节，把 1kHz 以上从 R117 的 0.7% 补到可听见。
+    //    7kHz 噪声 hat 仍然全 0 —— R99「刺」的元凶不复辟。
+    if (sc.sparkVol > 0 && mel > 0) {
+      musicNote('sine', mel * 2, mel * 2, Math.min(0.18, unit * 0.5),
+                sc.sparkVol, when, dest, 'soft', 0.010);
     }
     if (sc.hat > 0 && step % 2 === 1) musicHat(sc.hat * intensity, when, dest);
+  }
+
+  function commitScene(scene) {
+    // 唯一的换曲落点：状态、计数、降级实例重播一次做完，任何路径都不会漏。
+    M.scene = scene; M.step = 0;
+    M.pending = null; M.switching = false;
+    M.lastScene = scene; M.sceneSwitches++;
+    if (mode === 'sample' && M.running) startFallbackMusic();
+  }
+
+  // R117：换曲由「请求本身」调度，不再挂在 tick 的前瞻窗口上。
+  // tick 的 while 只在 nextTime 落进 150ms horizon 时才进得去（约 0.2s 一次窗口），
+  // 音频上下文一挂起就永远进不去 —— 这正是真机「BOSS 出来了音乐没变」的根因。
+  // 现在 130ms 后淡出、90ms 后落定，合计 220ms 内必定完成，与音频时钟解耦。
+  var switchTimer = null;
+  function scheduleSwitch() {
+    if (switchTimer) { clearTimeout(switchTimer); switchTimer = null; }
+    switchTimer = setTimeout(function () {
+      switchTimer = null;
+      if (!M.running || !M.pending || M.switching) return;
+      var next = M.pending;
+      M.switching = true;
+      fade = 0;
+      ramp(G.music.gain, 0, 0.06);
+      setTimeout(function () {
+        commitScene(next);
+        if (ctx) M.nextTime = ctx.currentTime + 0.08;
+        fade = 1;
+        applyBusGain('music');
+      }, 90);
+    }, 130);
   }
 
   function tick() {
@@ -557,25 +666,10 @@
     var horizon = ctx.currentTime + LOOKAHEAD_MS / 1000;
     var guard = 0;
     while (M.nextTime < horizon && guard++ < 16) {
-      if (M.pending && !M.switching && M.step % BAR_STEPS === 0) {
-        // 小节边界：先淡出，切换曲目，再淡入；不重建定时器、不叠音轨
-        M.switching = true;
-        var next = M.pending;
-        fade = 0;
-        ramp(G.music.gain, 0, 0.12);
-        setTimeout(function () {
-          M.scene = next; M.pending = null; M.step = 0; M.switching = false;
-          M.nextTime = ctx.currentTime + 0.10;
-          fade = 1;
-          applyBusGain('music');
-        }, 140);
-        break;
-      }
-      var sc = CFG.music[M.scene] || CFG.music.battle;
+      var sc = CFG.music[M.scene] || CFG.music.field_1;
       scheduleMusicStep(sc, M.step, M.nextTime);
       M.step++;
       M.nextTime += sc.stepMs / 1000;
-      if (M.switching) break;
     }
   }
 
@@ -737,19 +831,26 @@
     stopMusic: function () {
       M.running = false;
       if (M.timer) { clearInterval(M.timer); M.timer = null; }
+      if (switchTimer) { clearTimeout(switchTimer); switchTimer = null; }
+      M.pending = null; M.switching = false;
       stopFallbackMusic();
       return true;
     },
 
-    /** 场景切换，小节边界生效；传 immediate=true 可立即切（首启动用）。 */
+    /** 场景切换：webaudio 在小节边界（最多 220ms）淡入淡出；降级后端立即重建实例。
+     *  scene 必须是 CFG.music 里的真实曲 key（field_1 / boss_1 / defeat ...）；
+     *  语义名 battle / boss / quiet / clear 由 install.js 做章节映射后传入。 */
     setMusicScene: function (scene, immediate) {
       if (!CFG.music[scene] || scene === M.scene) return false;
-      if (!M.running || immediate || mode !== 'webaudio') {
-        M.scene = scene; M.step = 0;
-        if (mode === 'sample' && M.running) startFallbackMusic();
+      if (!M.running || immediate || mode !== 'webaudio' ||
+          (ctx && ctx.state !== 'running')) {
+        commitScene(scene);
         return true;
       }
+      if (M.pending === scene) return true;
       M.pending = scene;
+      M.pendingAt = nowMs();
+      scheduleSwitch();
       return true;
     },
 
@@ -799,6 +900,11 @@
       o.musicScene = M.scene;
       o.musicPending = M.pending;
       o.musicRunning = M.running;
+      o.musicSceneSwitches = M.sceneSwitches;
+      o.musicLastScene = M.lastScene;
+      // R123：把音乐强度也暴露成可断言状态 —— 死亡会压到 0.20、复活
+      // startBgm 必须恢复到章节正常值，否则「音乐重新开始」会带着错误力度。
+      o.musicIntensity = M.intensity;
       o.activeVoices = voices.length;
       o.duckDb = duck.db;
       return o;

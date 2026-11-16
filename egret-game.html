@@ -9,12 +9,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
-  <title>DMAX挂机英雄-egret版</title>
-  <!-- 网页小角标：深紫背景 + 字母 D -->
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0820'/%3E%3Ctext x='16' y='24' font-size='22' font-weight='bold' text-anchor='middle' font-family='Arial,sans-serif' fill='%23fbbf24'%3ED%3C/text%3E%3C/svg%3E">
-  <link rel="shortcut icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0820'/%3E%3Ctext x='16' y='24' font-size='22' font-weight='bold' text-anchor='middle' font-family='Arial,sans-serif' fill='%23fbbf24'%3ED%3C/text%3E%3C/svg%3E">
+  <!-- R113：页面标题由 GAME_TITLE 单一真值动态写入；这里只留无 JS 时的兜底。 -->
+  <title>萌宠守卫挂机</title>
+  <!-- 网页小角标：深紫底 + 金色四角星（与加载封面、品牌牌匾的星芒同一符号，不含任何文字） -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0820'/%3E%3Cpath d='M16 3 L19 13 L29 16 L19 19 L16 29 L13 19 L3 16 L13 13 Z' fill='%23fbbf24'/%3E%3C/svg%3E">
+  <link rel="shortcut icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0820'/%3E%3Cpath d='M16 3 L19 13 L29 16 L19 19 L16 29 L13 19 L3 16 L13 13 Z' fill='%23fbbf24'/%3E%3C/svg%3E">
   <!-- iOS 桌面图标 -->
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='36' fill='%230a0820'/%3E%3Ctext x='90' y='130' font-size='120' font-weight='bold' text-anchor='middle' font-family='Arial,sans-serif' fill='%23fbbf24'%3ED%3C/text%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='36' fill='%230a0820'/%3E%3Cpath d='M90 18 L104 76 L162 90 L104 104 L90 162 L76 104 L18 90 L76 76 Z' fill='%23fbbf24'/%3E%3C/svg%3E">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     /*
@@ -74,49 +75,116 @@
     }
 
     /*
-     * 首次进入的加载进度卡片。
-     * preloadGameImages() 在 egret.runEgret() 之前跑完，91 张素材（R 批次优化后约 7MB）下载期间
-     * canvas 尚未建立、game.js 里的 Egret 启动遮罩根本不存在，纯 DOM 层是唯一能覆盖
-     * 这段时间的载体。纯 CSS + 原生 setTimeout，不依赖 Egret Tween / rAF（§12 事故）。
+     * R113 加载封面（备案合规版）。
+     * 底图由仓库既有的天空遗迹背景 + Q 版法师 + 糖果萌宠合成（scripts/makeBootCover.py），
+     * 图里 **不含任何文字**：游戏名 / 《健康游戏忠告》全部由 GAME_TITLE /
+     * GAME_HEALTH_NOTICE 从代码写入，避免「图里写死名字」导致备案名改一处漏一处。
+     * 上下分区把中间留给角色，底部深色区承载进度与合规文案。
+     * 纯 CSS + 原生 setTimeout，不依赖 Egret Tween / rAF（§12 事故）。
      */
-    #boot-loading {
-      position: fixed; inset: 0; z-index: 1000;
-      display: flex; align-items: center; justify-content: center;
-      background: radial-gradient(circle at 50% 32%, #2b2352 0%, #1a1a2e 58%, #0d0b1c 100%);
+    #boot-loading, #start-screen {
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
       color: #f4d789;
+    }
+    #boot-loading {
+      position: fixed; inset: 0; z-index: 1000;
+      /* R139：号主新图的备案名左右几乎顶边（占 93% 宽），cover 在 20:9 以上
+         的超长屏会左右裁掉「机」字。改按元素尺寸铺满（比例接近，拉伸 <5%
+         肉眼不可辨），配合母版上下 9% 的深色安全边，两端都永不裁左右。 */
+      background: #0b071f url('assets/image2-brand/loading-cover/boot-cover.jpg') center center / 100% 100% no-repeat;
       opacity: 1;
       transition: opacity 260ms ease;
       pointer-events: none;
     }
     #boot-loading.is-hidden { opacity: 0; }
     #boot-loading.is-error { pointer-events: auto; cursor: pointer; }
-    #boot-loading.is-error .sub { color: #ffb4a8; }
-    #boot-loading .card { width: min(300px, 78vw); text-align: center; }
-    #boot-loading .badge {
-      width: 64px; height: 64px; line-height: 64px; margin: 0 auto 18px;
-      border-radius: 16px; background: #0a0820; color: #fbbf24;
-      font-size: 38px; font-weight: 700; box-shadow: 0 8px 30px rgba(0,0,0,.45);
+    #boot-loading.is-error .cover-sub { color: #ffb4a8; }
+
+    .cover-top {
+      position: absolute; left: 0; right: 0; top: 15%;
+      padding: 0 22px; text-align: center;
     }
-    #boot-loading .title { font-size: 19px; letter-spacing: 3px; font-weight: 600; }
-    #boot-loading .sub {
-      margin: 12px 0 20px; min-height: 20px;
-      font-size: 13px; line-height: 1.5; color: #cfc6e8;
-      word-break: break-all;
+    /* R138 订正（号主「名字我已经写好了」）：封面母版自带号主核对过备案名的木牌，
+       加载层不再重复画徽章与代码标题，否则 0.185H 徽章 / 0.255H 代码标题会与
+       0.14H~0.25H 木牌名字叠成双标题。DOM 节点与 GAME_TITLE 注入链全部保留
+       （R113 门禁不变），只是不显示；开始界面 #start-screen 的标题不受影响。 */
+    /* R139 订正（号主「代码写的文字清晰度那么差」「几行字底的背景加点透明度」）：
+       ① 小字胶囊 / 进度文字 / 忠告 / 版本号统一上调字号与字重（600）；
+       ② 去掉 3px 模糊 text-shadow —— 黑底白字叠黑晕正是笔画发虚的主因，
+          改成 1px 硬阴影只做边缘隔离，不糊笔画；
+       ③ 背板 0.90→0.58、胶囊 0.74→0.55、进度条底 0.78→0.66，透出底图；
+       ④ 图内备案名上移到 0.11~0.22H，加载副标题容器 27%→22% 让开大法师帽尖。
+       底图底部压暗已在 scripts/_r137_boot_cover.py R139 同步加强。 */
+    #boot-loading .cover-badge, #boot-loading .cover-title { display: none; }
+    #boot-loading .cover-top { top: 22%; }
+    .cover-badge {
+      width: 64px; height: 64px; line-height: 64px; margin: 0 auto 14px;
+      border-radius: 20px; background: rgba(10,8,32,.86); color: #fbbf24;
+      font-size: 34px; font-weight: 800;
+      border: 1px solid rgba(251,191,36,.55);
+      box-shadow: 0 8px 30px rgba(0,0,0,.55), 0 0 30px rgba(251,191,36,.22);
     }
-    #boot-loading .track {
-      height: 8px; border-radius: 99px; overflow: hidden;
-      background: rgba(255,255,255,.12);
+    .cover-title {
+      /* R136：号主要「有冲击力的字体」。字号 29→34、三层描边 + 金属高光。
+         实拍复核：40px 在 375 宽屏会贴到右缘裁字，34px 下 6 字 ≈ 228px，
+         在 327px 安全宽内稳稳居中，冲击力靠描边与高光而不是硬撑字号。 */
+      font-size: 34px; font-weight: 900; letter-spacing: 4px; color: #fff6d2;
+      text-shadow: 0 3px 0 #6b3d00, 0 6px 0 #3d2100,
+        -2px -2px 0 rgba(251,191,36,.85), 2px 2px 0 rgba(251,191,36,.85),
+        0 0 22px rgba(251,191,36,.95), 0 6px 30px rgba(10,6,30,.98);
+      word-break: keep-all;
     }
-    #boot-loading .fill {
+    .cover-sub {
+      /* R137：新封面标题区是亮金色光束，纯 text-shadow 压不住白字，加半透明胶囊底。
+         R139：胶囊 0.74→0.55，字 14→15/600、纯白，去掉模糊阴影。 */
+      display: inline-block; padding: 4px 14px; border-radius: 99px;
+      background: rgba(6,3,18,.55); border: 1px solid rgba(255,255,255,.12);
+      margin-top: 12px; min-height: 22px;
+      font-size: 15px; font-weight: 600; line-height: 1.5; color: #ffffff;
+      text-shadow: 0 1px 0 rgba(4,2,14,.9); word-break: break-all;
+    }
+    .cover-bottom {
+      position: absolute; left: 0; right: 0;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      padding: 0 24px; text-align: center;
+    }
+    .cover-track {
+      height: 11px; border-radius: 99px; overflow: hidden;
+      background: rgba(8,5,24,.66); border: 1px solid rgba(251,191,36,.34);
+    }
+    .cover-fill {
       height: 100%; width: 0%; border-radius: 99px;
-      background: linear-gradient(90deg, #fbbf24, #7be8b7);
+      background: linear-gradient(90deg, #7be8b7, #fbbf24 55%, #c7a7ff);
       transition: width 200ms ease;
     }
-    #boot-loading .meta {
-      display: flex; justify-content: space-between; margin-top: 10px;
-      font-size: 12px; color: #9a90bb;
+    .cover-meta {
+      display: flex; justify-content: space-between; margin-top: 9px;
+      font-size: 14px; font-weight: 600; color: #f1e9ff;
+      text-shadow: 0 1px 0 rgba(4,2,14,.9);
     }
+    /* 备案硬要求：游戏开始画面显著位置全文登载《健康游戏忠告》。
+       四句按句号两两分成两行由 JS 写入；固定 nowrap。
+       R136：号主反馈这些字「不太清楚」，9.5px→13px、背板 .72→.90。
+       实拍复核：原来 4 句挤成 2 行（每行 28 字），放大后 336px 超出 315px
+       可用宽被裁；现在改成一句一行（每行 14 字 ≈ 182px），字号反而能更大。 */
+    .cover-notice {
+      /* R139：背板 0.90→0.58（号主「底稍微加点透明度」），细亮边代替粗白边；
+         字 13→15/600 纯白、模糊阴影改 1px 硬阴影，笔画不再发灰发虚。 */
+      margin-top: 13px; padding: 10px 6px; border-radius: 10px;
+      background: rgba(6,3,18,.58); border: 1px solid rgba(255,255,255,.12);
+      font-size: 15px; font-weight: 600; line-height: 1.5;
+      color: #ffffff; letter-spacing: .2px;
+      overflow: hidden; word-break: break-all;
+      text-shadow: 0 1px 0 rgba(4,2,14,.95);
+    }
+    .cover-notice > div { white-space: nowrap; }
+    .cover-bottom .build-pill { margin: 8px 0 0; }
+    .cover-legal {
+      margin-top: 6px; font-size: 12px; font-weight: 600; color: #f3ecff;
+      word-break: break-all; overflow-wrap: anywhere;
+      text-shadow: 0 1px 0 rgba(4,2,14,.9);
+    }
+    .cover-legal:empty { display: none; }
 
     /*
      * 开始界面（标题屏）：加载卡片淡出后出现，是独立的一层，便于单点回退。
@@ -127,9 +195,8 @@
     #start-screen {
       position: fixed; inset: 0; z-index: 990;
       display: flex; align-items: center; justify-content: center;
-      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-      color: #f4d789;
-      background: rgba(9, 7, 22, .62);
+      background: linear-gradient(rgba(9,7,22,.58), rgba(9,7,22,.76)),
+                  url('assets/image2-brand/loading-cover/boot-cover.jpg') center center / 100% 100% no-repeat;
       -webkit-backdrop-filter: blur(7px) saturate(120%);
       backdrop-filter: blur(7px) saturate(120%);
       opacity: 0;
@@ -150,13 +217,9 @@
       transition: transform 320ms cubic-bezier(.2,.8,.3,1);
     }
     #start-screen.is-ready .panel { transform: translateY(0) scale(1); }
-    #start-screen .badge {
-      width: 70px; height: 70px; line-height: 70px; margin: 0 auto 14px;
-      border-radius: 18px; background: #0a0820; color: #fbbf24;
-      font-size: 42px; font-weight: 700;
-      box-shadow: 0 0 0 1px rgba(251,191,36,.28), 0 10px 34px rgba(0,0,0,.5), 0 0 34px rgba(251,191,36,.18);
-    }
-    #start-screen .title { font-size: 22px; letter-spacing: 4px; font-weight: 600; }
+    /* R113：徽章与标题改用 .cover-badge / .cover-title 共用类，文字由 GAME_TITLE 注入。 */
+    #start-screen .panel { padding-bottom: 18px; }
+    #start-screen .cover-notice { margin-top: 0; }
     #start-screen .tagline { margin-top: 6px; font-size: 12px; color: #b9aede; letter-spacing: 1px; }
     #start-screen .divider {
       height: 1px; margin: 16px 0;
@@ -184,6 +247,8 @@
     }
     #start-screen .hint { margin-top: 10px; font-size: 11px; color: #9a90bb; line-height: 1.6; }
     #start-screen .ver { margin-top: 8px; font-size: 10px; color: #8d84a8; letter-spacing: .5px; word-break: break-all; }
+    #start-screen .privacy-btn { margin-top: 6px; background: none; border: 0; color: #b9aede; font-size: 11px; text-decoration: underline; cursor: pointer; padding: 2px 6px; }
+    #start-screen .privacy-btn:active { opacity: .7; }
 
     /*
      * 版本号可见化（用户 2026-11-06 指令：版本号要在上面显示、界面上也显示、加载时也要看出来）。
@@ -192,12 +257,15 @@
      */
     .build-pill {
       display: inline-block; margin: 0 0 12px; padding: 3px 11px;
-      font-size: 10px; line-height: 1.5; letter-spacing: .4px;
-      color: #ffd76a; background: rgba(251,191,36,.10);
+      font-size: 12px; font-weight: 600; line-height: 1.5; letter-spacing: .4px;
+      color: #ffe19a; background: rgba(251,191,36,.10);
       border: 1px solid rgba(251,191,36,.42); border-radius: 99px;
       word-break: break-all; max-width: 100%;
     }
-    #boot-loading .note { margin-top: 7px; font-size: 11px; color: #7f769f; letter-spacing: .3px; }
+    #boot-loading .note {
+      margin-top: 7px; font-size: 10px; color: #c3b9dd; letter-spacing: .3px;
+      word-break: break-all; overflow-wrap: anywhere;
+    }
     #build-tag {
       /* 游戏内常驻角标：HUD 顶部这一行已被「玩家名 / 称号」占满，
          所以这里退成水印：8px、无描边、低透明度、贴最右上角，
@@ -217,29 +285,39 @@
   <!-- 游戏内常驻版本角标：z-index 900 < 开始界面 990 < 加载卡片 1000，
        所以加载 / 开始阶段由卡片内胶囊显示，进入游戏后由本角标接管。 -->
   <div id="build-tag">本地版本</div>
+  <!-- R113 加载封面：底图无文字，名字 / 忠告 / 备案信息全部由下方 GAME_TITLE 一组常量注入。 -->
   <div id="boot-loading" role="status" aria-live="polite">
-    <div class="card">
+    <div class="cover-top">
+      <div class="cover-badge" id="boot-badge"></div>
+      <div class="cover-title" id="boot-title"></div>
+      <div class="cover-sub" id="boot-sub">正在准备游戏…</div>
+    </div>
+    <div class="cover-bottom">
+      <div class="cover-track"><div class="cover-fill" id="boot-fill"></div></div>
+      <div class="cover-meta"><span id="boot-pct">0%</span><span id="boot-count">载入中</span></div>
+      <div class="cover-notice" id="boot-notice"></div>
+      <div class="cover-legal" id="boot-legal"></div>
+      <div class="note" id="boot-note">正在读取本版素材清单…</div>
       <div class="build-pill" id="boot-build">本地版本</div>
-      <div class="badge">D</div>
-      <div class="title">DMAX 挂机英雄</div>
-      <div class="sub" id="boot-sub">正在准备游戏…</div>
-      <div class="track"><div class="fill" id="boot-fill"></div></div>
-      <div class="meta"><span id="boot-pct">0%</span><span id="boot-count">载入中</span></div>
-      <div class="note" id="boot-note">正在读取本版资源清单…</div>
     </div>
   </div>
   <div id="start-screen" role="dialog" aria-label="开始界面" aria-live="polite">
     <div class="panel">
       <div class="build-pill" id="start-build">本地版本</div>
-      <div class="badge">D</div>
-      <div class="title">DMAX 挂机英雄</div>
+      <div class="cover-badge" id="start-badge"></div>
+      <div class="cover-title" id="start-title"></div>
       <div class="tagline">挂机不停，冒险继续</div>
       <div class="divider"></div>
       <div id="start-summary"></div>
       <div class="divider"></div>
       <button type="button" class="btn" id="start-btn">开始冒险</button>
       <div class="hint">点击进入并开启音效 · 6 秒后自动进入</div>
+      <button type="button" class="privacy-btn" id="privacy-btn">隐私保护指引</button>
       <div class="ver" id="start-version"></div>
+    </div>
+    <div class="cover-bottom">
+      <div class="cover-notice" id="start-notice"></div>
+      <div class="cover-legal" id="start-legal"></div>
     </div>
   </div>
   <!--
@@ -296,12 +374,37 @@
     })();
   </script>
   <script>
+    // ===== R113 游戏名与备案文案：全项目唯一真值 =====
+    // MP 后台备案名 / 软著 / 自审报告必须与此逐字一致。改名字只改 GAME_TITLE 这一行：
+    // H5 两屏、game.js 内文案、微信小游戏启动封面（构建期读本行注入）全部跟着变。
+    // 忠告全文为新闻出版总署《关于在游戏出版物中登载〈健康游戏忠告〉的通知》规定文本，
+    // 备案上线要求「游戏开始画面显著位置全文登载」，不得删改、不得只写半句。
+    var GAME_TITLE = '萌宠守卫挂机';
+    var GAME_HEALTH_NOTICE = '抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。';
+    var GAME_FILING_NO = '';   // 号主拿到备案编号后填这里，空则不显示（严禁编造）
+    var GAME_AGE_RATING = '';  // 号主在 MP 后台设置适龄提示后填这里，空则不显示（平台启动页也会统一展示）
+    window.DMAX_GAME_TITLE = GAME_TITLE;
+    window.DMAX_GAME_HEALTH_NOTICE = GAME_HEALTH_NOTICE;
+    window.DMAX_GAME_FILING_NO = GAME_FILING_NO;
+    window.DMAX_GAME_AGE_RATING = GAME_AGE_RATING;
+    document.title = GAME_TITLE;
+
     var statusEl = document.getElementById('status');
     var container = document.getElementById('game-container');
     // 版本号同时是 game.js / 所有图片的 cache-buster（game.js 里的 ASSET_VERSION 取此值）。
     // 约定：任何 game.js 或图片内容变更都必须 bump 这个值，否则用户会拿到 10 分钟缓存里的旧文件。
-    var BUILD_VERSION = 'gameplay-20261113-r107-1';
+    var BUILD_VERSION = 'gameplay-20261115-r139-1';
     window.DMAX_GAME_VERSION = BUILD_VERSION;
+    // ===== R145：加载封面最小停留（号主「封面好看，稍微延迟几秒，首页文字要让用户看清」）=====
+    // 备案硬要求「游戏开始画面显著位置全文登载《健康游戏忠告》+ 备案编号 + 适龄提示」，
+    // 分包命中缓存时封面只闪 200~300ms，忠告四行根本来不及读，等于没登载清楚。
+    // 这里设的是「最小停留」而不是固定 sleep：脚本 / 素材本身就加载超过 3 秒的弱网机
+    // 一秒都不多等（官方《提升游戏启动速度》明确要求启动越短越好，不叠加延迟）。
+    // 单一真值：微信端由 buildEgretWxgame.js 构建期读本行注入，两端永远同值。
+    var DMAX_BOOT_DWELL_MS = 3000;
+    var DMAX_BOOT_SHOWN_AT = Date.now();
+    window.DMAX_BOOT_DWELL_MS = DMAX_BOOT_DWELL_MS;
+    window.DMAX_BOOT_SHOWN_AT = DMAX_BOOT_SHOWN_AT;
     var scripts = [
       'lib/egret/egret.min.js',
       'lib/egret/egret.web.min.js',
@@ -360,6 +463,13 @@
     var bootErrPoll = null;
     var bootNote = document.getElementById('boot-note');
     window.DMAX_BOOT_STATE = 'loading';
+    // R146：封面最小可见时长的计时起点（与微信产物同口径，见 game.js
+    // DMAX_BOOT_MIN_TOTAL_MS 注释里对微信官方规定 / 运营规范的核实结论）。
+    if (!window.__dmaxBootStartAt) window.__dmaxBootStartAt = Date.now();
+    // H5 走 DOM 封面，没有「引擎接管 canvas 会清屏」的问题。
+    // R148：与微信端同一口径 —— 从「加载完成」这一刻起固定停 3s，不再拿加载耗时抵扣
+    // （抵扣版在快包上只剩几百毫秒，等于没延迟）。
+    var H5_BOOT_HOLD_MS = 3000;
 
     // ===== 版本号三处可见（加载卡片 / 开始界面 / 游戏内角标）=====
     // 短标签由 BUILD_VERSION 自动推导（去掉 gameplay- 前缀），不手写、不会与版本串漂移。
@@ -386,6 +496,42 @@
       }
     })();
 
+    // R113：名字 / 徽章 / 合规文案只从上面的常量写入，DOM 里不留第二份字面量。
+    // 备案编号与适龄等级在号主拿到前保持为空，宁可不显示也绝不编造。
+    (function () {
+      var legal = [];
+      if (GAME_FILING_NO) legal.push('备案编号：' + GAME_FILING_NO);
+      if (GAME_AGE_RATING) legal.push('适龄提示：' + GAME_AGE_RATING);
+      var legalText = legal.join('　·　');
+      ['boot-title', 'start-title'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = GAME_TITLE;
+      });
+      ['boot-badge', 'start-badge'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = GAME_TITLE.charAt(0);
+      });
+      // R136：一句一行（4 行 ×14 字），逐字取自真值、不缩写不改标点。
+      // 两两合并成 28 字长行时字号一放大就会被裁，这是号主看到「字不清楚」的根源。
+      var noticeRows = GAME_HEALTH_NOTICE.split('。').filter(Boolean).map(function (s) {
+        return s + '。';
+      });
+      ['boot-notice', 'start-notice'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        while (el.firstChild) el.removeChild(el.firstChild);
+        noticeRows.forEach(function (line) {
+          var row = document.createElement('div');
+          row.textContent = line;
+          el.appendChild(row);
+        });
+      });
+      ['boot-legal', 'start-legal'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = legalText;
+      });
+    })();
+
     // ===== 开始界面（标题屏）=====
     // 独立 DOM 层：加载卡片淡出 → 本层淡入 → 用户点击（或 6s 兜底）→ 收起。
     // 不读改写本存档、不暂停任何游戏定时器；所有异步收起都走原生 setTimeout。
@@ -393,6 +539,31 @@
     var startEl = document.getElementById('start-screen');
     var startAutoTimer = null;
     var startDismissed = false;
+
+    // R126 合规代码侧：号主明确「初期还开不了流量主」，本轮不接任何广告位；
+    // 但好友榜用了微信朋友关系数据，玩家必须能查到平台隐私保护指引。
+    // R147：平台指引要 MP 后台声明并审核通过后才存在，旧代码没传 fail 回调，
+    // 未配置时点击完全无反应。现在 fail 也把「为什么打不开 + 本游戏怎么处理数据」
+    // 如实写进开始页提示行，H5 下同样给完整说明，绝不静默。
+    var privacyBtn = document.getElementById('privacy-btn');
+    if (privacyBtn) {
+      privacyBtn.addEventListener('click', function (evPrivacy) {
+        evPrivacy.preventDefault(); evPrivacy.stopPropagation();
+        var hintEl = document.querySelector('#start-screen .hint');
+        var localNote = '进度、设置只存本机；好友榜授权仅用于展示微信头像昵称与分数。不读取手机号/位置/相册/麦克风。';
+        try {
+          if (typeof wx !== 'undefined' && wx && typeof wx.openPrivacyContract === 'function') {
+            wx.openPrivacyContract({
+              fail: function() {
+                if (hintEl) hintEl.textContent = '官方指引暂未发布（MP 后台声明未通过审核）。' + localNote;
+              }
+            });
+            return;
+          }
+        } catch (ePrivacy) {}
+        if (hintEl) hintEl.textContent = localNote + '完整《小程序隐私保护指引》在微信小游戏内查看。';
+      });
+    }
     window.DMAX_START_STATE = 'idle';
     window.DMAX_START_AUTOMS = START_AUTO_MS;
 
@@ -504,6 +675,12 @@
         else if (/^加载\s/.test(text || '')) bootCount.textContent = '引擎脚本';
         else if (/重试/.test(text || '')) bootCount.textContent = '正在重试';
       }
+      // R113：命中缓存时加载层可能在 15ms 采样窗内就收起，只采到初始文案。
+      // 引擎脚本一就绪就把 game.js 里的真实素材张数写进 note（不手写数字），
+      // 保证首屏任何时刻显示的都是素材信息、不会和版本号混在一起。
+      if (bootNote && typeof window !== 'undefined' && window.DMAX_PRELOAD_ASSETS) {
+        bootNote.textContent = '本版共 ' + window.DMAX_PRELOAD_ASSETS.length + ' 项素材';
+      }
     }
 
     function showBootError(msg) {
@@ -521,29 +698,51 @@
 
     function hideBootLoading(skipStart) {
       if (bootDone || !bootEl) return;
-      setBootLoading('准备完成', 100);
+      // R148：加载完成态文案（号主要「加载完成进入游戏」这一句，且封面上的
+      // 进度条 / 百分比 / 素材张数 / 忠告 / 版本一个都不许消失）。
+      setBootLoading('加载完成 · 正在进入游戏…', 100);
       bootDone = true;
       window.DMAX_BOOT_STATE = 'hidden';
-      // 加载卡片开始淡出时就把开始界面铺好：z-index 更低，视觉上是一次连续交叉淡入。
-      // 60s 硬兜底走 skipStart=true，此时游戏可能尚未就绪，不该再盖一层标题屏。
-      if (!skipStart) showStartScreen();
       try { clearTimeout(bootGuardTimer); } catch (e) {}
       try { clearInterval(bootErrPoll); } catch (e) {}
-      // 纯原生 setTimeout 兜底：不依赖 Egret Tween / rAF / 任何游戏回调（§6 红线 9、§12 教训）
-      setTimeout(function() {
-        if (!bootEl) return;
-        bootEl.className = 'is-hidden';
+      // R146/R148：加载完成后再固定停 3s（号主「稍微延迟个几秒」），停留期间
+      // 玩家点一下（1s 后）即可跳过：运营规范禁止强制停留 / 无法关闭。
+      var dwell = H5_BOOT_HOLD_MS;
+      var started = false;
+      var begin = function() {
+        if (started) return;
+        started = true;
+        // 纯原生 setTimeout 兜底：不依赖 Egret Tween / rAF / 任何游戏回调（§6 红线 9、§12 教训）
         setTimeout(function() {
-          if (bootEl && bootEl.parentNode) bootEl.parentNode.removeChild(bootEl);
-          window.__dmaxBootLoadingRemoved = true;
-        }, 320);
-      }, 160);
+          if (!bootEl) return;
+          bootEl.className = 'is-hidden';
+          setTimeout(function() {
+            if (bootEl && bootEl.parentNode) bootEl.parentNode.removeChild(bootEl);
+            window.__dmaxBootLoadingRemoved = true;
+          }, 320);
+        }, 160);
+        // R148：开始界面等卡片淡出（160 + 260ms）之后再铺。
+        // 两层背景是同一张 boot-cover.jpg，所以画面是连续的；但忠告文字两层的排版不同，
+        // 交叉淡入会叠成「两行淡字压在正常文字下面」的重影（实拍 shots-r148 抓到）。
+        // 先撤字、后上字，观感更干净，也不再让 6s 自动兜底被停留时间吃掉。
+        if (!skipStart) setTimeout(showStartScreen, 160 + 260);
+      };
+      if (dwell > 0 && !skipStart) {
+        var skipFrom = Date.now();
+        bootEl.addEventListener('click', function() {
+          if (Date.now() - skipFrom < 1000) return;
+          begin();
+        });
+        setTimeout(function() { begin(); }, dwell);
+      } else {
+        begin();
+      }
     }
 
     window.DMAX_HIDE_LOADING = function() {
       hideBootLoading();
       // 二次兜底：若 Main 的启动遮罩仍在（iframe / 后台标签节流导致 tween 未跑），
-      // 直接再触发一次隐藏，避免永久停在「构建首帧中...」。
+      // 直接再触发一次隐藏，避免启动遮罩永久盖住游戏画面（R144 后层内无文字）。
       try {
         var m = window.__dmaxMain;
         if (m && typeof m.hideBootOverlay === 'function') m.hideBootOverlay();
@@ -604,7 +803,7 @@
       (window.DMAX_CRITICAL_ASSETS || []).forEach(function(src) { critical[src] = true; });
       var total = assets.length;
       // 把「素材张数」写在卡片上，避免把 91 项误当成版本号 / 误以为没更新。
-      if (bootNote) bootNote.textContent = '本版共 ' + total + ' 项素材 · 版本 ' + BUILD_LABEL;
+      // R113：完整版本串已在底部版本胶囊里，这里只报素材张数，避免长串贴到右边缘。\n      if (bootNote) bootNote.textContent = '本版共 ' + total + ' 项素材';
       var doneCount = 0;
       var index = 0;
       var active = 0;
