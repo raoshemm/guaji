@@ -251,6 +251,36 @@
     #start-screen .privacy-btn:active { opacity: .7; }
 
     /*
+     * R155（号主「加载完后又弹出了这个开始冒险，没有意义，去掉吧」）：
+     * 开始界面 DOM 保留，是因为 game.js 的 hasH5StartScreen() / R74「标题屏没收起不许演」
+     * 契约依赖它存在；但界面永久不显示，JS 侧改为加载层淡出后立即以 auto 收起，
+     * 不再等点击、不再等 6s 兜底。
+     * 合规不降级：《健康游戏忠告》四句与备案信息仍由加载画面 #boot-notice /
+     * #boot-legal 在 3s 完成态里全文登载；隐私保护指引入口在设置页（R147）仍在。
+     */
+    #start-screen { display: none; }
+
+    /*
+     * R155（号主「在线版本的加载页面怎么变成全屏横屏了？没有自适应」）：
+     * 加载层与开始界面原本是 position:fixed; inset:0，铺满整个视口；而 #game-container
+     * 在横屏 / 宽桌面已锁 9:16 竖框。于是宽屏下 1125×2436 的竖版封面被
+     * background-size:100% 100% 拉成 1.6 比例的横屏，人物 / 备案名变形、进度条横跨全屏，
+     * 且「加载页 → 游戏页」切换时宽度从 100vw 突然跳到 450px。
+     * 修法：只在与 #game-container 相同的 media 条件下，把这两层收到**同一尺寸的居中竖框**。
+     * 竖屏手机不进这条 media，R137 / R139 / R148 的全屏封面、忠告、进度条与停留逻辑一字未动。
+     */
+    @media (orientation: landscape), (hover: hover) and (pointer: fine) and (min-width: 600px) {
+      #boot-loading, #start-screen {
+        top: 50%; right: auto; bottom: auto; left: 50%;
+        transform: translate(-50%, -50%);
+        width: min(100vw, calc(min(880px, 100dvh) * 9 / 16));
+        height: min(880px, 100dvh, calc(100vw * 16 / 9));
+        border-radius: 12px;
+        overflow: hidden;
+      }
+    }
+
+    /*
      * 版本号可见化（用户 2026-11-06 指令：版本号要在上面显示、界面上也显示、加载时也要看出来）。
      * 三处载体：加载卡片顶部胶囊、开始界面顶部胶囊、游戏内右上角常驻角标。
      * 全部 pointer-events:none，不拦截任何点击，也不影响首次手势解锁 Web Audio。
@@ -622,6 +652,8 @@
       try {
         if (window.__dmaxGame && typeof window.__dmaxGame.onStartScreenDismissed === 'function') {
           window.__dmaxGame.onStartScreenDismissed(reason || 'manual');
+          // R155 护栏埋点：开始界面下线后，仍要能证明「收起 → 放开场序列」这条链没断。
+          window.__dmaxStartIntroFired = true;
         }
       } catch (eIntro) {}
       setTimeout(function() {
@@ -633,16 +665,11 @@
     function showStartScreen() {
       if (!startEl || startDismissed) return;
       if (window.DMAX_BOOT_STATE === 'error') return;   // 失败态优先，不覆盖错误卡片
-      if (window.DMAX_START_STATE === 'ready') return;  // 幂等：DMAX_HIDE_LOADING 会被调两次
-      fillStartSummary();
-      var ver = document.getElementById('start-version');
-      // 版本号已在顶部胶囊和加载卡片各显示一次，这里再说一遍既冗余又会折行（实测「v1」被挤到第二行）。
-      if (ver) ver.textContent = '存档格式 v1 · 本机存档 · 不联网';
-      window.DMAX_START_STATE = 'ready';
-      startEl.className = 'is-ready';
-      // 不点击也绝不卡住：纯原生兜底，不依赖 Egret Tween / rAF / 任何游戏回调（§6 红线 9、§12）
-      try { clearTimeout(startAutoTimer); } catch (e) {}
-      startAutoTimer = setTimeout(function() { dismissStartScreen('auto'); }, START_AUTO_MS);
+      // R155：号主「加载完后又弹出了这个开始冒险，没有意义，去掉吧」。
+      // 不再置 ready / is-ready、不再等点击或 6s 兜底；加载层淡出后立刻收起，
+      // 走 dismissStartScreen 是为了保住 R74 的 onStartScreenDismissed() 开场序列回调
+      // 与 game.js hasH5StartScreen() 的挂起契约（DOM 仍在，只是 display:none）。
+      dismissStartScreen('auto');
     }
 
     if (startEl) {
