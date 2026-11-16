@@ -308,6 +308,78 @@
       border: none; letter-spacing: .2px;
       pointer-events: none; user-select: none; -webkit-user-select: none;
     }
+    /*
+     * R156 分享海报面板（号主「分享功能没法调用，改成复制链接 + 生成二维码海报」）。
+     * H5 里 navigator.share 在桌面 / 多数浏览器不存在，原 shareRecord 只能退化成复制纯文字；
+     * 这里换成宿主页的 DOM 面板：canvas 现场合成海报（底图 + 真实战绩 + 二维码），
+     * 可复制带归因的链接、可下载 / 长按保存图片、可在两张生图底图间切换。
+     * 面板是普通居中卡片（宽 430px），宽屏下与 9:16 游戏画布同宽同轴，不需要 media 拉伸。
+     */
+    #dmax-share-panel {
+      position: fixed; inset: 0; z-index: 1200; display: none;
+      align-items: center; justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #f4d789; background: rgba(5,3,18,.84);
+      -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    }
+    #dmax-share-panel.is-open { display: flex; }
+    #dmax-share-mask { position: absolute; inset: 0; }
+    #dmax-share-card {
+      position: relative; width: min(100%, 430px); max-height: 100%;
+      display: flex; flex-direction: column; gap: 10px;
+      padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+      border-radius: 18px; border: 1px solid rgba(251,191,36,.34);
+      background: linear-gradient(180deg, #1b1338 0%, #0d0922 100%);
+      box-shadow: 0 18px 60px rgba(0,0,0,.68); overflow: hidden;
+    }
+    .dmax-share-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .dmax-share-title { font-size: 17px; font-weight: 800; color: #ffe9a8; letter-spacing: .5px; }
+    .dmax-share-sub { margin-top: 3px; font-size: 11px; color: #a99cd0; }
+    #dmax-share-close {
+      flex: none; width: 30px; height: 30px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06);
+      color: #e8defc; font-size: 20px; line-height: 1; cursor: pointer;
+    }
+    #dmax-share-close:active { opacity: .65; }
+    .dmax-share-preview {
+      position: relative; display: flex; align-items: center; justify-content: center;
+      min-height: 180px; border-radius: 12px; background: rgba(0,0,0,.28);
+      border: 1px solid rgba(255,255,255,.08); overflow: hidden;
+    }
+    #dmax-share-image {
+      display: block; max-width: 100%; height: min(56vh, 520px);
+      object-fit: contain; border-radius: 8px;
+    }
+    #dmax-share-busy {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: rgba(8,5,26,.72); font-size: 13px; color: #ffe9a8; letter-spacing: .5px;
+    }
+    .dmax-share-tpls { display: flex; gap: 8px; }
+    .dmax-share-tpl {
+      flex: 1; padding: 7px 4px; border-radius: 99px; cursor: pointer;
+      border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05);
+      color: #c9bde8; font-size: 12px; font-weight: 600;
+    }
+    .dmax-share-tpl.is-active {
+      border-color: rgba(251,191,36,.65); background: rgba(251,191,36,.14); color: #ffe9a8;
+    }
+    .dmax-share-actions { display: flex; gap: 8px; }
+    .dmax-share-actions button {
+      flex: 1; padding: 11px 4px; border-radius: 10px; cursor: pointer;
+      font-size: 14px; font-weight: 800; letter-spacing: .5px;
+    }
+    #dmax-share-copy { border: 1px solid rgba(251,191,36,.55); background: rgba(251,191,36,.10); color: #ffe9a8; }
+    #dmax-share-save { border: 0; background: linear-gradient(135deg, #f5b942, #d98a1f); color: #241206; }
+    .dmax-share-actions button:active { opacity: .78; }
+    .dmax-share-foot { font-size: 10px; color: #8d84a8; text-align: center; line-height: 1.5; }
+    #dmax-share-toast {
+      position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%);
+      min-width: 180px; max-width: 90%; padding: 9px 14px; border-radius: 99px;
+      background: rgba(10,7,30,.94); border: 1px solid rgba(251,191,36,.4);
+      color: #ffe9a8; font-size: 12px; text-align: center; opacity: 0;
+      transition: opacity 180ms ease; pointer-events: none;
+    }
+    #dmax-share-toast.is-on { opacity: 1; }
   </style>
 </head>
 <body>
@@ -368,6 +440,372 @@
        data-multi-fingered="2"
        data-show-fps="false"
        data-show-log="false"></div>
+
+  <!--
+    R156 分享战绩海报面板。
+    号主口径：「Egret 的分享功能没法调用，改成复制链接 + 生成二维码海报的图片形式」。
+    H5 的 navigator.share 在桌面 / 多数浏览器不存在，原逻辑只能退化成复制一段纯文字；
+    本面板由宿主页用 canvas 现场合成海报，微信小游戏端不加载本页、仍走 wx.shareAppMessage。
+  -->
+  <div id="dmax-share-panel" role="dialog" aria-label="分享战绩海报" aria-hidden="true">
+    <div id="dmax-share-mask"></div>
+    <div id="dmax-share-card">
+      <div class="dmax-share-head">
+        <div>
+          <div class="dmax-share-title">分享战绩海报</div>
+          <div class="dmax-share-sub">保存图片发给朋友，或直接复制链接</div>
+        </div>
+        <button type="button" id="dmax-share-close" aria-label="关闭">×</button>
+      </div>
+      <div class="dmax-share-preview">
+        <img id="dmax-share-image" alt="战绩分享海报（含二维码）">
+        <div id="dmax-share-busy">海报生成中…</div>
+      </div>
+      <div class="dmax-share-tpls">
+        <button type="button" class="dmax-share-tpl is-active" data-tpl="0">星夜插画</button>
+        <button type="button" class="dmax-share-tpl" data-tpl="1">天空战场</button>
+      </div>
+      <div class="dmax-share-actions">
+        <button type="button" id="dmax-share-copy">复制链接</button>
+        <button type="button" id="dmax-share-save">保存海报</button>
+      </div>
+      <div class="dmax-share-foot">手机可长按图片保存 · 二维码扫码即玩，无需下载</div>
+      <div id="dmax-share-toast"></div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+    // 二维码永远指向线上 H5（本地预览时也如此，因为别人扫的是公网地址）。
+    // 想换域名只改这一行；归因 query 由 game.js getSharePayload() 提供，保留 R23 分享回执闭环。
+    var BASE_URL = 'https://raoshemm.github.io/guaji/egret-game.html';
+    var TEMPLATES = [
+      { name: '星夜插画', src: 'assets/generated/share-poster-v1/poster-splash.jpg' },
+      { name: '天空战场', src: 'assets/generated/share-poster-v1/poster-battle.jpg' }
+    ];
+    var W = 750, H = 1334;
+    var FONT = '"PingFang SC","Microsoft YaHei","Heiti SC",-apple-system,BlinkMacSystemFont,sans-serif';
+    var canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    var ctx = canvas.getContext('2d');
+    var imgs = [];
+    var state = { tpl: 0, url: '', data: null, open: false, seq: 0 };
+    var els = {};
+    var toastTimer = null;
+
+    function $(id) { return document.getElementById(id); }
+    function num(v) {
+      var n = Number(v) || 0;
+      try { return n.toLocaleString('zh-CN'); } catch (e) { return String(n); }
+    }
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+    function star(cx, cy, r, fill) {
+      ctx.beginPath();
+      for (var i = 0; i < 8; i++) {
+        var a = -Math.PI / 2 + i * Math.PI / 4;
+        var rr = (i % 2 === 0) ? r : r * 0.34;
+        var x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+    }
+    function text(str, x, y, size, color, weight, align, stroke) {
+      ctx.font = (weight || 600) + ' ' + size + 'px ' + FONT;
+      ctx.textAlign = align || 'left';
+      ctx.textBaseline = 'alphabetic';
+      if (stroke) {
+        ctx.lineWidth = Math.max(3, size / 9); ctx.lineJoin = 'round';
+        ctx.strokeStyle = stroke; ctx.strokeText(str, x, y);
+      }
+      ctx.fillStyle = color; ctx.fillText(str, x, y);
+    }
+    function line(x1, y1, x2, y2, color, width) {
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+      ctx.strokeStyle = color; ctx.lineWidth = width || 1; ctx.stroke();
+    }
+
+    // 从 game 实例读真实成绩；不引用 game.js 内部常量，图鉴 / 成就总数从既有分享文案解析。
+    function collect(game) {
+      var d = { wave: 0, boss: '0', kills: '0', codex: '0/0', ach: '0/0', version: '', query: '' };
+      try {
+        d.wave = Math.max(0, Math.floor(Number(game && game.maxWaveReached) || 0));
+        var st = (game && game.stats) || {};
+        var f = (game && typeof game.fmt === 'function') ? game.fmt : num;
+        d.boss = String(f(st.bossKills || 0));
+        d.kills = String(f(st.totalKills || 0));
+        var txt = (game && typeof game.getShareText === 'function') ? game.getShareText() : '';
+        var m = txt.match(/图鉴\s*([0-9]+\/[0-9]+)/); if (m) d.codex = m[1];
+        m = txt.match(/成就\s*([0-9]+\/[0-9]+)/); if (m) d.ach = m[1];
+        m = txt.match(/版本\s*(\S+)/); if (m) d.version = m[1];
+        var p = (game && typeof game.getSharePayload === 'function') ? game.getSharePayload() : null;
+        if (p && p.query) d.query = p.query;
+      } catch (e) {}
+      if (!d.query) {
+        var now = Date.now();
+        d.query = 'from=share&sid=' + now.toString(36) + '-' + d.wave +
+          '&wave=' + d.wave + '&ts=' + Math.floor(now / 1000);
+      }
+      d.url = BASE_URL + '?' + d.query;
+      return d;
+    }
+
+    // 本地二维码（lib/qrcode/qrcode.js，MIT）。整数像素绘制，保证扫码成功。
+    function drawQR(url, x, y, size) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+      roundRect(x, y, size, size, 16); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.restore();
+      if (typeof window.qrcode !== 'function') return false;
+      try {
+        var qr = window.qrcode(0, 'M');
+        qr.addData(url); qr.make();
+        var n = qr.getModuleCount();
+        var cell = Math.max(2, Math.floor(size / (n + 8)));
+        var real = cell * n;
+        var ox = x + Math.floor((size - real) / 2);
+        var oy = y + Math.floor((size - real) / 2);
+        ctx.fillStyle = '#140a2e';
+        for (var r = 0; r < n; r++) {
+          for (var c = 0; c < n; c++) {
+            if (qr.isDark(r, c)) ctx.fillRect(ox + c * cell, oy + r * cell, cell, cell);
+          }
+        }
+        return true;
+      } catch (e) { return false; }
+    }
+
+    function drawPoster(d) {
+      ctx.clearRect(0, 0, W, H);
+      var im = imgs[state.tpl];
+      if (im && im.complete && im.naturalWidth) ctx.drawImage(im, 0, 0, W, H);
+      else { ctx.fillStyle = '#0b071f'; ctx.fillRect(0, 0, W, H); }
+
+      // 上部只轻压一层，保住插画亮度；下部压深，给文字与二维码一块干净底。
+      var top = ctx.createLinearGradient(0, 0, 0, 260);
+      top.addColorStop(0, 'rgba(6,4,24,.34)'); top.addColorStop(1, 'rgba(6,4,24,0)');
+      ctx.fillStyle = top; ctx.fillRect(0, 0, W, 260);
+      var bot = ctx.createLinearGradient(0, 640, 0, H);
+      bot.addColorStop(0, 'rgba(7,4,26,0)');
+      bot.addColorStop(0.28, 'rgba(7,4,26,.72)');
+      bot.addColorStop(1, 'rgba(5,3,18,.97)');
+      ctx.fillStyle = bot; ctx.fillRect(0, 640, W, H - 640);
+
+      // 金色细边 + 顶部小星，和加载封面 / 版本角标同一符号系统。
+      ctx.strokeStyle = 'rgba(251,191,36,.34)'; ctx.lineWidth = 2;
+      roundRect(18, 18, W - 36, H - 36, 28); ctx.stroke();
+      star(W / 2, 58, 13, 'rgba(251,191,36,.82)');
+
+      // 信息卡：所有文字都落在插画下方的暗区，绝不压角色。
+      roundRect(40, 742, 670, 520, 26);
+      ctx.fillStyle = 'rgba(14,9,38,.80)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(251,191,36,.30)'; ctx.lineWidth = 1.5; ctx.stroke();
+
+      star(96, 786, 10, '#fbbf24');
+      text('萌宠守卫挂机', 116, 795, 30, '#ffe9a8', 800);
+      text('星夜糖果屋', 674, 794, 16, 'rgba(201,189,232,.85)', 500, 'right');
+      text('我的挂机战绩 · 扫码即玩', 76, 828, 18, '#c9bde8', 500);
+      line(76, 850, 674, 850, 'rgba(251,191,36,.24)', 1);
+
+      text('最高波次', 76, 890, 17, '#a99cd0', 600);
+      text('第 ' + num(d.wave) + ' 波', 674, 898, 50, '#ffd873', 900, 'right', 'rgba(52,26,0,.90)');
+
+      var cols = [
+        { label: 'BOSS 击败', value: d.boss, cx: 168 },
+        { label: '累计通过', value: d.kills, cx: 375 },
+        { label: '图鉴收集', value: d.codex, cx: 582 }
+      ];
+      line(270, 918, 270, 986, 'rgba(255,255,255,.12)', 1);
+      line(480, 918, 480, 986, 'rgba(255,255,255,.12)', 1);
+      for (var i = 0; i < cols.length; i++) {
+        text(cols[i].label, cols[i].cx, 940, 15, '#a99cd0', 500, 'center');
+        text(cols[i].value, cols[i].cx, 974, 23, '#fff3d0', 800, 'center');
+      }
+      line(76, 1006, 674, 1006, 'rgba(251,191,36,.24)', 1);
+
+      text('扫码即玩 · 无需下载', 76, 1048, 23, '#ffd873', 800);
+      text('保存图片发给朋友，或复制链接', 76, 1080, 15, '#c9bde8', 500);
+      text('长按识别二维码，手机直接开玩', 76, 1106, 15, '#a99cd0', 500);
+      roundRect(76, 1128, 208, 30, 15);
+      ctx.fillStyle = 'rgba(251,191,36,.10)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(251,191,36,.32)'; ctx.lineWidth = 1; ctx.stroke();
+      text('存档仅保存在本机', 88, 1149, 13, '#ffe9a8', 600);
+      text('raoshemm.github.io/guaji', 76, 1204, 13, 'rgba(255,255,255,.45)', 500);
+
+      var qrOk = drawQR(d.url, 466, 1022, 208);
+      text('扫码进入', 570, 1250, 12, 'rgba(255,255,255,.45)', 500, 'center');
+      text('DMAX · 星夜糖果屋   |   存档仅在本机，不联网', W / 2, 1300, 13,
+        'rgba(255,255,255,.40)', 500, 'center');
+      return qrOk;
+    }
+
+    function toast(msg) {
+      els.toast.textContent = msg;
+      els.toast.classList.add('is-on');
+      try { clearTimeout(toastTimer); } catch (e) {}
+      toastTimer = setTimeout(function () { els.toast.classList.remove('is-on'); }, 2200);
+    }
+
+    function refresh(ready) {
+      if (!state.data) return;
+      var qrOk = drawPoster(state.data);
+      var url = canvas.toDataURL('image/png');
+      els.img.src = url;
+      els.busy.style.display = ready ? 'none' : 'flex';
+      // 运行时护栏埋点：冒烟从这里验证面板、二维码、归因链接与导出图片。
+      window.__dmaxSharePanel = {
+        open: state.open, tpl: state.tpl, url: state.url,
+        query: state.data.query, wave: state.data.wave, qr: qrOk,
+        pngChars: url.length, width: W, height: H, templates: TEMPLATES.length
+      };
+    }
+
+    function preload(cb) {
+      var left = 0, fired = false;
+      function done() { if (--left <= 0 && !fired) { fired = true; cb(); } }
+      TEMPLATES.forEach(function (t, i) {
+        if (imgs[i]) return;
+        var im = new Image();
+        imgs[i] = im; left++;
+        im.onload = done;
+        im.onerror = done;
+        im.src = t.src;
+      });
+      if (!left && !fired) { fired = true; cb(); }
+    }
+
+    function open(game) {
+      state.data = collect(game);
+      state.url = state.data.url;
+      state.open = true;
+      state.seq++;
+      var seq = state.seq;
+      els.panel.classList.add('is-open');
+      els.panel.setAttribute('aria-hidden', 'false');
+      els.busy.style.display = 'flex';
+      els.toast.classList.remove('is-on');
+      refresh(false);
+      preload(function () { if (state.seq === seq && state.open) refresh(true); });
+    }
+
+    function close() {
+      state.open = false;
+      els.panel.classList.remove('is-open');
+      els.panel.setAttribute('aria-hidden', 'true');
+      window.__dmaxSharePanel && (window.__dmaxSharePanel.open = false);
+    }
+
+    function fallbackCopy(url, done) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = url;
+        ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0;';
+        document.body.appendChild(ta); ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) { done(true); return; }
+      } catch (e) {}
+      try {
+        if (typeof window.prompt === 'function') {
+          window.prompt('复制下面的链接发给朋友', url);
+          done(true); return;
+        }
+      } catch (e2) {}
+      done(false);
+    }
+
+    function copyLink() {
+      var url = state.url || BASE_URL;
+      var done = function (ok) {
+        toast(ok ? '链接已复制，发给朋友即可' : '复制失败，可截图海报扫码');
+      };
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          var p = navigator.clipboard.writeText(url);
+          if (p && typeof p.then === 'function') {
+            p.then(function () { done(true); }, function () { fallbackCopy(url, done); });
+          } else done(true);
+          return;
+        }
+      } catch (e) {}
+      fallbackCopy(url, done);
+    }
+
+    function savePoster() {
+      try {
+        var a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = 'DMAX-挂机战绩海报.png';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        toast('海报已生成 · 手机可长按图片保存');
+      } catch (e) { toast('下载不可用，长按图片即可保存'); }
+    }
+
+    function bind() {
+      els.panel = $('dmax-share-panel');
+      els.img = $('dmax-share-image');
+      els.busy = $('dmax-share-busy');
+      els.toast = $('dmax-share-toast');
+      $('dmax-share-close').addEventListener('click', close);
+      els.panel.addEventListener('click', function (e) {
+        if (e.target === els.panel || e.target.id === 'dmax-share-mask') close();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (state.open && (e.key === 'Escape' || e.keyCode === 27)) close();
+      });
+      var btns = els.panel.querySelectorAll('.dmax-share-tpl');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].addEventListener('click', function (e) {
+          state.tpl = Number(e.currentTarget.getAttribute('data-tpl')) || 0;
+          for (var j = 0; j < btns.length; j++) {
+            btns[j].classList.toggle('is-active', j === state.tpl);
+          }
+          refresh(true);
+        });
+      }
+      $('dmax-share-copy').addEventListener('click', copyLink);
+      $('dmax-share-save').addEventListener('click', savePoster);
+    }
+
+    // 宿主页安装：只替换 H5 的 Game.prototype.shareRecord，game.js 一个字不改，
+    // 微信小游戏产物不加载本页，原生 wx.shareAppMessage 链路不受影响。
+    function install() {
+      var C = window.Game;
+      if (!C || !C.prototype || typeof C.prototype.shareRecord !== 'function') return false;
+      if (C.prototype.__dmaxSharePosterInstalled) return true;
+      C.prototype.shareRecord = function (cb) {
+        open(this);
+        window.__dmaxShareLast = {
+          source: 'poster', url: state.url,
+          query: state.data ? state.data.query : '', wave: state.data ? state.data.wave : 0
+        };
+        if (cb) { try { cb(true, 'poster'); } catch (e) {} }
+      };
+      C.prototype.__dmaxSharePosterInstalled = true;
+      return true;
+    }
+
+    bind();
+    window.DMAX_SHARE_POSTER = {
+      install: install,
+      open: function () { open(window.__dmaxGame); },
+      close: close,
+      state: state,
+      canvas: canvas
+    };
+  })();
+  </script>
   <script>
     // ===== 安全区探针（UI 规范 v1.0 §3.2）=====
     // env(safe-area-inset-*) 只能在真实渲染节点上取到，用 0 尺寸 div 的 padding 读出来，
@@ -445,7 +883,10 @@
       'game.js',
       'audio/audio-config.js',
       'audio/AudioEngine.js',
-      'audio/install.js'
+      'audio/install.js',
+      // R156：本地二维码编码器（MIT，纯浏览器，无网络依赖）。放最后，
+      // 不参与引擎 bootstrap 顺序，install() 在脚本链跑完后才用它。
+      'lib/qrcode/qrcode.js'
     ];
 
     // DMAX 音频：game.js 与音频模块跟随 BUILD_VERSION 失效缓存；lib 保持原 URL 命中长期缓存。
@@ -934,6 +1375,15 @@
 
     function loadScript(idx) {
       if (idx >= scripts.length) {
+        // R156：脚本链齐备、Game 已定义但实例尚未构造 —— 在这里替换 H5 的
+        // shareRecord 最干净。game.js / 微信产物零改动，失败只 warn 不影响启动。
+        if (window.DMAX_SHARE_POSTER && typeof window.DMAX_SHARE_POSTER.install === 'function') {
+          try {
+            window.DMAX_SHARE_POSTER.install();
+          } catch (eShare) {
+            console.warn('[dmax-share] install failed:', eShare && eShare.message);
+          }
+        }
         statusEl.textContent += '\n引擎脚本就绪，初始化...';
         // ---- DMAX 音频：脚本齐备、Game 实例尚未构造，此处安装最干净 ----
         if (window.DMAXAudioInstall && typeof window.Game === 'function') {
@@ -954,6 +1404,18 @@
               audioType: 0
             });
             setBootLoading('启动成功，进入游戏...', 92);
+
+            // R156-B 兜底：启动链收尾再校验一次海报分享的安装状态（install 幂等）。
+            // 若脚本链时序偏差导致 loadScript 末尾那次没装上，shareRecord 会静默退回
+            // navigator.share，桌面 Edge 就弹出 Windows 系统「共享」面板而不是海报
+            //（号主 2026-11-16 实测现象）。Game.prototype 上的替换对已构造实例同样生效。
+            try {
+              if (window.DMAX_SHARE_POSTER && window.Game &&
+                  !window.Game.prototype.__dmaxSharePosterInstalled) {
+                window.DMAX_SHARE_POSTER.install();
+                console.warn('[dmax-share] late install applied');
+              }
+            } catch (eLateShare) {}
 
             // 防抖，避免 iOS 地址栏抖动时频繁触发
             var resizeTimer = null;
