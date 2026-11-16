@@ -1418,6 +1418,62 @@
             });
             setBootLoading('启动成功，进入游戏...', 92);
 
+            // ---- R158：H5 背景音乐默认开启（号主「在线版 BGM 默认关闭，设置里开也没用」）----
+            // 真因：audio/install.js 把 initSound() 整体替换掉了，原版 initSound 在
+            // 「首次手势」里调 startBgm() 的解锁分支随之消失；AudioEngine 自带的 unlock
+            // 只会 resume() 一个**已经在跑**的音乐循环（M.running），而 H5 启动链从来
+            // 没人调过 startMusic()。微信小游戏在 start() 里主动 ensureAudio()+startBgm()，
+            // 所以只有 H5 表现为「设置显示开、但永远静音」。取证：scripts/probeH5Audio.js。
+            // 修法只落在本宿主页：等 __dmaxGame 出现后幂等调一次 g.startBgm()；
+            // musicMuted（设置页持久化的开关）优先，玩家关掉音乐时绝不强行开。
+            // 首次可信手势再兜一次，覆盖 Chrome 自动播放策略把 AudioContext 挂起的情形：
+            // 只要音乐循环已 M.running，AudioEngine 的 unlock 就会让它真正出声。
+            (function () {
+              if (typeof wx !== 'undefined' && wx &&
+                  typeof wx.createWebAudioContext === 'function') return;  // 微信端不加载本页也安全
+              var st = { kicks: 0, reasons: [], skipped: '' };
+              window.__dmaxBootAudio = st;
+              function kick(reason) {
+                var A = window.DMAXAudio, g = window.__dmaxGame;
+                if (!A || !g) return false;
+                // 设置页「音乐：关」是玩家持久化的真值，任何兜底都不得覆盖。
+                if (g.musicMuted) { st.skipped = 'user-muted'; return true; }
+                var running = false;
+                try { running = !!(A.getStats && A.getStats().musicRunning); } catch (e0) {}
+                if (running) {
+                  try { if (A.resume) A.resume(); } catch (e1) {}
+                  return true;
+                }
+                var ok = false;
+                try {
+                  if (typeof g.startBgm === 'function') ok = g.startBgm() !== false;
+                  else if (typeof A.startMusic === 'function') ok = !!A.startMusic();
+                } catch (e2) { st.skipped = 'error:' + (e2 && e2.message); }
+                if (ok) { st.kicks++; st.reasons.push(reason); }
+                return ok;
+              }
+              // ① Main.onAdd 用 setTimeout 异步 new Game()，这里轮询等实例出现。
+              var tries = 0;
+              (function waitGame() {
+                if (kick('boot')) return;
+                if (++tries < 300) setTimeout(waitGame, 100);
+              })();
+              // ② 首次可信手势再兜一次；成功前不摘监听器，也不拦截事件冒泡，
+              //    不影响既有点击、分享手势、设置面板等任何交互。
+              var gestureTries = 0;
+              var onGesture = function () {
+                if (kick('gesture') || ++gestureTries >= 12) {
+                  document.removeEventListener('pointerdown', onGesture, true);
+                  document.removeEventListener('touchstart', onGesture, true);
+                  document.removeEventListener('mousedown', onGesture, true);
+                  document.removeEventListener('keydown', onGesture, true);
+                }
+              };
+              ['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach(function (ev) {
+                document.addEventListener(ev, onGesture, true);
+              });
+            })();
+
             // R156-B 兜底：启动链收尾再校验一次海报分享的安装状态（install 幂等）。
             // 若脚本链时序偏差导致 loadScript 末尾那次没装上，shareRecord 会静默退回
             // navigator.share，桌面 Edge 就弹出 Windows 系统「共享」面板而不是海报
