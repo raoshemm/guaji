@@ -874,7 +874,12 @@
     var container = document.getElementById('game-container');
     // 版本号同时是 game.js / 所有图片的 cache-buster（game.js 里的 ASSET_VERSION 取此值）。
     // 约定：任何 game.js 或图片内容变更都必须 bump 这个值，否则用户会拿到 10 分钟缓存里的旧文件。
-    var BUILD_VERSION = 'gameplay-20261204-r173-1';
+    var BUILD_VERSION = 'gameplay-20261204-r174-1';
+// R174（2026-12-04）：微信后台上传版本号从「构建号推出 1.0.rN」改成**独立声明**。
+// 原因：上架版本要跨到 1.1，而构建号是「日期 + 轮次」，两者不是一条线；
+// 继续用 '1.0.' + rN 会推出 1.0.174，既不是号主要的 1.1，也会让版本语义越走越歪。
+// 构建号仍负责缓存击穿（assetUrl 的 ?v=）与追溯；上传版本只管后台那一栏。
+var UPLOAD_VERSION = '1.1.0';
     window.DMAX_GAME_VERSION = BUILD_VERSION;
     // ===== R145：加载封面最小停留（号主「封面好看，稍微延迟几秒，首页文字要让用户看清」）=====
     // 备案硬要求「游戏开始画面显著位置全文登载《健康游戏忠告》+ 备案编号 + 适龄提示」，

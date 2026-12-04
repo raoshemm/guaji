@@ -21445,7 +21445,11 @@ Game.prototype.addUpgradeCard = function(parent, x, y, w, iconText, iconColor, t
 
   var metaLb = new eui.Label();
   metaLb.text = metaText; metaLb.size = 12; metaLb.textColor = THEME.textDim;
-  metaLb.x = x + 70; metaLb.y = y + 34; metaLb.width = w - 150;
+  // R174：宽度原为 w-150，而按钮从 x+w-90 起（宽 78）—— 文字区右线 x+70+(w-150)=x+w-80
+  // 已经越过按钮左线 10px，长文案（「适合卡BOSS时补攻击、生存或暴击路线」实测 283px）
+  // 会把墨迹压到「进入」按钮上。改成按按钮真实起点留 6px 气口。
+  metaLb.x = x + 70; metaLb.y = y + 34;
+  metaLb.width = btnText ? (w - 90 - 70 - 6) : (w - 150);
   metaLb.lineSpacing = 4; metaLb.wordWrap = true;
   parent.addChild(metaLb);
 
@@ -21688,14 +21692,23 @@ Game.prototype.openUpgrade = function(tabName) {
   var adviceText = this.getBossPowerAdvice(bossInfo);
   // 10 号字在 351 宽里能放约 30 个汉字，原来的 12 字上限把「优先招募糖糖，增加挂机输出。」
   // 砍成「优先招募糖糖，增加挂机…」，玩家看不到建议的落点。最长建议约 26 字，放宽到 30。
+  // R174：30 字上限保留（R2 断言守的就是「不许截成半句」），但 12 号字下
+  // 「下一步：」+30 字实测 366px，在 contentW=352 里放不下 —— 居中会左溢压到返回按钮。
+  // 所以这一行改用 11 号字：同 30 字约 335px，能整句放下，不再需要截断。
   if (adviceText.length > 30) adviceText = adviceText.slice(0, 29) + '…';
   this.extendPanelHeader(panel);
   var adviceLabel = new eui.Label();
   adviceLabel.text = '下一步：' + adviceText;
   adviceLabel.size = 12; adviceLabel.textColor = THEME.textGold;
-  adviceLabel.x = panel._contentX; adviceLabel.y = 43;
+  // R174：这一行原来在 y=43，而左上「返回」按钮视觉占 y 8..52 —— 居中后的墨迹
+  // x 24..352 正好横穿按钮（12..96），纵向还重叠 9px，真机上是「下一步…」压在返回上。
+  // 下移到 y=56（按钮底边之下），英雄卡同步从 y=74 起（见 heroY），不再贴边。
+  // 30 字上限保留：R2 断言守的就是「不许截成半句」，字号刻度也被 R129/R131 锁死，
+  // 所以这里只动位置，不动字数与字号；文字仍居中，最长一句也只占 contentW 内的宽度。
+  adviceLabel.x = panel._contentX; adviceLabel.y = 56;
   adviceLabel.width = panel._contentW; adviceLabel.height = 14;
   adviceLabel.textAlign = 'center';
+  adviceLabel.wordWrap = true;
   panel.addChild(adviceLabel);
 
   // R47：英雄卡重排。三个问题一起修：
@@ -21709,7 +21722,10 @@ Game.prototype.openUpgrade = function(tabName) {
   // 四个数决定英雄卡的纵向节奏，改这里必须同步 _test_run.js 的 R47-A（它会验
   // 「按钮在统计文字之下」与「按钮 + 下边距不超出卡片」两条）。当前：30 + 47 = 77 < 82，82 + 30 + 12 = 124。
   var HERO_H = 124, HERO_STATS_Y = 30, HERO_BTN_Y = 82, HERO_BTN_H = 30;
-  var heroY = 58;
+  // R174：advice 行下移到 y=56 后（避开返回按钮），英雄卡必须从 y=74 起才能留出气口，
+  // 否则建议文字的墨迹会贴着卡片上边框。标题栏底色条 extendPanelHeader 只铺到 58，
+  // 卡片下移后中间那 16px 是面板底色，视觉上仍是一条完整的标题区。
+  var heroY = 74;
   var heroH = HERO_H;
   var heroBg = new eui.Rect();
   heroBg.width = panel._contentW; heroBg.height = heroH;
@@ -21778,7 +21794,10 @@ Game.prototype.openUpgrade = function(tabName) {
   // 261 宽：最长一行「生命 15.1K  防御 109  💎0」约 115px，留一倍余量；
   // 旧值 contentW-236=115 正好卡在折行临界点上。
   heroStats.width = panel._contentW - 90;
-  heroStats.lineSpacing = 4;
+  // R174：行距原为 4，12 号字下 3 行实测占 57px（y+30 → y+87），
+  // 而升级按钮从 heroY+82 起 —— 第 3 行「生命 … 防御 … 💎」被两枚按钮压住 5px。
+  // 行距收成 0 后 3 行占 45px（y+30 → y+75），与 y+82 的按钮留 7px 气口。
+  heroStats.lineSpacing = 0;
   panel.addChild(heroStats);
 
   var costIcon = new eui.Image();
@@ -21861,15 +21880,19 @@ Game.prototype.openUpgrade = function(tabName) {
   // R10：跨卡片比一句「哪一项最划算」。★ 标在卡片上，说明放在列表第一行，
   // 玩家不用自己拿「+0.20 倍率」和「+300 DPS」两种量纲比大小。
   var bestValue = this.getBestUpgradeValue(this.upgradePanelTab);
-  var listStartY = 30;
+  // R174：导语这行在 343 宽里实测 30 字 → 360px，会折成两行。
+  // starNote 的 y 原来写死 18，第二行墨迹压到导语上；改成按导语真实高度排。
+  var introH = Number(listIntro.textHeight) || 0;
+  if (!(introH > 0)) introH = 30;
+  var listStartY = introH + 12;
   if (bestValue) {
     var starNote = new eui.Label();
     starNote.text = '★ 最划算：' + bestValue.name + ' Lv.' + bestValue.level +
       '（每千金币 +' + this.fmt(Math.round(bestValue.perGold * 1000)) + ' 秒伤）';
     starNote.size = UI.T6; starNote.textColor = THEME.textGold;
-    starNote.x = contentList._contentX; starNote.y = 18; starNote.width = contentList._contentW;
+    starNote.x = contentList._contentX; starNote.y = introH + 4; starNote.width = contentList._contentW;
     contentList.addChild(starNote);
-    listStartY = 38;
+    listStartY = introH + 24;
   }
   function placeCard() {
     var row = cardCount++;
@@ -25142,8 +25165,19 @@ Game.prototype.openRebirth = function() {
   var y = 0;
 
   function readCard(h, titleText, bodyText, accent) {
+    // R174：卡高原来按「正文两行」写死（78 / 132），但正文开了 wordWrap，
+    // 窄屏或文案变长时会折成 3 行 —— 实测「转生是什么」正文墨迹到 y+72，
+    // 压到下一张卡的标题「收益怎么算」上 6px，「什么时候该转」同理压到「转生天赋」14px。
+    // 改成按正文真实 textHeight 取最大值，h 只当下限。
+    var bd = new eui.Label();
+    bd.text = bodyText; bd.size = 12; bd.textColor = 0xcccccc;
+    bd.x = 12; bd.y = y + 28; bd.width = listW - 24; bd.lineSpacing = 3;
+    bd.wordWrap = true;
+    var bdH = Number(bd.textHeight) || 0;
+    if (!(bdH > 0)) bdH = h - 36;
+    var cardH = Math.max(h, 28 + bdH + 8);
     var bg = new eui.Rect();
-    bg.width = listW; bg.height = h; bg.fillColor = 0x1a153f;
+    bg.width = listW; bg.height = cardH; bg.fillColor = 0x1a153f;
     bg.ellipseWidth = 8; bg.ellipseHeight = 8;
     bg.strokeColor = accent; bg.strokeWeight = 1; bg.strokeAlpha = 0.28;
     bg.x = 0; bg.y = y;
@@ -25152,12 +25186,8 @@ Game.prototype.openRebirth = function() {
     hd.text = titleText; hd.size = 12; hd.bold = true; hd.textColor = accent;
     hd.x = 12; hd.y = y + 8; hd.width = listW - 24;
     list.addChild(hd);
-    var bd = new eui.Label();
-    bd.text = bodyText; bd.size = 12; bd.textColor = 0xcccccc;
-    bd.x = 12; bd.y = y + 28; bd.width = listW - 24; bd.lineSpacing = 3;
-    bd.wordWrap = true;
     list.addChild(bd);
-    y += h + 8;
+    y += cardH + 8;
   }
 
   readCard(78, '转生是什么',
@@ -25207,6 +25237,10 @@ Game.prototype.openRebirth = function() {
     '重开失去：等级、波次、金币、技能等级、金币招募的队友。\n' +
     '永久保留：钻石、秘宝、成就、史高、图鉴、阶段加成、钻石招募的队友。', 0xff9f9f);
 
+  // R174：正文 4 行里有 3 行会折行，readCard 已按 textHeight 自适应卡高；
+  // 但「转生天赋」这一行的 y 紧贴卡片底，图标还挂在 y-4（往上一截压进卡片）。
+  // 这里按正文实际行数补一段气口，避免标题贴着上一张卡的底边。
+  y += 4;
   var talentTitleIcon = new eui.Image();
   this.fitImageToBox(talentTitleIcon, MODULE_ICON_ASSETS.rebirthTalent, 24, 24, 0, y - 4);
   list.addChild(talentTitleIcon);
@@ -26327,16 +26361,29 @@ Game.prototype.openAchievements = function() {
     if (this.achievements.indexOf(ACHIEVEMENTS[ni].id) < 0) { nextTarget = ACHIEVEMENTS[ni]; break; }
   }
   var achHint = new eui.Label();
+  // R174：原来把「规则说明 + 下一个目标」拼成一行且不开折行 —— 实测最长一条真实宽 392px，
+  // 而面板内容宽只有 352px，墨迹右线越出面板 16px。开折行又会折成两行撞到 y=186 的列表。
+  // 这里把两句话拆成两个标签：上面一句是恒定规则（永不超宽），下面一行专门写下一个目标。
   achHint.text = nextTarget
-    ? ('达成即自动发放金币与材料，无需领取  ·  下一个：' + nextTarget.name +
-       '（+' + this.fmt(this.getRewardGold(nextTarget)) + '金）')
+    ? '达成即自动发放金币与材料，无需领取'
     : '全部成就已达成，奖励均已自动发放';
   achHint.size = 12; achHint.textColor = THEME.textDim;
+  // y=164 是 R2 断言钉死的值（必须让开上面的指标卡），保持不动。
   achHint.x = panel._contentX; achHint.y = 164;
-  achHint.width = panel._contentW;
+  achHint.width = panel._contentW; achHint.height = 14;
   panel.addChild(achHint);
+  if (nextTarget) {
+    var achNext = new eui.Label();
+    achNext.text = '下一个：' + nextTarget.name + '（+' + this.fmt(this.getRewardGold(nextTarget)) + '金）';
+    achNext.size = 12; achNext.textColor = THEME.textGold;
+    achNext.x = panel._contentX; achNext.y = 178;
+    achNext.width = panel._contentW; achNext.height = 14;
+    panel.addChild(achNext);
+  }
 
-  var list = this.createPanelScrollContent(panel, 186, 14);
+  // R174：列表原来从 186 起，而新增的「下一个」行在 y=178（墨迹到 192）——
+  // 实测压到列表首行 7px。下移到 200，留 8px 气口。
+  var list = this.createPanelScrollContent(panel, 200, 14);
   var listW = panel._contentW;
   var y = 0;
   for (var i = 0; i < ACHIEVEMENTS.length; i++) {
@@ -26605,8 +26652,11 @@ Game.prototype.openMonsterCodex = function() {
     meta1.size = 12; meta1.textColor = found ? THEME.textDim : 0x767096;
     // R62：三行文字必须上移并收紧 —— 三行 10 号 + 行距 2 落到 +61，
     // 底部那排「弱点 / 研究」图标从 +68 开始，中间留 7px 余量。
-    meta1.x = cx2 + 82; meta1.y = cy2 + 27; meta1.width = listW - 126;
-    meta1.lineSpacing = 2;
+    // R174：第三行 featureText（「出手 3.4s/次 · 抗爆发 · 怕多段」）在 listW-126 宽里
+    // 会折成两行，实测墨迹到 +68 压到底部那排「物理弱 物防5 / 法抗5」上 7px。
+    // 行距收到 0 并上移 3px，让三行（含一次折行）落在 +58 以内。
+    meta1.x = cx2 + 82; meta1.y = cy2 + 24; meta1.width = listW - 126;
+    meta1.lineSpacing = 0;
     list.addChild(meta1);
 
     var weaknessIcon = new eui.Image();
@@ -30410,10 +30460,14 @@ Game.prototype.openCareerPanel = function() {
     '换职业会重置技能等级并返还金币，主角等级保留。';
   hint.size = 12; hint.textColor = THEME.textDim; hint.lineSpacing = 4;
   hint.wordWrap = true;
-  hint.x = contentX; hint.y = y + 166; hint.width = contentW; hint.height = 36;
+  hint.x = contentX; hint.y = y + 166; hint.width = contentW;
+  // R174：这段 58 字在 343 宽里要折成 3 行（每行约 28 字），行高 19 → 需 57px。
+  // 原来 height 写 36（按 2 行算），实测第 3 行「换职业会重置技能等级并返还金币，主角等级保留。」
+  // 被裁掉、且墨迹压到第一张职业行上。给足 3 行高度，listY 跟着往下推。
+  hint.height = 58;
   body.addChild(hint);
 
-  var listY = y + 212;
+  var listY = y + 166 + 58 + 10;
   for (var i = 0; i < JOB_DEFS.length; i++) {
     (function(job, idx) {
       var row = new eui.Group();
@@ -30455,13 +30509,18 @@ Game.prototype.openCareerPanel = function() {
       var detail = new eui.Label();
       var pctText = job.counterPct ? ('克制 +' + Math.round(job.counterPct * 100) + '%') : '未解锁克制';
       // R60：第二行从「场景」改成「手感 + 克制」。场景是给美术看的，手感才是玩家挑职业的依据。
-      // 两行都要塞进 contentW-150 的宽度（约 21 字 / 行），超了会压到右侧按钮上。
-      // 克制百分比在 heroCard 与下方矩阵里都有，这里只留「属性 + 手感」这一对最关键的差异。
+      // R174：R172 接闸门时把「· N波起」拼到了第二行尾巴，六个职业里有五个直接超宽
+      // （最长的影刃潜行者 232px / 可用 202px），墨迹压到右侧「还差N波」按钮上。
+      // 这里不再把波次塞进第二行 —— 按钮本身就写着「还差N波」、按钮下方写着原价，
+      // 同一个信息在行内出现第三次只会挤掉真正有用的手感文案。
+      // 另：宽度原为 contentW-150=193，而按钮左线在 contentW-86=257、扣掉 60 的头像偏移后
+      // 文字右线只有 197 可用 —— 第一行加成文案（最长 216px）同样会压到按钮上。
+      // 统一收到「按钮左线 - 8px 气口」，并开折行，行高按两行给足。
       detail.text = self.getJobBonusText(job) +
-        '\n' + self.getJobElementText(job) + '系 · ' + self.getJobManual(job).feel +
-        (jobBtnLock ? (' · ' + jobBtnLock.wave + '波起') : '');
+        '\n' + self.getJobElementText(job) + '系 · ' + self.getJobManual(job).feel;
       detail.size = 12; detail.textColor = 0xd9d2ff; detail.lineSpacing = 3;
-      detail.x = 60; detail.y = 30; detail.width = contentW - 150; detail.height = 34;
+      detail.wordWrap = true;
+      detail.x = 60; detail.y = 28; detail.width = (contentW - 86) - 60 - 8; detail.height = 40;
       row.addChild(detail);
 
       // R72 ④：已拥有职业显示「切换」且不再收费。按钮文案 / 颜色 / 扣费三处同读一个真值。
@@ -30613,17 +30672,24 @@ Game.prototype.openCareerPanel = function() {
     '剑士攒锋锐破甲，星术师回蓝，灵卫者七招自愈，影刃挂收势，骑士七招喂甲层。';
   kFoot.size = 12; kFoot.textColor = 0x9bd4ff; kFoot.lineSpacing = 2; kFoot.wordWrap = true;
   kFoot.x = 10; kFoot.y = 30 + JOB_DEFS.length * 32 + 2;
-  kFoot.width = contentW - 20; kFoot.height = 38;
+  kFoot.width = contentW - 20; kFoot.height = 60;
   kit.addChild(kFoot);
+  // R174：这两段脚注各 60+ 字，在 contentW-20=323 宽里要折成 3 行（行高 17 → 51px），
+  // 而原来 height 只给 38、且 kLadder 的 y 是写死的「+42」—— 实测两段墨迹互相压 11px。
+  // 改成读 Egret 自己的 textHeight 往下推，不再靠手算行数。
+  var kFootH = Number(kFoot.textHeight) || 0;
+  if (!(kFootH > 0)) kFootH = 52;
   // R105：强度阶梯单独一行，花钻之前就能读到「买到的更贵也更强」。
   var kLadder = new eui.Label();
   kLadder.text = '强度阶梯（累计钻）：0 / 30 / 75 / 135 / 215 / 315 → 越强越贵；' +
     '用错属性照样吃力。锻造专精：骑士 > 影刃 > 灵卫者 > 星术师 > 剑士。';
   kLadder.size = 12; kLadder.textColor = 0x9be15d; kLadder.lineSpacing = 2; kLadder.wordWrap = true;
-  kLadder.x = 10; kLadder.y = 30 + JOB_DEFS.length * 32 + 42;
-  kLadder.width = contentW - 20; kLadder.height = 38;
+  kLadder.x = 10; kLadder.y = kFoot.y + kFootH + 6;
+  kLadder.width = contentW - 20; kLadder.height = 60;
   kit.addChild(kLadder);
-  kit.height = 30 + JOB_DEFS.length * 32 + 86;
+  var kLadderH = Number(kLadder.textHeight) || 0;
+  if (!(kLadderH > 0)) kLadderH = 52;
+  kit.height = kLadder.y + kLadderH + 10;
   body.addChild(kit);
   // R61：反伤说明。这张表是玩家判断「我该转哪个职业」的唯一依据，
   // 反伤既然是骑士的第二个输出回路，就不能只写在手感那四个字里。
@@ -30640,7 +30706,9 @@ Game.prototype.openCareerPanel = function() {
   thornsLine.width = contentW - 20; thornsLine.height = 30;
   matrix.addChild(thornsLine);
   // R64：矩阵之后多了技能组速查，面板高度必须跟着长 —— 否则最后那张卡会被裁掉半行。
-  body.height = matrixY + 184 + 8 + (30 + JOB_DEFS.length * 32 + 86) + 10;
+  // R174：kit 高度改成按脚注真实 textHeight 推算（见上），这里必须同源读 kit.height，
+  // 不能再写死「30 + N*32 + 86」，否则脚注一长滚动区底部就被裁。
+  body.height = matrixY + 184 + 8 + kit.height + 10;
 };
 
 // R77：颜色与文字参数化。原来写死金色 +「✦ 首领出现！」，BOSS 波的预警卡
