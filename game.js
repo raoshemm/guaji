@@ -1,4 +1,4 @@
-﻿// ==================== 吃饭睡觉打豆豆 - Egret引擎版 ====================
+// ==================== 吃饭睡觉打豆豆 - Egret引擎版 ====================
 //
 // 视觉系统："星夜糖果屋"（Starry Candy Cottage）
 // --------------------------------------------------------------
@@ -992,6 +992,84 @@ var CONTENT_PHASES = [
 ];
 // P5+ 递推层：每 3 次转生推进一轮、不封顶 —— 「永久挂机」的落点。
 var CONTENT_RECURSIVE = { base: 8, step: 3, startPhase: 5 };
+
+// ==================== 长线节奏：90 天内容日历（提案预览） ====================
+// 真值对应 docs/PRD-v2-当前版本/13-长线节奏与90天内容日历（提案）.md，两处必须逐条一致。
+// 本版只做「展示 + 判定」：不设拦截开关 —— 不拦截任何现有玩法，
+// 面板里看到的是「如果按提案开闸，第 N 天会有什么」；调试按钮可前后跳天预览。
+var LONG_TERM_CALENDAR = [
+  { w: 1, day: 1, id: 'job_mage', label: '见习法师（初始）', kind: '职业', wave: 0 },
+  { w: 1, day: 1, id: 'sup_tang', label: '队友·糖糖', kind: '队友', wave: 0 },
+  { w: 1, day: 1, id: 'daily', label: '签到 / 今日 / 星盘', kind: '系统', wave: 0 },
+  { w: 1, day: 2, id: 'job_blade', label: '魔剑士（30 钻）', kind: '职业', wave: 120 },
+  { w: 1, day: 2, id: 'sup_marsh', label: '队友·棉花糖', kind: '队友', wave: 150 },
+  { w: 1, day: 3, id: 'elite_fero', label: '词缀·狂怒', kind: '词缀', wave: 200 },
+  { w: 1, day: 3, id: 'relic_ring', label: '秘宝·星芒戒指', kind: '秘宝', wave: 200 },
+  { w: 1, day: 5, id: 'treasure_watch', label: '珍宝·永动发条', kind: '珍宝', wave: 220 },
+  { w: 1, day: 5, id: 'sup_meat', label: '队友·肉丸', kind: '队友', wave: 250 },
+  { w: 1, day: 6, id: 'ach_1', label: '成就一期（6 条）', kind: '成就', wave: 260 },
+  { w: 1, day: 6, id: 'codex_normal', label: '图鉴·8 普通怪', kind: '图鉴', wave: 280 },
+  { w: 1, day: 7, id: 'skin_dawn_mage', label: '晨光·法师', kind: '皮肤', wave: 300 },
+  { w: 2, day: 8, id: 'job_star', label: '星术师（45 钻）', kind: '职业', wave: 340 },
+  { w: 2, day: 8, id: 'sup_cone', label: '队友·蛋筒', kind: '队友', wave: 350 },
+  { w: 2, day: 9, id: 'elite_bulwark', label: '词缀·铁壁', kind: '词缀', wave: 360 },
+  { w: 2, day: 9, id: 'relic_moon', label: '秘宝·月蚀护符', kind: '秘宝', wave: 370 },
+  { w: 2, day: 11, id: 'treasure_compass', label: '珍宝·星轨罗盘', kind: '珍宝', wave: 380 },
+  { w: 2, day: 12, id: 'boss_tier1', label: 'BOSS 第二档（5 招）', kind: 'BOSS', wave: 400 },
+  { w: 2, day: 12, id: 'ach_2', label: '成就二期（4 条）', kind: '成就', wave: 400 },
+  { w: 2, day: 13, id: 'skin_dawn_blade', label: '晨光·魔剑士', kind: '皮肤', wave: 410 },
+  { w: 3, day: 15, id: 'job_guard', label: '灵卫者（60 钻）', kind: '职业', wave: 460 },
+  { w: 3, day: 15, id: 'sup_pudding', label: '队友·布丁', kind: '队友', wave: 470 },
+  { w: 3, day: 16, id: 'elite_warden', label: '词缀·护法', kind: '词缀', wave: 480 },
+  { w: 3, day: 16, id: 'relic_boots', label: '秘宝·疾风靴', kind: '秘宝', wave: 490 },
+  { w: 3, day: 18, id: 'codex_hidden', label: '图鉴·6 隐藏怪', kind: '图鉴', wave: 500 },
+  { w: 3, day: 20, id: 'skin_dawn_star', label: '晨光·星术师', kind: '皮肤', wave: 520 },
+  { w: 4, day: 22, id: 'job_shade', label: '影刃潜行者（80 钻）', kind: '职业', wave: 580 },
+  { w: 4, day: 22, id: 'sup_mochi', label: '队友·麻薯', kind: '队友', wave: 590 },
+  { w: 4, day: 23, id: 'elite_phantom', label: '词缀·幽影', kind: '词缀', wave: 600 },
+  { w: 4, day: 23, id: 'relic_core', label: '秘宝·守护晶核', kind: '秘宝', wave: 610 },
+  { w: 4, day: 25, id: 'ach_3', label: '成就三期（4 条）', kind: '成就', wave: 620 },
+  { w: 4, day: 27, id: 'skin_dawn_guard', label: '晨光·灵卫者', kind: '皮肤', wave: 640 },
+  { w: 5, day: 29, id: 'job_knight', label: '晶甲骑士（100 钻）', kind: '职业', wave: 700 },
+  { w: 5, day: 29, id: 'sup_popsicle', label: '队友·月棒冰', kind: '队友', wave: 700 },
+  { w: 5, day: 30, id: 't3_1', label: '三层神器 I · 守夜契', kind: '三层神器', wave: 700 },
+  { w: 5, day: 31, id: 'elite_venom', label: '词缀·腐蚀', kind: '词缀', wave: 710 },
+  { w: 5, day: 31, id: 'relic_dragon', label: '秘宝·龙鳞护甲', kind: '秘宝', wave: 710 },
+  { w: 5, day: 33, id: 'skin_dawn_shade', label: '晨光·影刃', kind: '皮肤', wave: 730 },
+  { w: 5, day: 35, id: 'month_1', label: '月度收藏 槽 1', kind: '月度', wave: 740 },
+  { w: 6, day: 36, id: 'sup_cake', label: '队友·草莓酱（第 8 名）', kind: '队友', wave: 750 },
+  { w: 6, day: 38, id: 'elite_tyrant', label: '词缀·暴君', kind: '词缀', wave: 760 },
+  { w: 6, day: 39, id: 't3_2', label: '三层神器 II · 回响', kind: '三层神器', wave: 770 },
+  { w: 6, day: 41, id: 'skin_dawn_knight', label: '晨光·晶甲骑士（齐）', kind: '皮肤', wave: 780 },
+  { w: 6, day: 41, id: 'skin_frost_mage', label: '霜月·法师', kind: '皮肤', wave: 780 },
+  { w: 7, day: 43, id: 'codex_exp1', label: '图鉴·扩张层 4 种', kind: '图鉴', wave: 800 },
+  { w: 7, day: 45, id: 'skin_frost_blade', label: '霜月·魔剑士', kind: '皮肤', wave: 800 },
+  { w: 7, day: 47, id: 'season_2', label: '赛季 2 开启', kind: '赛季', wave: 810 },
+  { w: 7, day: 47, id: 't3_3', label: '三层神器 III · 双槽', kind: '三层神器', wave: 810 },
+  { w: 8, day: 50, id: 'skin_frost_star', label: '霜月·星术师', kind: '皮肤', wave: 820 },
+  { w: 8, day: 52, id: 'ach_4', label: '成就四期（4 条）', kind: '成就', wave: 830 },
+  { w: 9, day: 57, id: 'codex_exp2', label: '图鉴·扩张层余下 4 种', kind: '图鉴', wave: 850 },
+  { w: 9, day: 60, id: 'skin_frost_guard', label: '霜月·灵卫者', kind: '皮肤', wave: 860 },
+  { w: 9, day: 60, id: 'month_2', label: '月度收藏 槽 2', kind: '月度', wave: 860 },
+  { w: 9, day: 63, id: 'season_3', label: '赛季 3 开启', kind: '赛季', wave: 870 },
+  { w: 10, day: 66, id: 'skin_frost_shade', label: '霜月·影刃', kind: '皮肤', wave: 880 },
+  { w: 11, day: 71, id: 'skin_hidden_mage', label: '隐藏款·法师', kind: '皮肤', wave: 900 },
+  { w: 11, day: 74, id: 'skin_hidden_blade', label: '隐藏款·魔剑士', kind: '皮肤', wave: 910 },
+  { w: 11, day: 77, id: 'skin_hidden_star', label: '隐藏款·星术师', kind: '皮肤', wave: 920 },
+  { w: 12, day: 80, id: 'skin_hidden_guard', label: '隐藏款·灵卫者', kind: '皮肤', wave: 930 },
+  { w: 12, day: 80, id: 'month_3', label: '月度收藏 槽 3', kind: '月度', wave: 930 },
+  { w: 12, day: 83, id: 'skin_hidden_shade', label: '隐藏款·影刃', kind: '皮肤', wave: 940 },
+  { w: 13, day: 85, id: 'skin_hidden_knight', label: '隐藏款·晶甲骑士（全皮肤齐）', kind: '皮肤', wave: 950 },
+  { w: 13, day: 88, id: 'ach_5', label: '成就五期（终局）', kind: '成就', wave: 960 },
+  { w: 13, day: 90, id: 'endless_medal', label: '无尽勋章（循环层）', kind: '循环', wave: 970 }
+];
+// 老档回溯表：历史最高波次 → 折算「已玩到第几天」（按主流 40 分钟/天曲线取整）。
+var LONG_TERM_LEGACY_DAYS = [
+  { wave: 0, day: 1 }, { wave: 300, day: 3 }, { wave: 700, day: 7 }, { wave: 1000, day: 12 },
+  { wave: 1250, day: 20 }, { wave: 1460, day: 30 }, { wave: 1600, day: 45 },
+  { wave: 1750, day: 60 }, { wave: 1950, day: 80 }, { wave: 2350, day: 90 }
+];
+
 // 阶梯价 [PLACEHOLDER]：h = 已解锁隐藏款数 → 120/160/200/240/280/320，合计 1320 钻。
 var SKIN_TIER_PRICE = { base: 120, step: 40 };
 // R128（号主「角色切换时新角色的皮肤好像也一同都解开了，皮肤解锁必须只能通过钻石购买
@@ -1445,6 +1523,14 @@ var CONFIG = {
   // monsterAttackMax 保留为**每次扫表**的出手上限（防 8 只怪在同一帧齐射），语义未变。
   monsterAttackTickMs: 500,
   monsterAtkEveryDefault: 2500,  // 没配 atkEvery 的单位（旧存档 / 隐藏怪兜底）
+  // R164：新手期出手加速。号主 2026-11-17：「怪物反应太慢，不反击或者反击时间太长」。
+  // 前 5 波只有史莱姆（3.4s）与刺球（3.2s）—— 全表最慢的两只，而一波 3~5 秒就收尾，
+  // 玩家最多看到一次出手。两档阶梯：10 波内 ×0.62、30 波内 ×0.80，之后恢复原速。
+  // **只改出手频率，不改单次伤害**；要整块关掉就把它设成 1。
+  monsterAtkEarlyWave1: 10,
+  monsterAtkEarlyCut1: 0.62,
+  monsterAtkEarlyWave2: 30,
+  monsterAtkEarlyCut2: 0.80,
   // 总伤害预算的调平旋钮。逐只出手后，场上有几只就有几路输出，
   // 旧模型是「最多 3 路 × 0.4 次/秒 = 1.2 次/秒」。八只怪的加权速率约 0.25 次/秒，
   // 5.5 只就是 1.4 —— 乘这个系数回到旧版的量级。**改的是节奏分布，不是难度**。
@@ -2113,11 +2199,11 @@ var MONSTER_SPECIES = [
     role: '抗爆发 · 怕多段', desc: '单次伤害有上限，越大的招越吃亏。多段小伤害才打得快。', group: 'normal', rarity: 'common', tier: 'P0', speciesId: 'slime', sprite: 'monsterSlime' },
   { name: '兔兔',   shape: 'rabbit', armor: 10, resist: 12, weakness: 'magic', trait: 'dodge',     traitName: '灵巧',
     color: 0xffc9d9, highlight: 0xffe9f2, outline: 0xb83d6a, hpColor: 0xff69b4, badge: 0xb83d6a, accent: 0xe91e63, wave: 5,
-    tag: 'T1', atkEvery: 1500, atkMul: 0.34, jobResist: { phys: 0.16 }, thorns: 0,
+    tag: 'T1', atkEvery: 1500, atkMul: 0.34, jobResist: { phys: 0.16 }, thorns: 0, charge: 2.0,
     role: '出手最快 · 闪物理', desc: '出手最快的怪。物理有概率被闪掉，法术不会。', group: 'normal', rarity: 'common', tier: 'P0', speciesId: 'rabbit', sprite: 'monsterRabbit' },
   { name: '蝙蝠',   shape: 'bat',    armor: 8,  resist: 30, weakness: 'phys',  trait: 'magicWall', traitName: '法墙',
     color: 0x7e3cb8, highlight: 0xbd85e2, outline: 0x32124a, hpColor: 0x9b59b6, badge: 0x32124a, accent: 0xff3030, wave: 10,
-    tag: 'T2', atkEvery: 1900, atkMul: 0.44, jobResist: { magic: 0.14 }, thorns: 0,
+    tag: 'T2', atkEvery: 1900, atkMul: 0.44, jobResist: { magic: 0.14 }, thorns: 0, charge: 2.2,
     role: '抗法术 · 怕物理', desc: '法伤只吃七成。带法系职业打它，等于自带一个减伤。', group: 'normal', rarity: 'common', tier: 'P0', speciesId: 'bat', sprite: 'monsterBat' },
   { name: '刺球',   shape: 'spike',  armor: 34, resist: 8,  weakness: 'magic', trait: 'spiked',    traitName: '硬壳',
     color: 0xe74c3c, highlight: 0xff8a7a, outline: 0x7a1a10, hpColor: 0xe74c3c, badge: 0x7a1a10, accent: 0xfff59d, wave: 20,
@@ -2125,7 +2211,7 @@ var MONSTER_SPECIES = [
     role: '反伤 · 抗物理', desc: '物理伤害会反弹一部分给主角，护甲也高。法术更省事。', group: 'normal', rarity: 'common', tier: 'P0', speciesId: 'spike', sprite: 'monsterSpike' },
   { name: '云绒灵',   shape: 'ghost',  armor: 44, resist: 14, weakness: 'true',  trait: 'ethereal',  traitName: '虚体',
     color: 0xe8f1ff, highlight: 0xffffff, outline: 0x4a3a6c, hpColor: 0xa0afc8, badge: 0x4a3a6c, accent: 0x5ec8ff, wave: 35,
-    tag: 'T3', atkEvery: 2400, atkMul: 0.60, jobResist: { phys: 0.10 }, thorns: 0,
+    tag: 'T3', atkEvery: 2400, atkMul: 0.60, jobResist: { phys: 0.10 }, thorns: 0, charge: 1.8,
     role: '抗物理 · 怕真伤', desc: '物理只吃七成、护甲全游最高。真伤与法术更穿得动。', group: 'normal', rarity: 'common', tier: 'P0', speciesId: 'ghost', sprite: 'monsterGhost' },
   { name: '石偶',   shape: 'skull',  armor: 40, resist: 28, weakness: 'magic', trait: 'antiCrit',  traitName: '抗暴',
     color: 0xf0ebe0, highlight: 0xffffff, outline: 0x2c2640, hpColor: 0xbdc3c7, badge: 0x2c2640, accent: 0x7ec8ff, wave: 50,
@@ -2137,15 +2223,15 @@ var MONSTER_SPECIES = [
     role: '烧体力 · 抗法术', desc: '在场就持续烧体力。它还在场，你的手就一直被按着。', group: 'normal', rarity: 'common', tier: 'P0', speciesId: 'dragon', sprite: 'monsterDragon' },
   { name: '暮纱',   shape: 'shadow', armor: 36, resist: 36, weakness: 'phys',  trait: 'shield',    traitName: '暗盾',
     color: 0x1a1030, highlight: 0x4b3a7a, outline: 0x000000, hpColor: 0x34495e, badge: 0x000000, accent: 0xff0000, wave: 120,
-    tag: 'T4', atkEvery: 2200, atkMul: 0.66, jobResist: { true: 0.26 }, thorns: 0,
+    tag: 'T4', atkEvery: 2200, atkMul: 0.66, jobResist: { true: 0.26 }, thorns: 0, charge: 2.2,
     role: '抗真伤 · 暗盾', desc: '真伤只吃七成四，前两次命中还会被暗盾吸收。物理最直接。', group: 'normal', rarity: 'common', tier: 'P0', speciesId: 'shadow', sprite: 'monsterShadow' },
   // ---- 稀有层：6 只隐藏怪（F1 原值逐字保留） ----
-  { name: '糖晶蜂',   shape: 'candy_bee',    armor: 12, resist: 32, weakness: 'phys',  trait: 'swarm',     traitName: '蜂群', atkEvery: 1600, atkMul: 0.36, jobResist: {}, role: '蜂群 · 成群更凶', desc: '成群时攻击更凶，物理连击最稳。', hidden: true, wave: 25,  unlockHint: '稀有遭遇：第 25 波起有概率出现', group: 'hidden', rarity: 'rare', tier: 'P0', speciesId: 'candy_bee', sprite: 'monsterBat' },
-  { name: '果冻骑士', shape: 'jelly_knight', armor: 62, resist: 18, weakness: 'magic', trait: 'guard',     traitName: '守备', atkEvery: 3600, atkMul: 0.90, jobResist: { phys: 0.24 }, role: '守备 · 非弱点减伤', desc: '非弱点伤害会被额外抵挡，法术爆发更有效。', hidden: true, wave: 45,  unlockHint: '稀有遭遇：第 45 波起有概率出现', group: 'hidden', rarity: 'rare', tier: 'P0', speciesId: 'jelly_knight', sprite: 'monsterSpike' },
-  { name: '星砂狐',   shape: 'star_fox',     armor: 18, resist: 46, weakness: 'true',  trait: 'phase',     traitName: '闪相', atkEvery: 1800, atkMul: 0.40, jobResist: { phys: 0.20 }, role: '闪相 · 闪物理', desc: '会规避物理攻击，真实伤害更稳定。', hidden: true, wave: 65,  unlockHint: '稀有遭遇：第 65 波起有概率出现', group: 'hidden', rarity: 'rare', tier: 'P0', speciesId: 'star_fox', sprite: 'monsterRabbit' },
-  { name: '熔糖魔偶', shape: 'molten_golem', armor: 70, resist: 40, weakness: 'true',  trait: 'meltArmor', traitName: '熔甲', atkEvery: 4000, atkMul: 1.15, jobResist: { magic: 0.22 }, role: '熔甲 · 攻击穿防', desc: '攻击附带穿防伤害，优先稳定应对。', hidden: true, wave: 85,  unlockHint: '稀有遭遇：第 85 波起有概率出现', group: 'hidden', rarity: 'rare', tier: 'P0', speciesId: 'molten_golem', sprite: 'monsterDragon' },
-  { name: '镜影猫',   shape: 'mirror_cat',   armor: 28, resist: 28, weakness: 'magic', trait: 'mirror',    traitName: '镜像', atkEvery: 2000, atkMul: 0.55, jobResist: { phys: 0.18 }, role: '镜像 · 反弹物理', desc: '会反弹少量物理伤害，留意自身状态。', hidden: true, wave: 105, unlockHint: '稀有遭遇：第 105 波起有概率出现', group: 'hidden', rarity: 'rare', tier: 'P0', speciesId: 'mirror_cat', sprite: 'monsterGhost' },
-  { name: '虚空鲸',   shape: 'void_whale',   armor: 48, resist: 65, weakness: 'true',  trait: 'void',      traitName: '虚空', atkEvery: 3800, atkMul: 1.05, jobResist: { magic: 0.26 }, role: '虚空 · 常规减伤', desc: '常规伤害大幅削弱，需要真实伤害与图鉴研究。', hidden: true, wave: 125, unlockHint: '稀有遭遇：第 125 波起有概率出现', group: 'hidden', rarity: 'rare', tier: 'P0', speciesId: 'void_whale', sprite: 'monsterShadow' },
+  { name: '糖晶蜂',   shape: 'candy_bee',    armor: 12, resist: 32, weakness: 'phys',  trait: 'swarm',     traitName: '蜂群', atkEvery: 1600, atkMul: 0.36, jobResist: {}, charge: 2.0, role: '蜂群 · 成群更凶', desc: '成群时攻击更凶，物理连击最稳。', hidden: true, wave: 25,  unlockHint: '稀有遭遇：第 25 波起有概率出现', group: 'hidden', rarity: 'rare', tier: 'P0', speciesId: 'candy_bee', sprite: 'monsterBat' },
+  { name: '果冻骑士', shape: 'jelly_knight', armor: 62, resist: 18, weakness: 'magic', trait: 'guard',     traitName: '守备', atkEvery: 3600, atkMul: 0.90, jobResist: { phys: 0.24 }, role: '守备 · 非弱点减伤', desc: '非弱点伤害会被额外抵挡，法术爆发更有效。', hidden: true, wave: 45,  unlockHint: '稀有遭遇：第 45 波起有概率出现', group: 'hidden', rarity: 'rare', tier: 'P0', defenseSoft: true, speciesId: 'jelly_knight', sprite: 'monsterSpike' },
+  { name: '星砂狐',   shape: 'star_fox',     armor: 18, resist: 46, weakness: 'true',  trait: 'phase',     traitName: '闪相', atkEvery: 1800, atkMul: 0.40, jobResist: { phys: 0.20 }, charge: 1.8, role: '闪相 · 闪物理', desc: '会规避物理攻击，真实伤害更稳定。', hidden: true, wave: 65,  unlockHint: '稀有遭遇：第 65 波起有概率出现', group: 'hidden', rarity: 'rare', tier: 'P0', speciesId: 'star_fox', sprite: 'monsterRabbit' },
+  { name: '熔糖魔偶', shape: 'molten_golem', armor: 70, resist: 40, weakness: 'true',  trait: 'meltArmor', traitName: '熔甲', atkEvery: 4000, atkMul: 1.15, jobResist: { magic: 0.22 }, role: '熔甲 · 攻击穿防', desc: '攻击附带穿防伤害，优先稳定应对。', hidden: true, wave: 85,  unlockHint: '稀有遭遇：第 85 波起有概率出现', group: 'hidden', rarity: 'rare', tier: 'P0', defenseSoft: true, speciesId: 'molten_golem', sprite: 'monsterDragon' },
+  { name: '镜影猫',   shape: 'mirror_cat',   armor: 28, resist: 28, weakness: 'magic', trait: 'mirror',    traitName: '镜像', atkEvery: 2000, atkMul: 0.55, jobResist: { phys: 0.18 }, charge: 2.2, role: '镜像 · 反弹物理', desc: '会反弹少量物理伤害，留意自身状态。', hidden: true, wave: 105, unlockHint: '稀有遭遇：第 105 波起有概率出现', group: 'hidden', rarity: 'rare', tier: 'P0', speciesId: 'mirror_cat', sprite: 'monsterGhost' },
+  { name: '虚空鲸',   shape: 'void_whale',   armor: 48, resist: 65, weakness: 'true',  trait: 'void',      traitName: '虚空', atkEvery: 3800, atkMul: 1.05, jobResist: { magic: 0.26 }, role: '虚空 · 常规减伤', desc: '常规伤害大幅削弱，需要真实伤害与图鉴研究。', hidden: true, wave: 125, unlockHint: '稀有遭遇：第 125 波起有概率出现', group: 'hidden', rarity: 'rare', tier: 'P0', defenseSoft: true, speciesId: 'void_whale', sprite: 'monsterShadow' },
   // ---- 首领层：5 只 BOSS（R62 原值逐字保留） ----
   { name: '星辉守卫', shape: 'boss_eye',     armor: 30, resist: 24, weakness: 'phys',  trait: 'antiCrit', traitName: '守御', jobResist: { magic: 0.32 }, atkEvery: 1800, atkMul: 0.72, style: '高频审判',
     color: 0x3b4a9c, highlight: 0xa8c6ff, outline: 0x1a2450, hpColor: 0x6c8cff, badge: 0x2a3568, accent: 0xffd166, group: 'boss', rarity: 'boss', tier: 'P0', speciesId: 'boss_eye', sprite: 'bossEye' },
@@ -2161,12 +2247,12 @@ var MONSTER_SPECIES = [
   // 全部复用现有 13 张 PNG（sprite 指向已有 UI_ASSETS key），零新增素材；
   // 攻击 DPS 全部落在现有 0.2222~0.3095 带宽内，差异化由六轴承担而非抬难度。
   { name: '号角石像', shape: 'herald_idol', armor: 38, resist: 20, weakness: 'magic', trait: 'aura', traitName: '号令', atkEvery: 3000, atkMul: 0.78, jobResist: { phys: 0.18 }, thorns: 0, color: 0x8d7bd8, highlight: 0xd7caff, outline: 0x35245e, hpColor: 0x9b8cde, badge: 0x35245e, accent: 0xffd166, tag: 'T5', wave: 60, role: '光环 · 先应对它', desc: '在场时同波友方出手更凶。先把它点掉，压力立刻降一档。', unlockHint: '第 60 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P2', phase: 1, speciesId: 'herald_idol', sprite: 'monsterSkull', motion: { float: 2, dur: 1100, squash: 0.01 }, enter: 'slide', axes: { traits: ['aura'], niche: '先应对哪一只', auraAtkMult: 1.10 } },
-  { name: '时相守卫', shape: 'phase_warden', armor: 26, resist: 40, weakness: 'true', trait: 'shieldCycle', traitName: '时相盾', atkEvery: 2600, atkMul: 0.68, jobResist: { magic: 0.20 }, thorns: 0, color: 0x63c7d6, highlight: 0xc4f4ff, outline: 0x144b58, hpColor: 0x7fdbe8, badge: 0x144b58, accent: 0x9be7ff, tag: 'T5', wave: 80, role: '周期护盾 · 挑空档', desc: '每挨若干下就开一层时相盾。爆发留在盾的空档最划算。', unlockHint: '第 80 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P2', phase: 1, speciesId: 'phase_warden', sprite: 'monsterGhost', motion: { float: 10, dur: 1250, squash: 0.02 }, enter: 'blink', axes: { traits: ['shieldCycle'], niche: '什么时候放爆发', cycleEvery: 4 } },
+  { name: '时相守卫', shape: 'phase_warden', armor: 26, resist: 40, weakness: 'true', trait: 'shieldCycle', traitName: '时相盾', atkEvery: 2600, atkMul: 0.68, jobResist: { magic: 0.20 }, thorns: 0, charge: 1.8, color: 0x63c7d6, highlight: 0xc4f4ff, outline: 0x144b58, hpColor: 0x7fdbe8, badge: 0x144b58, accent: 0x9be7ff, tag: 'T5', wave: 80, role: '周期护盾 · 挑空档', desc: '每挨若干下就开一层时相盾。爆发留在盾的空档最划算。', unlockHint: '第 80 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P2', phase: 1, speciesId: 'phase_warden', sprite: 'monsterGhost', motion: { float: 10, dur: 1250, squash: 0.02 }, enter: 'blink', axes: { traits: ['shieldCycle'], niche: '什么时候放爆发', cycleEvery: 4 } },
   { name: '孢群母株', shape: 'spore_mother', armor: 12, resist: 18, weakness: 'phys', trait: 'split', traitName: '孢群', atkEvery: 1900, atkMul: 0.46, jobResist: { magic: 0.12 }, thorns: 0, color: 0x9ccc65, highlight: 0xe2ffb8, outline: 0x33521a, hpColor: 0xaed581, badge: 0x33521a, accent: 0xdce775, tag: 'T5', wave: 160, role: '分裂 · 越打越多', desc: '掉到半程会分出孢子。多段小伤害比一发大招更不容易触发。', unlockHint: '第 160 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P2', phase: 2, speciesId: 'spore_mother', sprite: 'monsterSlime', motion: { float: 3, dur: 700, squash: 0.09 }, enter: 'pop', axes: { traits: ['split'], niche: '为什么越打越多', splitAtPct: 0.50 } },
-  { name: '枯井吸取者', shape: 'wellspring_leech', armor: 30, resist: 30, weakness: 'magic', trait: 'siphon', traitName: '汲取', atkEvery: 2400, atkMul: 0.62, jobResist: { true: 0.16 }, thorns: 0, color: 0x4f6b7a, highlight: 0xa8c8d8, outline: 0x16262f, hpColor: 0x78909c, badge: 0x16262f, accent: 0x80deea, tag: 'T5', wave: 200, role: '反续航 · 拖久吃亏', desc: '命中会压低这一波的回复量。拖久了回复手段就不顶用。', unlockHint: '第 200 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P2', phase: 2, speciesId: 'wellspring_leech', sprite: 'monsterShadow', motion: { float: 6, dur: 1400, squash: 0.02 }, enter: 'blink', axes: { traits: ['siphon'], niche: '要不要带回复', siphonPct: 0.10 } },
-  { name: '碎甲工兵', shape: 'armor_breaker', armor: 20, resist: 34, weakness: 'true', trait: 'breaker', traitName: '碎甲', atkEvery: 2100, atkMul: 0.50, jobResist: { phys: 0.14 }, thorns: 0, color: 0xc98a4b, highlight: 0xffd9a8, outline: 0x5b3410, hpColor: 0xdba36a, badge: 0x5b3410, accent: 0xffcc80, tag: 'T5', wave: 300, role: '破甲 · 先手打断', desc: '出手会削一层护甲。先手打断比事后恢复划算。', unlockHint: '第 300 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P3', phase: 3, speciesId: 'armor_breaker', sprite: 'monsterSpike', motion: { float: 1, dur: 900, squash: 0 }, enter: 'slide', axes: { traits: ['breaker'], niche: '要不要先手打断', breakPct: 0.08 } },
-  { name: '沙漏蜂群', shape: 'hourglass_swarm', armor: 16, resist: 24, weakness: 'phys', trait: 'flurry', traitName: '疾袭', atkEvery: 1500, atkMul: 0.34, jobResist: { magic: 0.10 }, thorns: 0, color: 0xf3b74d, highlight: 0xffe6a8, outline: 0x6b4a08, hpColor: 0xffca68, badge: 0x6b4a08, accent: 0xfff59d, tag: 'T5', wave: 360, role: '高频压制 · 匀速下行', desc: '出手最快的一档，一下不重但不停。状态读数匀速往下走就是它。', unlockHint: '第 360 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P3', phase: 3, speciesId: 'hourglass_swarm', sprite: 'monsterBat', motion: { float: 12, dur: 380, squash: 0 }, enter: 'drop', axes: { traits: ['flurry'], niche: '为什么状态读数掉得这么匀', flurryEvery: 3 } },
-  { name: '玄铁判官', shape: 'null_inquisitor', armor: 34, resist: 36, weakness: 'phys', trait: 'trueWall', traitName: '玄铁', atkEvery: 2800, atkMul: 0.74, jobResist: { true: 0.24 }, thorns: 0, color: 0x546e7a, highlight: 0xb0bec5, outline: 0x1c2b33, hpColor: 0x78909c, badge: 0x1c2b33, accent: 0xcfd8dc, tag: 'T5', wave: 500, role: '真伤专抗 · 保险不保险', desc: '真伤到它这里也要过一道减免。换物理打反而更直接。', unlockHint: '第 500 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P3', phase: 4, speciesId: 'null_inquisitor', sprite: 'monsterDragon', motion: { float: 5, dur: 1150, squash: 0 }, enter: 'rise', axes: { trueResist: 42, traits: ['trueWall'], niche: '真伤也不是保险吗' } },
+  { name: '枯井吸取者', shape: 'wellspring_leech', armor: 30, resist: 30, weakness: 'magic', trait: 'siphon', traitName: '汲取', atkEvery: 2400, atkMul: 0.62, jobResist: { true: 0.16 }, thorns: 0, charge: 2.0, color: 0x4f6b7a, highlight: 0xa8c8d8, outline: 0x16262f, hpColor: 0x78909c, badge: 0x16262f, accent: 0x80deea, tag: 'T5', wave: 200, role: '反续航 · 拖久吃亏', desc: '命中会压低这一波的回复量。拖久了回复手段就不顶用。', unlockHint: '第 200 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P2', phase: 2, speciesId: 'wellspring_leech', sprite: 'monsterShadow', motion: { float: 6, dur: 1400, squash: 0.02 }, enter: 'blink', axes: { traits: ['siphon'], niche: '要不要带回复', siphonPct: 0.10 } },
+  { name: '碎甲工兵', shape: 'armor_breaker', armor: 20, resist: 34, weakness: 'true', trait: 'breaker', traitName: '碎甲', atkEvery: 2100, atkMul: 0.50, jobResist: { phys: 0.14 }, thorns: 0, charge: 2.0, color: 0xc98a4b, highlight: 0xffd9a8, outline: 0x5b3410, hpColor: 0xdba36a, badge: 0x5b3410, accent: 0xffcc80, tag: 'T5', wave: 300, role: '破甲 · 先手打断', desc: '出手会削一层护甲。先手打断比事后恢复划算。', unlockHint: '第 300 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P3', phase: 3, defenseSoft: true, speciesId: 'armor_breaker', sprite: 'monsterSpike', motion: { float: 1, dur: 900, squash: 0 }, enter: 'slide', axes: { traits: ['breaker'], niche: '要不要先手打断', breakPct: 0.08 } },
+  { name: '沙漏蜂群', shape: 'hourglass_swarm', armor: 16, resist: 24, weakness: 'phys', trait: 'flurry', traitName: '疾袭', atkEvery: 1500, atkMul: 0.34, jobResist: { magic: 0.10 }, thorns: 0, charge: 1.8, color: 0xf3b74d, highlight: 0xffe6a8, outline: 0x6b4a08, hpColor: 0xffca68, badge: 0x6b4a08, accent: 0xfff59d, tag: 'T5', wave: 360, role: '高频压制 · 匀速下行', desc: '出手最快的一档，一下不重但不停。状态读数匀速往下走就是它。', unlockHint: '第 360 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P3', phase: 3, speciesId: 'hourglass_swarm', sprite: 'monsterBat', motion: { float: 12, dur: 380, squash: 0 }, enter: 'drop', axes: { traits: ['flurry'], niche: '为什么状态读数掉得这么匀', flurryEvery: 3 } },
+  { name: '玄铁判官', shape: 'null_inquisitor', armor: 34, resist: 36, weakness: 'phys', trait: 'trueWall', traitName: '玄铁', atkEvery: 2800, atkMul: 0.74, jobResist: { true: 0.24 }, thorns: 0, charge: 1.8, color: 0x546e7a, highlight: 0xb0bec5, outline: 0x1c2b33, hpColor: 0x78909c, badge: 0x1c2b33, accent: 0xcfd8dc, tag: 'T5', wave: 500, role: '真伤专抗 · 保险不保险', desc: '真伤到它这里也要过一道减免。换物理打反而更直接。', unlockHint: '第 500 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P3', phase: 4, defenseSoft: true, speciesId: 'null_inquisitor', sprite: 'monsterDragon', motion: { float: 5, dur: 1150, squash: 0 }, enter: 'rise', axes: { trueResist: 42, traits: ['trueWall'], niche: '真伤也不是保险吗' } },
   { name: '潮汐祭司', shape: 'tide_oracle', armor: 24, resist: 44, weakness: 'true', trait: 'tide', traitName: '潮汐', atkEvery: 3200, atkMul: 0.84, jobResist: { magic: 0.22 }, thorns: 0, color: 0x4db6ac, highlight: 0xb2fef7, outline: 0x0b4a44, hpColor: 0x80cbc4, badge: 0x0b4a44, accent: 0xa7ffeb, tag: 'T5', wave: 560, role: '环境 · 这一波规则变了', desc: '每几波换一次潮汐主题。只加不罚，挂机不会被它卡住。', unlockHint: '第 560 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P3', phase: 4, speciesId: 'tide_oracle', sprite: 'monsterRabbit', motion: { float: 8, dur: 820, squash: 0.03 }, enter: 'drop', axes: { traits: ['tide'], niche: '这一波规则怎么变了', tidePeriod: 5 } },
 ];
 
@@ -2230,11 +2316,32 @@ var MONSTER_TRAITS = {
 // 物种的防御极化比 (100+a)/(100+r) 往 1 压（R109 提案 §2.3 定理）。
 // 现在两轴各有一个独立字段；默认值仍都取 14（= CONFIG.eliteArmor），所以**数值逐字等价**，
 // 但后续可以只调其中一轴，不必再连带改另一轴。具体极化数值 [PLACEHOLDER] 待 A/B 反解。
+// R161-S3：精英词缀 2 → 6。
+// **现有两个的数值一个都没改**（fero 1.80/1.55、bulwark 2.50/1.08、defense 14/14 全在原位），
+// 唯一的结构变化是把 `defense: { armor, resist }` 拆成 **defA / defR 两个独立字段** ——
+// 这样「只极化一个防御轴」才写得出来，而 fero/bulwark 两轴都填 14 ⇒ 最终 armor/resist **逐字相同**。
+// 新增四个都带 wave 门槛（见 getWaveEliteKind）：前 120 波仍只有 fero/bulwark，
+// 所以 probe:monsters 的「第 1~100 波 9 只精英、铁/狂交替」读数逐字不变。
 var ELITE_PROFILES = {
-  fero:    { id: 'fero',    label: '狂怒', axis: 'output',  hint: '高攻',
-             defense: { armor: 14, resist: 14 }, mechanism: 'auraPressure', note: '在场给同波友方加压，先应对它' },
-  bulwark: { id: 'bulwark', label: '铁壁', axis: 'endure',  hint: '高甲',
-             defense: { armor: 14, resist: 14 }, mechanism: 'singleAxisWall', note: '只在一个防御轴上极化，换属性打' }
+  fero:    { id: 'fero',    label: '狂怒', axis: 'output',  hint: '高攻', crown: 'horn',
+             hpMult: 1.80, atkMult: 1.55, defA: 14, defR: 14, charge: 2.2, status: 'bleed',
+             mechanism: 'auraPressure', note: '在场给同波友方加压，先应对它' },
+  bulwark: { id: 'bulwark', label: '铁壁', axis: 'endure',  hint: '高甲', crown: 'ring',
+             hpMult: 2.50, atkMult: 1.08, defA: 14, defR: 14, charge: 0, status: 'weak',
+             mechanism: 'singleAxisWall', note: '只在一个防御轴上极化，换属性打' },
+  // ---- R161 新增：wave ≥ 120 起开放 ----
+  warden:  { id: 'warden',  label: '护法', axis: 'endure',  hint: '法抗', crown: 'ring', minWave: 120,
+             hpMult: 2.00, atkMult: 1.20, defA: 6, defR: 26, charge: 2.0, status: 'poison',
+             mechanism: 'ward', note: '法抗轴极化 + 护罩：打错属性只吃三成，打对三下破罩' },
+  phantom: { id: 'phantom', label: '幽影', axis: 'counter', hint: '闪避', crown: 'crack', minWave: 120,
+             hpMult: 1.60, atkMult: 1.30, defA: 8, defR: 14, charge: 1.6, status: 'freeze', dodge: 0.22,
+             mechanism: 'evade', note: '闪避高、会冻人；用真伤或法术硬吃' },
+  venom:   { id: 'venom',   label: '腐蚀', axis: 'output',  hint: '反续航', crown: 'crack', minWave: 200,
+             hpMult: 1.90, atkMult: 1.15, defA: 10, defR: 18, charge: 1.6, status: 'poison',
+             mechanism: 'sustainCut', note: '两种持续伤，拖越久越亏' },
+  tyrant:  { id: 'tyrant',  label: '暴君', axis: 'output',  hint: '全能', crown: 'horn', minWave: 300,
+             hpMult: 2.20, atkMult: 1.45, defA: 16, defR: 16, charge: 2.4, status: 'bleed',
+             mechanism: 'auraPressure', note: '深层专属：更厚更痛，还会带持续伤' }
 };
 
 // R109：扩张物种阶段门。复用 R104 v2 的 30 天刻度与 getContentProgress()（历史最高波 + 转生数），
@@ -2340,7 +2447,7 @@ var SUPPORT_ATTACK_STYLE = {
   candy:       'lunge',     // 糖糖：弹射出去再弹回
   marshmallow: 'squash',    // 棉花糖：压扁蓄力再弹开
   meatball:    'bounce',    // 肉丸：跳起来砸下
-  pudding:     'spin',      // R135：号主指定——转圈给布丁（骑士挥盾一圈）
+  pudding:     'ram',       // R167：号主「布丁旋转看着太眼晕」——spin 改顶盾前撞
   cone:        'draw',      // R135：弓箭手不再转圈，改后仰拉弓 → 放箭
   mochi:       'stretch',   // 麻薯：横向拉长再回弹
   popsicle:    'blink',     // 月棒冰：瞬闪
@@ -2529,15 +2636,27 @@ var AUTO_RELICS = [
 
 // tint:      染色参数（color 目标色相 / mix 混合比例 / gain 亮度增益）
 // atkMul:    对自己的攻击力乘区（只影响怪物，不进任何经济公式）
+// defA/defR: R161 防御轴。**单轴极化**，不再双轴同加 —— 同一个数加在两轴上必然把
+//            物种的防御极化比 (100+a)/(100+r) 往 1 压（R109 §2.3 定理），颜色越多反而越均匀。
+// pierce:    R161 穿透轴（phys / magic / true）。**只对一种属性生效、按「减属性点」而不是乘倍率**：
+//            减点是加性的，能和物种自己的 armor/resist 叠加，所以厚壳依然厚、但不再是打不动；
+//            乘 1.30 则对 armor 62 和 armor 5 一视同仁，等于「所有颜色都能暴力破解」，又把差异抹平。
+//            pierceAmt 18（草案曾写 30）= 恰好等于弱点那 −18，「刚好够把最优属性翻过来」，不多给；
+//            再加总钳制 [-35,85] ⇒ 穿透永远不会把任何一只怪打成免疫。
+// hpMul:     R161 血量补偿。防御被极化后「打对属性」的效率变了，必须反向补血，
+//            否则四色的平均会漂到 0.92~1.06（颜色就成了隐性难度）。这四个数是**反解**出来的：
+//            先算「防御 + 穿透」带来的最优倍率变化，再用血量把平均压回 1.00。
 // scaleMul:  绘制尺寸乘区（只改 createMonsterView 的画布尺寸，不碰 m.sizeScale）
-// counter:   R31 克制类型（phys / magic / true）。技能类型打对 → +30%，打错不罚。
-//            取值直接复用 SKILLS[i].type，因此不需要给 7 个技能新增任何字段。
+// counter:   R31 克制类型（phys / magic / true）。技能类型打对 → +30%（R161 起收紧条件，
+//            见 getChromaCounterMult：只在「本来就不是弱点」时生效，避免双份奖励叠成 +43%）。
 // 其余 badge / hp / accent 是名牌底、血条、特效的颜色。
 var MONSTER_CHROMA = [
   {
     id: 'none', name: '本色', prefix: '',
     tint: null, badge: null, hp: null, accent: null,
-    atkMul: 1, armorAdd: 0, resistAdd: 0, scaleMul: 1, moveDur: 1, floatMul: 1, enter: null,
+    // R161 门禁 G17：本色四项必须是中性值 —— 号主要求「原始普通形态不加附加伤害」。
+    atkMul: 1, defA: 0, defR: 0, pierce: null, pierceAmt: 0, hpMul: 1,
+    scaleMul: 1, moveDur: 1, floatMul: 1, enter: null,
     counter: null, unlockWave: 0, weight: 0, desc: ''
   },
   {
@@ -2545,19 +2664,19 @@ var MONSTER_CHROMA = [
     // 混合 58% 目标色相、保留 42% 原图明暗，所以「粉兔变赤兔」仍看得出是同一只兔。
     tint: { color: 0xff4b2e, mix: 0.58, gain: 1.06 },
     badge: 0x6d160c, hp: 0xff6b4a, accent: 0xff7a4a,
-    atkMul: 1.10, armorAdd: -4, resistAdd: -3, scaleMul: 0.95,
-    moveDur: 0.72, floatMul: 1.35, enter: 'drop',
-    // 皮薄：物理系（轻击 / 破岳 / 连斩）打它 +30%
-    counter: 'phys', unlockWave: 12, weight: 30, desc: '突进快、出手狠，皮薄怕物理'
+    // 双薄 + 物理穿透：它扑上来、壳也薄，但血少 —— 「别用慢招」
+    atkMul: 1.10, defA: -8, defR: -6, pierce: 'phys', pierceAmt: 18, hpMul: 0.84,
+    scaleMul: 0.95, moveDur: 0.72, floatMul: 1.35, enter: 'drop',
+    counter: 'phys', unlockWave: 12, weight: 30, desc: '扑上来、双薄，怕物理'
   },
   {
     id: 'verdant', name: '苔生', prefix: '苔',
     tint: { color: 0x37d67a, mix: 0.55, gain: 1.0 },
     badge: 0x0f3d22, hp: 0x5ce08c, accent: 0x7bf0a8,
-    atkMul: 0.94, armorAdd: 6, resistAdd: 5, scaleMul: 1.12,
-    moveDur: 1.26, floatMul: 0.85, enter: 'pop',
-    // 厚壳：法术系（裂光 / 糖风 / 雷霆）打它 +30%
-    counter: 'magic', unlockWave: 22, weight: 28, desc: '慢而厚、打不痛，厚壳怕法术'
+    // 物厚法薄 + 法术穿透：厚壳但法术能打穿 —— 「换法系」
+    atkMul: 0.94, defA: 18, defR: 4, pierce: 'magic', pierceAmt: 18, hpMul: 0.98,
+    scaleMul: 1.12, moveDur: 1.26, floatMul: 0.85, enter: 'pop',
+    counter: 'magic', unlockWave: 22, weight: 28, desc: '物防极高，法术打得穿'
   },
   {
     id: 'umbral', name: '墨影', prefix: '墨',
@@ -2565,18 +2684,19 @@ var MONSTER_CHROMA = [
     // （兔兔、刺球）混完深紫反而变成淡紫，一点都不「墨」。
     tint: { color: 0x4a2a7a, mix: 0.5, gain: 0.62, dim: 0.6 },
     badge: 0x120a22, hp: 0xa98bff, accent: 0x9d7bff,
-    atkMul: 1.02, armorAdd: 0, resistAdd: 8, scaleMul: 0.93,
-    moveDur: 1.0, floatMul: 1.15, enter: 'blink',
-    // 虚影：只有真实伤害（星陨）能穿透
-    counter: 'true', unlockWave: 34, weight: 26, desc: '法抗高，只有真伤能穿透'
+    // 物法双厚 + 真伤穿透：只有真伤打得动 —— 真伤职业的舞台
+    atkMul: 1.02, defA: 12, defR: 14, pierce: 'true', pierceAmt: 18, hpMul: 1.01,
+    scaleMul: 0.93, moveDur: 1.0, floatMul: 1.15, enter: 'blink',
+    counter: 'true', unlockWave: 34, weight: 26, desc: '物法双厚，只吃真伤'
   },
   {
     id: 'gilt', name: '鎏金', prefix: '金',
     tint: { color: 0xffc23c, mix: 0.5, gain: 1.02 },
     // R109：名牌底 / 血条由纯金改琥珀棕，与精英的「金底名牌」拉开（tint 色相未动）。
     badge: 0x6b2f10, hp: 0xffb74d, accent: 0xffb74d,
-    atkMul: 1.18, armorAdd: 10, resistAdd: 6, scaleMul: 1.2,
-    moveDur: 1.5, floatMul: 0.62, enter: 'slide',
+    // 最硬壳 + 物理破甲穿透：最慢最痛，物理能打穿 —— 「硬壳，用物理钝击」
+    atkMul: 1.18, defA: 16, defR: 8, pierce: 'phys', pierceAmt: 18, hpMul: 1.00,
+    scaleMul: 1.2, moveDur: 1.5, floatMul: 0.62, enter: 'slide',
     // 重甲：钝击（物理系）破甲，同样 +30%。四个色系只用到三种类型，是刻意的 ——
     // 三种类型正好对上「物理 3 技能 / 法术 3 技能 / 真伤 1 技能」的分布。
     counter: 'phys', unlockWave: 48, weight: 18, desc: '重装本相，最慢最痛，怕物理钝击'
@@ -4992,7 +5112,16 @@ Game.prototype.getWaveChroma = function() {
 Game.prototype.getChromaCounterMult = function(m, damageType) {
   var ch = m && m.chroma;
   if (!ch || !ch.counter || !damageType) return 1;
-  return ch.counter === damageType ? CHROMA_COUNTER_BONUS : 1;
+  if (ch.counter !== damageType) return 1;
+  // R161：**收紧条件**，两条都不再重复计价：
+  //   ① 这一击本来就是弱点 → 弱点已经自带 −18 与 +10~16%，不再叠 +30%；
+  //   ② 这一击正好是本族的穿透属性 → 穿透已经按属性点减过一轮，不再叠 +30%。
+  // 改前的实测后果：赤焰族的 counter 是 phys，而多数怪的弱点本身就是物理，
+  // 于是「弱点 −18」与「克制 +30%」双份叠在一起 —— 赤焰平均效率 ×1.48，苔生只有 ×1.16，
+  // 四色根本没拉平（颜色成了隐性难度，而不是「换打法」）。
+  if (m.weakness === damageType) return 1;
+  if (ch.pierce === damageType) return 1;
+  return CHROMA_COUNTER_BONUS;
 };
 
 // 没有克制时**原样返回**（不 floor），保证非克制命中的伤害与 R30 逐位一致 ——
@@ -5024,6 +5153,8 @@ Game.prototype.announceNewChroma = function() {
     var ch = this.monsters[i] && this.monsters[i].chroma;
     if (!ch || ch.id === 'none' || this._chromaSeen[ch.id]) continue;
     this._chromaSeen[ch.id] = true;
+    // R161：第一次见到带色怪，顺带教一次「颜色 = 族群，换颜色要换打法」（只教一次）。
+    try { this.queueGuideTip('monster_family'); } catch (eGch) {}
     this.routeBattleNotice('族群', ch.name + '族群出现 · ' + ch.desc);
     return ch;
   }
@@ -5075,9 +5206,10 @@ Game.prototype.playMonsterEnterFx = function(g, m, ctx) {
     if (!g.parent || g._dying) return;
     g.alpha = 1;
     if (sp) {
-      if (sp._enterBaseX !== undefined) sp.x = sp._enterBaseX;
-      if (sp._enterBaseY !== undefined) sp.y = sp._enterBaseY;
-      sp.scaleX = 1; sp.scaleY = 1;
+      // R160：入场收尾统一走位姿基准（与受击 / 出手同一个出口），不再各写一份 x/y/scale。
+      self.restoreSpritePose(g);
+      sp._enterBaseX = sp.x;
+      sp._enterBaseY = sp.y;
     }
     // R77：落地尘环。这是「它踩到地上了」的唯一证据，也是和复活最关键的分界 ——
     // 复活是金环 + 光柱 + 立绘自上落下，怪物是紫/红色扁环贴在脚下。
@@ -5380,6 +5512,15 @@ Game.prototype.getMonsterEvadeProfile = function(m, damageType) {
   var trait = (m && m.trait) || '';
   var dodge = Number(ax.dodgePct) || 0;
   if (!dodge && (trait === 'dodge' || trait === 'phase')) dodge = 0.12;
+  // R161-S3：精英词缀自带的闪避（幽影 0.22）。取「物种 / 词缀」里大的那个，不相加 ——
+  // 相加会把兔兔(0.12)+幽影(0.22) 堆到 0.34，再乘上「连续 3 次必中」的保底，
+  // 读起来就是「这只怪打不到」。上限 0.25。
+  if (m && m.isElite) {
+    var ep = ELITE_PROFILES[m.eliteKind];
+    var epDodge = ep ? Number(ep.dodge) || 0 : 0;
+    if (epDodge > dodge) dodge = epDodge;
+  }
+  dodge = Math.max(0, Math.min(0.25, dodge));
   if (damageType !== 'phys') dodge = 0;
   return {
     dodgePct: dodge,
@@ -5441,6 +5582,14 @@ Game.prototype.getResistanceMultiplier = function(m, damageType, isCrit) {
   }
   var stat = type === 'magic' ? (m.resist || 0) : (m.armor || 0);
   if (m.weakness === type) stat -= 18;
+  // R161 穿透轴：色系只穿**一种**属性，按「减属性点」而不是乘倍率。
+  // 减点是加性的，会和物种自己的 armor / resist 叠加 —— 厚壳依然厚，但不再是打不动；
+  // 乘 1.30 则对 armor 62 和 armor 5 一视同仁，等于「所有颜色都能暴力破解」，把差异抹平了。
+  // 60 这个上限只是保险丝：pierceAmt 本身已经由表控在 30。
+  if (m.chroma && m.chroma.pierce === type) {
+    var chPierce = Number(m.chroma.pierceAmt) || 0;
+    if (chPierce > 0) stat -= Math.min(60, chPierce);
+  }
   if (m.trait === 'antiCrit' && isCrit) stat += 22;
   if (m.trait === 'shield' && !m._shieldBroken && type !== 'true') stat += 45;
   // F1：隐藏怪真实特性。damageType === 'true' 已在开头绕过，此处 type 只会是 phys / magic。
@@ -6049,11 +6198,13 @@ Game.prototype.computeBuffs = function() {
   var bd = this.bossDebuffs || {};
   var stage = this.getStageBonuses();
   var skillAttack = sb.attackTime > 0 ? (sb.attackMult || 1) : 1;
+  // R160-P2：虚弱（怪物冲撞/阶段技施加）—— 攻击 ×0.88，是**会话态**，不进存档。
+  var weakMult = (this.monsterStatus && (Number(this.monsterStatus.weakTime) || 0) > 0) ? R160_WEAK_ATK_MULT : 1;
   var skillSpeed = sb.speedTime > 0 ? (sb.speedMult || 1) : 1;
   var skillCrit = sb.critTime > 0 ? (sb.critBonus || 0) : 0;
   return {
     critChance: Math.max(0.02, Math.min(0.85, 0.1 + star * 0.02 + skillCrit + job.crit - (bd.critDownTime > 0 ? 0.2 : 0))),
-    attackMult: (1 + moon * 0.04 + equip.attack + talent.attack + job.attack) * skillAttack * vit.atk,
+    attackMult: (1 + moon * 0.04 + equip.attack + talent.attack + job.attack) * skillAttack * vit.atk * weakMult,
     speedMult: (1 + wind * 0.03 + talent.speed + job.speed) * skillSpeed,
     supportMult: 1 + core * 0.05 + stage.support + equip.support,
     hpMult: (1 + scale * 0.06 + equip.hp + talent.hp + job.hp) * vit.hp,
@@ -6325,6 +6476,10 @@ Game.prototype.getSkillCooldown = function(skill) {
   var growCd = SKILLS[idx] && SKILLS[idx].grow ? SKILLS[idx].grow.cd : 0.025;
   var levelCut = Math.min(0.25, (lv - 1) * growCd);
   var slow = this.bossDebuffs && this.bossDebuffs.cooldownSlowTime > 0 ? 2 : 0;
+  // R160-P2：虚弱的冷却延长沿用上面「加法」的写法（不改成乘法）——
+  // 这个返回值要过 Math.ceil，乘法和加法在低 CD 技能上结果不同，
+  // 而现有 cooldownSlowTime 的语义本来就是「加 2 秒」，两套写法并存会让面板读数对不上。
+  if (this.monsterStatus && (Number(this.monsterStatus.weakTime) || 0) > 0) slow += R160_WEAK_CD_ADD;
   return Math.max(2, Math.ceil(skill.cd * (1 - cut - levelCut)) + slow);
 };
 
@@ -6616,7 +6771,7 @@ Game.prototype.addHitPadding = function(host, w, h) {
   return hit;
 };
 
-Game.prototype.createButton = function(text, color, w, h, handler, ctx) {
+Game.prototype.createButton = function(text, color, w, h, handler, ctx, disabled) {
   // 统一入口：语义色 / 高度档在这里落地，调用点保留各自的历史实参也能自动归位。
   color = btnColor(color);
   h = btnHeight(h);
@@ -6632,6 +6787,14 @@ Game.prototype.createButton = function(text, color, w, h, handler, ctx) {
   lb.text = text; lb.size = UI.T4; lb.textColor = 0xffffff; lb.bold = true;
   lb.horizontalCenter = 0; lb.verticalCenter = 0;
   g.addChild(lb);
+  if (disabled) {
+    // 不可点态：统一灰底 + 暗字 + 关闭命中（R170：号主要求"看起来就像点不动"）
+    bg.fillColor = 0x2b2b35;
+    bg.strokeAlpha = 0.28;
+    lb.textColor = 0x8a8a95;
+    g.touchEnabled = false;
+    return g;
+  }
   g.touchEnabled = true;
   var self = this;
   g.addEventListener(egret.TouchEvent.TOUCH_TAP, function(e) {
@@ -6645,6 +6808,11 @@ Game.prototype.createButton = function(text, color, w, h, handler, ctx) {
 
 // contain / cover 只差一个 min / max，合成一份实现。
 // 保留两个薄包装，调用点一处不动 —— 去重不该带来几十处改名的风险。
+// 锁定按钮的唯一写法：灰底不可点 + 文案统一「还差 N 波」。
+Game.prototype.createLockedButton = function(text, w, h) {
+  return this.createButton(text, 0x2b2b35, w, h, null, null, true);
+};
+
 Game.prototype._placeImageInBox = function(img, source, boxW, boxH, x, y, cover) {
   var meta = UI_ASSET_SIZES[source] || { w: boxW, h: boxH };
   var ratioW = boxW / meta.w;
@@ -6832,6 +7000,651 @@ Game.prototype.getMonsterCenter = function(idx) {
   };
 };
 
+// ==================== R160-P1 · 怪物冲锋 ====================
+// 号主 2026-11-17：「现在怪物不也反击吗？有些反击是远程反击，有些我觉得应该就是冲过来给主角一下」
+//                 「也不是所有怪平白无故的就过来，是有他能冲过来，像一些比较精英的怪，或者说越来越难的时候」
+//
+// 设计口径（一句话）：**冲锋不增加出手次数，它把「接下来的 3 次普攻」压成 1 次重击。**
+//   净倍率 = (n − 3 + k + s·share) / n ,  n = 12000 / 该怪出手间隔
+//   k     = 3 × (物种 charge / 2.0)          ← 由「吃掉几个普攻位」直接反解，不是拍出来的常数
+//   share = 0.35（附着状态的等效普攻次数，R160_STATUS_SHARE）
+// 于是 1.5s 的单位 k=3.0、2.2s 的主力档 k=3.3、控场型 k=2.7；实测合并后 **×0.87 ~ ×1.12**。
+// 「快怪冲得轻、慢怪冲得重」由权重表达：控场型 1.8（弱）、主力档 2.2（强）。
+// 若把吃掉的普攻位从 3 改成 2，而 k 不跟着重算，净倍率会飙到 ×1.38，直接撞穿 1.15 预算带。
+// R160-P1：冲锋门槛。
+// 号主 2026-11-17 实测反馈：「也没看到冲锋效果」—— 根因就是原来写的 40 波：
+// 新手期（前 4 章）根本轮不到冲锋出场，而那是玩家最认真地看画面的时候。
+// 现在改成「第 3 波起」，并配 R160_CHARGE_FIRST_MS 让第一次冲锋在两秒内出现，
+// 让玩家在还没开始挂机之前就先被冲一次。
+var R160_CHARGE_MIN_WAVE = 3;
+var R160_CHARGE_MAX_EVERY = 3200;   // 出手间隔 ≤ 3.2s 的单位才有资格冲（石偶 4.2s 冲过来反常）
+var R160_CHARGE_DEEP_WAVE = 100;    // 深层常规怪（非精英）从第 100 波起也可能冲
+var R160_CHARGE_EAT_SLOTS = 3;      // 冲锋吃掉 3 个普攻位（= 冷却下限 3×3000ms）
+var R160_CHARGE_MARGIN = 0.0;       // 净增余量（由附着状态承担，所以冲锋本体不再加码）
+var R160_CHARGE_K_REF = 2.0;        // 物种表 `charge` 值的基准（2.0 = 权重 1.0）
+var R160_CHARGE_CD_MIN = 9000;      // 冷却下限；实际取 max(本值, 3 × 该怪间隔)
+// 新手期（≤30 波）的冷却要短得多：一波动辄 3~5 秒就收尾，9 秒冷却等于「一场零次」。
+// 短冷却本身不改伤害预算 —— 冲锋仍然吃掉 3 个普攻位，只是「什么时候吃」提前了。
+var R160_CHARGE_CD_MIN_EARLY = 4200;
+var R160_CHARGE_EARLY_WAVE = 30;
+var R160_CHARGE_CAP_PCT = 0.18;     // 单次冲锋硬上限 = 主角最大生命 18%（与 R124 的 BOSS 12% 同一手法）
+var R160_CHARGE_LUNGE_MS = 220;     // 扑出时长
+var R160_CHARGE_BACK_MS = 260;      // 收回时长
+var R160_CHARGE_IMPACT_MS = 90;     // 撞击顿帧
+var R160_CHARGE_DY_MAX = 100;       // 向下最大位移（px）—— 「扑到镜头前」的主位移
+var R160_CHARGE_DX_RATIO = 0.65;    // 朝主角的横向位移比例
+var R160_CHARGE_DX_MAX = 70;        // 横向位移上限（px）
+// R160-P1 视觉三段（号主 2026-11-17：「由远处的小到近处的越来越大」）：
+//   蓄势 120ms → sprite ×0.62 且上退 16px（读作「退到远处」）
+//   扑近 220ms → sprite ×1.55 且下扑 dyMax（读作「冲到镜头前」）
+//   撞击  90ms → 定格
+// scale 与 y 必须同一条 tween 同步推进，否则只读成「原地放大」。
+var R160_CHARGE_WINDUP_MS = 120;
+var R160_CHARGE_FAR_SCALE = 0.62;
+var R160_CHARGE_NEAR_SCALE = 1.55;
+var R160_CHARGE_RETREAT_Y = 16;
+var R160_CHARGE_MAX_ALIVE = 1;      // 同屏同时冲锋的最大只数（两只一起冲，画面读不出「谁冲了」）
+
+// 谁能冲（全部确定性，零新增随机调用）。返回 0 = 不冲；>0 = 冲锋倍率 k。
+// k 由「这一只怪自己的间隔」反解，见上面那段口径说明。
+Game.prototype.getMonsterChargeK = function(m) {
+  if (!m || m.isBoss) return 0;                       // BOSS 走蓄力通道，不冲锋
+  if ((this.wave || 1) < R160_CHARGE_MIN_WAVE) return 0;
+  var every = this.getMonsterAtkInterval(m);
+  if (every > R160_CHARGE_MAX_EVERY) return 0;        // 太慢的单位冲过来反常
+  var n = 12000 / Math.max(1, every);
+  var kBase = R160_CHARGE_EAT_SLOTS + R160_CHARGE_MARGIN * n;
+  var w;
+  if (m.isElite) {
+    // 铁壁是「磨」型，冲过来会毁掉它的身份；其余词缀按画像自己的 charge 权重。
+    if (m.eliteKind === 'bulwark') return 0;
+    var epc = ELITE_PROFILES[m.eliteKind];
+    var epW = epc && Number(epc.charge) > 0 ? Number(epc.charge) : 2.2;
+    return Math.round(kBase * (epW / R160_CHARGE_K_REF) * 100) / 100;
+  }
+  var flag = (m.type && Number(m.type.charge)) || 0;
+  if (flag <= 0) {
+    // 赤焰族「突进快」是它的族群身份，允许冲锋但更轻（权重 1.6/2.0）。
+    if (m.chroma && m.chroma.id === 'ember') return kBase * (1.6 / R160_CHARGE_K_REF);
+    return 0;
+  }
+  // 深层常规怪：只有哈希命中的那几只才冲（不消耗随机数，G09 零漂移）。
+  if ((this.wave || 1) >= R160_CHARGE_DEEP_WAVE &&
+      (((this.wave || 1) * 7 + (m._spawnIdx || 0) * 13) % 5) !== 0) return 0;
+  var w = flag / R160_CHARGE_K_REF;
+  return Math.round(kBase * w * 100) / 100;
+};
+
+// 表现层：冲锋。位移走子节点（组上的 x/y/scaleY 归横移/悬浮/挤压），屏幕不震（R16/R28）。
+Game.prototype.playMonsterChargeFx = function (idx, mv) {
+  if (!mv || !this.heroGroup) return;
+  var m = this.monsters && this.monsters[idx];
+  var start = this.getMonsterCenter(idx);
+  var heroCX = this.heroGroup.x + this.heroGroup.width / 2;
+  var dx = (heroCX - start.x) * R160_CHARGE_DX_RATIO;
+  dx = Math.max(-R160_CHARGE_DX_MAX, Math.min(R160_CHARGE_DX_MAX, dx));
+  this.playSpritePose(mv, 'charge', { dx: dx, dy: R160_CHARGE_DY_MAX * 0.9 });
+  // 脚下的红白斜纹「起冲」标记：与 R63 前摇的暖橙描边区分开（一种视觉信号只讲一件事）。
+  try {
+    var mark = this._fxAcquire('chargeMark', function () {
+      var s = new egret.Shape();
+      var g = s.graphics;
+      g.lineStyle(0);
+      g.beginFill(0xff3b30, 0.30);
+      g.drawEllipse(-16, -5, 32, 10);
+      g.endFill();
+      g.lineStyle(2, 0xffffff, 0.90);
+      g.drawEllipse(-16, -5, 32, 10);
+      g.lineStyle(1.5, 0xff3b30, 0.95);
+      g.moveTo(-10, -5); g.lineTo(-4, 5);
+      g.moveTo(-2, -5); g.lineTo(4, 5);
+      g.moveTo(6, -5); g.lineTo(12, 5);
+      return s;
+    });
+    if (mark) {
+      mark.x = start.x; mark.y = start.y + 12;
+      mark.alpha = 0.95;
+      this.damageLayer.addChild(mark);
+      this._v1TrackFx(mark, this.damageLayer, function (o, done) {
+        egret.Tween.get(o)
+          .to({ scaleX: 1.25, scaleY: 1.25, alpha: 0.9 }, 120)
+          .to({ scaleX: 1.5, scaleY: 1.5, alpha: 0 }, 220)
+          .call(done);
+      }, 480, 'r160-charge-mark');
+    }
+  } catch (eMark) {}
+  // 撞击帧白闪：等「扑近」演完再出现，否则会和起冲标记抢同一帧。
+  // 用一圈快速扩张的白环（矢量，零滤镜 —— R136 的红线是「运行时零滤镜」）。
+  try {
+    var hitY = start.y + 12 + R160_CHARGE_DY_MAX * 0.9;
+    var flash = this._fxAcquire('chargeFlash', function () {
+      var s2 = new egret.Shape();
+      var g2 = s2.graphics;
+      g2.lineStyle(3, 0xffffff, 0.95);
+      g2.drawEllipse(-20, -12, 40, 24);
+      return s2;
+    });
+    if (flash) {
+      flash.x = start.x; flash.y = hitY;
+      flash.alpha = 0;
+      this.damageLayer.addChild(flash);
+      var delay = R160_CHARGE_WINDUP_MS + R160_CHARGE_LUNGE_MS;
+      this._v1TrackFx(flash, this.damageLayer, function (o, done) {
+        egret.Tween.get(o)
+          .wait(delay)
+          .to({ alpha: 1, scaleX: 1.1, scaleY: 1.1 }, 60)
+          .to({ alpha: 0, scaleX: 2.0, scaleY: 2.0 }, 200)
+          .call(done);
+      }, delay + 320, 'r160-charge-flash');
+    }
+  } catch (eFlash) {}
+  this.playPlayerHurtRing((m && m.chroma && m.chroma.accent) || 0xff3b30);
+};
+
+// 冲锋主流程。返回 true = 这一拍被冲锋占用（调用方必须 continue，不能再走普攻）。
+// 三条硬约束：
+//   ① 命中后 `_nextAtkAt` 直接推到 now + cd，等价于「吃掉 3 个普攻位」——预算由此守恒；
+//   ② 单次伤害 ≤ 主角最大生命 18%（R124 同款保险丝）；
+//   ③ 同屏最多 1 只处于冲锋中（R160_CHARGE_MAX_ALIVE），避开「两只一起冲」的混乱。
+Game.prototype.tryMonsterCharge = function (m, idx, now) {
+  if (!m) return false;
+  var k = this.getMonsterChargeK(m);
+  if (k <= 0) return false;
+  var t = (typeof now === 'number') ? now : Date.now();
+  var cdMin = ((this.wave || 1) <= R160_CHARGE_EARLY_WAVE) ? R160_CHARGE_CD_MIN_EARLY : R160_CHARGE_CD_MIN;
+  var cd = Math.max(cdMin, this.getMonsterAtkInterval(m) * R160_CHARGE_EAT_SLOTS);
+  if (m._chargeReadyAt && t < m._chargeReadyAt) return false;
+  if ((this._chargeAlive || 0) >= R160_CHARGE_MAX_ALIVE) return false;
+
+  // getMonsterAttack 里有副作用（flurry 会自增 _atkCount），冲锋走 noSideEffect 分支，
+  // 否则沙漏蜂群会以两倍速推进「每 3 次重击」的计数。
+  var raw = this.getMonsterAttack(m, { noSideEffect: true }) * k;
+  var cap = Math.max(1, this.getMaxPlayerHp()) * R160_CHARGE_CAP_PCT;
+  if (raw > cap) raw = cap;
+  var dmg = Math.max(1, Math.floor(raw));
+
+  m._chargeReadyAt = t + cd;
+  m._nextAtkAt = t + cd;                 // 吃掉 s 个普攻位
+  if (m._windupOn) { m._windupOn = false; this.clearMonsterWindup(idx); }
+  this._chargeAlive = 1;
+
+  var mv = this.monsterViews && this.monsterViews[idx];
+  this.playMonsterChargeFx(idx, mv);
+  try { this.sfxChargeHit(); } catch (eSfx) {}
+  // R160-P2：第一次挨冲锋时教一次「它冲过来了」。走 R125 的 L2 提示层，零新增存档字段。
+  try { this.queueGuideTip('monster_charge'); } catch (eGc) {}
+
+  this.takePlayerDamage(dmg, '冲锋', [{
+    name: this.getMonsterDisplayName(m), dmg: dmg, type: m.type,
+    isBoss: false, move: '冲锋'
+  }]);
+  // R160-P2：冲锋命中后把这条物种对应的状态挂上去（伤害已结算，状态只是附加）。
+  // 人还没死才挂 —— 死了再挂毒会变成「死后还在掉血」。
+  if (this.playerHp > 0) {
+    try { this.applyChargeStatus(m); } catch (eSt) {}
+  }
+  var self = this;
+  this.safeTimeout('r160-charge-release', function () { self._chargeAlive = 0; }, R160_CHARGE_WINDUP_MS + R160_CHARGE_LUNGE_MS + R160_CHARGE_IMPACT_MS + R160_CHARGE_BACK_MS + 120);
+  return true;
+};
+
+// ==================== R160-P2 · 怪物施加的状态（8 种） ====================
+// 号主 2026-11-17：「或者导致主角持续的中毒啊，或者说是虚弱呀，或者是一直在裂伤啊，像这种属性」
+//                 「或者说是有一些怪物能把这个主角给冻住」
+//
+// 四条口径（都是踩过的坑）：
+//   ① 伤害类一律以「该怪自己的一次普攻」为单位计价，不写「每秒 -X% 最大生命」那种会随波次漂移的式子；
+//   ② 单次总量 ≤ 最大生命 6%；同时最多 2 种状态，第 3 种顶掉最早的那个；
+//   ③ 冰冻这类控制**只禁手动点击**，自动攻击 / 技能 / 队友照常 —— 否则撞 R126「挂机不许被卡住」；
+//   ④ 全部是会话态，**不落盘**；也**不复用 bossDebuffs** —— 那个对象在 initBossCounter / stopBossTimer
+//      里被整对象重建，塞进去会变成「一进 BOSS 波，毒就自己好了」。
+var R160_STATUS_DEFS = {
+  bleed:  { id: 'bleed',  name: '裂伤', color: 0xff5b6e, kind: 'dot',    time: 4,   healCut: 0 },
+  poison: { id: 'poison', name: '中毒', color: 0x9ee82f, kind: 'dot',    time: 6,   healCut: 0.25 },
+  burn:   { id: 'burn',   name: '灼烧', color: 0xff9f43, kind: 'energy', time: 4,   perTick: 2 },
+  siphon: { id: 'siphon', name: '侵蚀', color: 0x7fb3ff, kind: 'mana',   time: 5 },
+  weak:   { id: 'weak',   name: '虚弱', color: 0xc7b3ff, kind: 'debuff', time: 5 },
+  freeze: { id: 'freeze', name: '冰冻', color: 0x8fe4ff, kind: 'control', time: 1.2 }
+};
+var R160_STATUS_DOT_CAP = 0.06;      // 单次持续伤总量 ≤ 最大生命 6%
+var R160_STATUS_MAX_KINDS = 2;       // 同时最多 2 种
+var R160_STATUS_SHARE = 0.35;        // 状态总价值 = 该怪 0.35 次普攻（冲锋预算里已留出这一份）
+var R160_FREEZE_CAP_SEC = 1.5;       // 冰冻硬顶
+var R160_FREEZE_IMMUNE_MS = 8000;    // 8 秒内免疫同类
+var R160_WEAK_ATK_MULT = 0.88;       // 虚弱：攻击 ×0.88
+var R160_WEAK_CD_ADD = 1;            // 虚弱：技能 CD +1 秒（沿用 bossDebuffs 的加法写法，见 getSkillCooldown）
+
+// 冲锋命中附带的状态：一条表，零改物种表。
+// 「控场型」拿 weak / freeze（不改伤害预算，只吃时间），「伤害型」拿 bleed / siphon。
+var R160_CHARGE_STATUS = {
+  rabbit: 'weak', star_fox: 'weak', phase_warden: 'weak', hourglass_swarm: 'weak', armor_breaker: 'weak',
+  bat: 'bleed', candy_bee: 'bleed',
+  shadow: 'siphon', mirror_cat: 'siphon', wellspring_leech: 'siphon', null_inquisitor: 'siphon',
+  ghost: 'freeze'
+};
+
+Game.prototype.newMonsterStatus = function () {
+  return {
+    bleedTime: 0, bleedPerSec: 0, bleedSrc: '',
+    poisonTime: 0, poisonPerSec: 0, poisonSrc: '',
+    burnTime: 0, siphonTime: 0, siphonPerSec: 0, siphonSrc: '',
+    weakTime: 0, freezeTime: 0,
+    freezeImmuneUntil: 0, _order: []
+  };
+};
+
+Game.prototype.getMonsterStatus = function () {
+  if (!this.monsterStatus) this.monsterStatus = this.newMonsterStatus();
+  return this.monsterStatus;
+};
+
+Game.prototype.isPlayerFrozen = function () {
+  var ms = this.monsterStatus;
+  return !!(ms && (Number(ms.freezeTime) || 0) > 0);
+};
+
+// 挂状态。返回 true = 这次真的挂上了（飘字 / 音效由调用方决定）。
+// opts: { total, time, src }  total = 持续伤总量（会按 6% 上限与 R160_STATUS_SHARE 收口）
+Game.prototype.applyMonsterStatus = function (m, id, opts) {
+  var def = R160_STATUS_DEFS[id];
+  if (!def) return false;
+  var ms = this.getMonsterStatus();
+  opts = opts || {};
+  var src = opts.src || (m && this.getMonsterDisplayName(m)) || '怪物';
+  var now = Date.now();
+
+  if (id === 'freeze') {
+    if (now < (Number(ms.freezeImmuneUntil) || 0)) return false;   // 8 秒免疫
+    var ft = Math.min(R160_FREEZE_CAP_SEC, Number(opts.time) || def.time);
+    ms.freezeTime = Math.max(Number(ms.freezeTime) || 0, ft);
+    ms.freezeImmuneUntil = now + R160_FREEZE_IMMUNE_MS;
+    // 第一次被冻：教一次「手点不动、自动输出照常」，否则玩家会以为游戏卡了。
+    try { this.queueGuideTip('monster_freeze'); } catch (eGf) {}
+  } else if (def.kind === 'dot') {
+    var total = Math.max(0, Math.floor(Number(opts.total) || 0));
+    var cap = Math.max(1, Math.floor(this.getMaxPlayerHp() * R160_STATUS_DOT_CAP));
+    if (total > cap) total = cap;
+    var dur = Math.max(1, Number(opts.time) || def.time);
+    if ((Number(ms[id + 'Time']) || 0) > 0) {
+      // 同类只刷新：时长取较长、秒伤取较大，不叠层
+      ms[id + 'Time'] = Math.max(Number(ms[id + 'Time']) || 0, dur);
+      ms[id + 'PerSec'] = Math.max(Number(ms[id + 'PerSec']) || 0, total / dur);
+      ms[id + 'Src'] = src;
+    } else {
+      ms[id + 'Time'] = dur;
+      ms[id + 'PerSec'] = total / dur;
+      ms[id + 'Src'] = src;
+    }
+  } else if (def.kind === 'mana') {
+    var mt = Math.max(0, Number(opts.total) || 0);
+    var mcap = Math.max(1, Math.floor(this.getMaxMana() * R160_STATUS_DOT_CAP));
+    if (mt > mcap) mt = mcap;
+    var mdur = Math.max(1, Number(opts.time) || def.time);
+    ms.siphonTime = Math.max(Number(ms.siphonTime) || 0, mdur);
+    ms.siphonPerSec = Math.max(Number(ms.siphonPerSec) || 0, mt / mdur);
+    ms.siphonSrc = src;
+  } else if (def.kind === 'energy') {
+    ms.burnTime = Math.max(Number(ms.burnTime) || 0, Math.max(1, Number(opts.time) || def.time));
+  } else {
+    ms[id + 'Time'] = Math.max(Number(ms[id + 'Time']) || 0, Math.max(1, Number(opts.time) || def.time));
+  }
+
+  // 维护「挂了哪几种」的顺序，用来做「最多 2 种，第 3 种顶掉最早」。
+  var order = ms._order || (ms._order = []);
+  if (order.indexOf(id) < 0) order.push(id);
+  if (order.length > R160_STATUS_MAX_KINDS) {
+    var evict = null;
+    for (var i = 0; i < order.length; i++) {
+      if (order[i] !== id) { evict = order[i]; break; }
+    }
+    if (evict) {
+      order.splice(order.indexOf(evict), 1);
+      ms[evict + 'Time'] = 0;
+      ms[evict + 'PerSec'] = 0;
+    }
+  }
+  this.showPlayerStatusText(id, opts.extra);
+  return true;
+};
+
+// 结算：由 advanceSeconds 统一驱动（前台 dt=1、后台 dt>1 都能正确补齐），**不新增定时器**。
+Game.prototype.tickMonsterStatus = function (dt) {
+  var ms = this.monsterStatus;
+  if (!ms) return;
+  // 令牌先刷：即使这一拍没有实际扣血（secs=0 或已阵亡），身上的状态标记也要与真实状态一致，
+  // 否则会出现「已经解冻了但冰壳还在」这种更糟的错觉。
+  try { this.refreshHeroStatusFx(); } catch (eHsf0) {}
+  var secs = Math.max(0, Number(dt) || 0);
+  if (secs <= 0) return;
+  if (this.playerHp <= 0) return;
+  var def, amt, raw;
+  var self = this;
+
+  function dotTick(id) {
+    var left = Number(ms[id + 'Time']) || 0;
+    if (left <= 0) return;
+    def = R160_STATUS_DEFS[id];
+    amt = Math.max(0, Math.floor((Number(ms[id + 'PerSec']) || 0) * Math.min(secs, left)));
+    ms[id + 'Time'] = Math.max(0, left - secs);
+    if (ms[id + 'Time'] <= 0) {
+      ms[id + 'PerSec'] = 0;
+      if (ms._order && ms._order.indexOf(id) >= 0) ms._order.splice(ms._order.indexOf(id), 1);
+    }
+    if (amt <= 0) return;
+    // DOT 不是「挨打」：不吃防御 / 护盾 / 甲层，所以把 raw 反算成过防御后刚好等于 amt。
+    var d = Math.max(0, self.getPlayerDefense ? self.getPlayerDefense() : 0);
+    raw = Math.max(1, Math.round(amt * (100 + d) / 100));
+    var srcName = ms[id + 'Src'] || '伤口';
+    self.takePlayerDamage(raw, def.name, [{ name: srcName, dmg: raw, move: def.name }]);
+  }
+
+  dotTick('bleed');
+  if (this.playerHp > 0) dotTick('poison');
+
+  // 灼烧：每秒扣体力（走 drainEnergy，扣多少飘多少 —— R142 的口径）
+  if ((Number(ms.burnTime) || 0) > 0 && this.playerHp > 0) {
+    var bt = Math.min(secs, Number(ms.burnTime));
+    ms.burnTime = Math.max(0, Number(ms.burnTime) - secs);
+    var per = (R160_STATUS_DEFS.burn.perTick || 0) * bt;
+    if (per > 0) this.drainEnergy(per, R160_STATUS_DEFS.burn.name);
+  }
+  // 侵蚀：按秒抽法力
+  if ((Number(ms.siphonTime) || 0) > 0) {
+    var st = Math.min(secs, Number(ms.siphonTime));
+    ms.siphonTime = Math.max(0, Number(ms.siphonTime) - secs);
+    var mAmt = Math.max(0, Math.floor((Number(ms.siphonPerSec) || 0) * st));
+    if (mAmt > 0) {
+      this.mana = Math.max(0, this.getMana() - mAmt);
+      this.showPlayerStatusText('siphon', '-' + mAmt + ' 法力');
+    }
+  }
+  // 虚弱 / 冰冻按秒递减
+  if ((Number(ms.weakTime) || 0) > 0) ms.weakTime = Math.max(0, Number(ms.weakTime) - secs);
+  if ((Number(ms.freezeTime) || 0) > 0) ms.freezeTime = Math.max(0, Number(ms.freezeTime) - secs);
+  // 状态全清后把顺序表也清掉，避免 _order 永久占位
+  if (ms._order && ms._order.length) {
+    ms._order = ms._order.filter(function (id) {
+      return (Number(ms[id + 'Time']) || 0) > 0 || id === 'burn' && (Number(ms.burnTime) || 0) > 0 ||
+        id === 'siphon' && (Number(ms.siphonTime) || 0) > 0;
+    });
+  }
+  // R160-P2 ②：主角身上的状态令牌（纯矢量，跟着 tick 走，零定时器）
+  try { this.refreshHeroStatusFx(); } catch (eHsf) {}
+};// 状态飘字：主角上方，节流 700ms 合并同类（连点 / 多怪齐射时不刷屏）。
+Game.prototype.showPlayerStatusText = function (id, extra, quiet) {
+  if (!this.damageLayer || !this.heroGroup) return null;
+  var def = R160_STATUS_DEFS[id];
+  if (!def) return null;
+  if (quiet) return null;
+  var now = Date.now();
+  if (!this._statusFloatAt) this._statusFloatAt = {};
+  if (now - (this._statusFloatAt[id] || 0) < 700) return null;
+  this._statusFloatAt[id] = now;
+  var txt = def.name + (extra ? (' ' + extra) : '');
+  if (id === 'freeze') txt = '❄ ' + def.name + ' ' + (extra || '1.2s');
+  if (id === 'poison') txt = def.name + ' · 治疗-25%';
+  return this._floatPooledText('statusText', txt, 15, def.color,
+    this.heroGroup.x - 6, this.heroGroup.y - 62, 34, 720);
+};
+
+// R160-P2 ②：主角**身上**的状态层。
+// 号主 2026-11-17：「一些免疫和伤害，主角和怪物 boss 这些都要有状态和文字体现出来。」
+// 顶部那一行文字（renderBuffSummary）解决「一眼看到」，这里解决「看得见它挂在我身上」。
+// 做法：主角脚下左右各挂一枚矢量小令牌（纯 Shape，零滤镜、零素材、零定时器），
+// 由 tickMonsterStatus 每帧调一次；没有状态时全部移除。
+// 最多 3 枚：再多会盖住主角立绘（主角盒宽 ~74px）。
+Game.prototype.refreshHeroStatusFx = function () {
+  if (!this.heroGroup || !this.battleGroup) return;
+  if (!this.monsterStatus) return;
+  var ms = this.monsterStatus;
+  var defs = R160_STATUS_DEFS;
+  var want = [];
+  if ((Number(ms.freezeTime) || 0) > 0) want.push('freeze');
+  if ((Number(ms.bleedTime) || 0) > 0) want.push('bleed');
+  if ((Number(ms.poisonTime) || 0) > 0) want.push('poison');
+  if ((Number(ms.siphonTime) || 0) > 0) want.push('siphon');
+  if ((Number(ms.weakTime) || 0) > 0) want.push('weak');
+  if ((Number(ms.burnTime) || 0) > 0) want.push('burn');
+  want = want.slice(0, 3);
+
+  if (!this._heroStatusChips) this._heroStatusChips = {};
+  var chips = this._heroStatusChips;
+  var keep = {};
+  var hx = this.heroGroup.x + this.heroGroup.width / 2;
+  var hy = this.heroGroup.y + this.heroGroup.height * 0.62;
+  for (var i = 0; i < want.length; i++) {
+    var id = want[i], def = defs[id];
+    if (!def) continue;
+    keep[id] = true;
+    var chip = chips[id];
+    if (!chip) {
+      chip = new egret.Shape();
+      var g = chip.graphics;
+      // 只在创建时画一次：颜色由 id 决定、永不变化，所以不需要（也不依赖）graphics.clear()。
+      g.lineStyle(0);
+      g.beginFill(def.color, 0.92);
+      g.drawCircle(0, 0, 5);
+      g.endFill();
+      g.lineStyle(1.2, 0x1b1b1b, 0.85);
+      g.drawCircle(0, 0, 5);
+      chip.touchEnabled = false;
+      chips[id] = chip;
+      this.battleGroup.addChild(chip);
+    }
+    // 三枚一字排开，左右各留出主角盒宽的一半，避免压在立绘正面
+    chip.x = Math.round(hx - (want.length - 1) * 7 + i * 14);
+    chip.y = Math.round(hy);
+    chip.alpha = 0.9;
+    chip.touchEnabled = false;
+  }
+  for (var k in chips) {
+    if (!Object.prototype.hasOwnProperty.call(chips, k)) continue;
+    if (!keep[k] && chips[k]) {
+      try { if (chips[k].parent) chips[k].parent.removeChild(chips[k]); } catch (eRm) {}
+      delete chips[k];
+    }
+  }
+};
+
+// R160-P2 ②：怪物 / BOSS 侧的状态文字。
+// 玩家目前不能给怪物挂持续状态（那是新机制，需要号主先拍板），所以这里写的是
+// **怪物真的有**的那几项：精英词缀 / BOSS 血量档 / 狂暴 / 闪避 / 冲锋资格。
+// 图鉴与头顶标签共用同一个出口，避免两处口径漂移。
+Game.prototype.getMonsterFlagText = function(m, short) {
+  if (!m) return '';
+  var parts = [];
+  if (m.isBoss) {
+    var ph = this.getBossPhase(m);
+    if (ph > 0) parts.push(short ? ('档' + ['', 'Ⅱ', 'Ⅲ'][ph]) : ('阶段 ' + ['一', '二', '三'][ph]));
+    if (m.enraged || (m.hp > 0 && m.maxHp > 0 && m.hp <= m.maxHp * BOSS_ENRAGE_PCT)) {
+      parts.push(short ? '狂暴' : '狂暴 · 伤害更高');
+    }
+  } else if (m.isElite) {
+    var ep = ELITE_PROFILES[m.eliteKind];
+    if (ep) parts.push(short ? ep.hint : (ep.label + ' · ' + ep.hint));
+  }
+  // 闪避只在物理面上存在，且是「打不到」的直接原因，必须写出来
+  var ev = this.getMonsterEvadeProfile(m, 'phys');
+  if (ev && ev.dodgePct > 0) parts.push(short ? ('闪' + Math.round(ev.dodgePct * 100) + '%') : ('闪避 ' + Math.round(ev.dodgePct * 100) + '%'));
+  return parts.join(short ? ' ' : ' · ');
+};
+
+// R160-P2 ③：免疫 / 闪避 / 破罩 / 狂暴 的统一飘字出口。
+// 号主：「一些免疫和伤害……都要有状态和文字体现出来。」—— 这四种以前要么静默、要么各写各的。
+Game.prototype.showCombatFlagText = function(kind, idx) {
+  var table = {
+    immune: { text: '免疫', color: 0x9e9e9e },
+    resist: { text: '抗性抵挡', color: 0xb0bec5 },
+    dodge:  { text: '闪避', color: 0x80deea },
+    shield: { text: '护罩破碎', color: 0xffd166 },
+    enrage: { text: '狂暴', color: 0xff5252 },
+    charge: { text: '冲锋', color: 0xff7043 }
+  };
+  var def = table[kind];
+  if (!def) return null;
+  var now = Date.now();
+  if (!this._flagFloatAt) this._flagFloatAt = {};
+  var key = kind + ':' + (idx === undefined ? 'p' : idx);
+  if (now - (this._flagFloatAt[key] || 0) < 600) return null;
+  this._flagFloatAt[key] = now;
+  var x, y;
+  if (idx !== undefined && idx >= 0 && this.monsterViews && this.monsterViews[idx]) {
+    var c = this.getMonsterCenter(idx);
+    x = c.x; y = c.y - 6;
+  } else if (this.heroGroup) {
+    x = this.heroGroup.x + this.heroGroup.width / 2;
+    y = this.heroGroup.y + this.heroGroup.height * 0.35;
+  } else return null;
+  return this._floatPooledText('flagText', def.text, 14, def.color, x - 4, y, 30, 620);
+};
+
+// 冲锋命中时把状态挂上去（伤害已由 tryMonsterCharge 结算）。
+Game.prototype.applyChargeStatus = function (m) {
+  if (!m) return null;
+  // R161-S3：精英词缀优先（它自己的画像里写了 status），否则回落到物种表。
+  var id = null;
+  if (m.isElite) {
+    var ep = ELITE_PROFILES[m.eliteKind];
+    if (ep && ep.status) id = ep.status;
+  }
+  if (!id) id = R160_CHARGE_STATUS[m.type && m.type.shape];
+  if (!id) return null;
+  var base = this.getMonsterAttack(m, { noSideEffect: true });
+  var total = Math.max(1, Math.floor(base * R160_STATUS_SHARE));
+  var def = R160_STATUS_DEFS[id];
+  var ok = this.applyMonsterStatus(m, id, { total: total, time: def ? def.time : 4 });
+  return ok ? id : null;
+};
+
+// ==================== R160 · 子节点位姿契约 ====================
+// 号主 2026-11-17：「怪物有的时候还被打的浮空了，不知道是 bug 还是什么」。
+// 根因（代码级，可复现）：怪物位图 `_sprite` 上**三条动画都会写位姿**，但受击击退那条只写 x / scale：
+//   ① 出手 `playAttackStyle`（bounce 会写 y-12、squash 会写 y+3/-4）—— 末尾会归位；
+//   ② 入场 `playMonsterEnterFx`（drop y-52 / rise y+38 / boss y-70）—— 有 restore 兜底；
+//   ③ 受击 `doDamage` 的击退段 —— 第一件事就是 removeTweens(sprite)，把①②正在跑的那条连同归位段一起删掉，
+//      然后自己只动 x / scaleX / scaleY，**y 停在半空再也没人管**。
+// 更糟的是 `_atkBase`（monsterAttackAnim）与 `_baseY` 都是「第一次用到时」才把当时的 y 拍成基准，
+// 一旦第一次拍快照时正好是半空，这个错误基准就被永久固化 —— 于是「有的怪从此一直浮着」。
+//
+// 修法不是给受击补一行 `y`（下一处还会再犯），而是立一条契约：
+//   **位姿基准只在视图创建时拍一次（_poseBase），之后所有位姿动画只读它、结束必回它。**
+// 27 只怪里有 6 只用会写 y 的出手形态（bounce: 兔兔/熔糖魔偶/冰霜巨人/潮汐祭司；squash: 史莱姆/孢群母株），
+// 所以现象是「有时候」才浮空 —— 时序 与 是哪一只 两个条件同时成立才会中。
+// this._spritePose === false 可整组关掉（回退到 R159 行为）。
+Game.prototype.getSpritePoseBase = function(mv) {
+  var sp = mv && mv._sprite;
+  if (!sp) return null;
+  if (!sp._poseBase) {
+    // 视图创建时已经拍过（createMonsterView）；这里只兜老视图 / 探针构造的替身。
+    sp._poseBase = {
+      x: (sp._enterBaseX !== undefined) ? sp._enterBaseX : sp.x,
+      y: (sp._enterBaseY !== undefined) ? sp._enterBaseY : sp.y,
+      scaleX: 1, scaleY: 1, rotation: 0, alpha: 1
+    };
+  }
+  return sp._poseBase;
+};
+
+// 回到基准：幂等，可被 safeTimeout 反复调用。
+Game.prototype.restoreSpritePose = function(mv) {
+  var sp = mv && mv._sprite;
+  var b = sp && sp._poseBase;
+  if (!sp || !b) return null;
+  try { egret.Tween.removeTweens(sp); } catch (e) {}
+  sp.x = b.x; sp.y = b.y;
+  sp.scaleX = b.scaleX; sp.scaleY = b.scaleY;
+  sp.rotation = b.rotation; sp.alpha = b.alpha;
+  return b;
+};
+
+// 所有写子节点位姿的动画的唯一出口。目前只实现了 'hit'（受击击退），
+// 冲锋 / 状态 / 分档演出后续接进来时复用同一条契约，不再各自拍快照。
+Game.prototype.playSpritePose = function(mv, kind, opts) {
+  opts = opts || {};
+  if (this._spritePose === false) return null;
+  var sp = mv && mv._sprite;
+  if (!sp) return null;
+  var base = this.getSpritePoseBase(mv);
+  if (!base) return null;
+  var bx = base.x, by = base.y, sx = base.scaleX, sy = base.scaleY;
+
+  // R160-P1：冲锋的「远 → 近 → 撞」。
+  // 号主 2026-11-17：「我想要的怪物冲击，是冲到角色身上，由远处的小到近处的越来越大的这种形态」。
+  // 关键：**scale 与 y 必须同一条 tween 同步推进** —— 远了同时变小偏上、近了同时变大偏下，
+  // 才会读成「从远处扑到镜头前」；只放大不位移会读成「原地鼓了一下」。
+  // 另外 Bitmap 的 anchor 是左上角（_placeImageInBox 没有设 anchorOffset），
+  // 所以放大时会向右下长 —— 必须补偿半个增量，否则「变大」会额外带一段向右下的漂移，
+  // 看起来像「摔了一下」而不是「扑过来」。
+  if (kind === 'charge') {
+    var cdx = Number(opts.dx) || 0;
+    var cdy = Math.max(0, Math.min(R160_CHARGE_DY_MAX, Number(opts.dy) || 0));
+    var cdur = Math.max(60, Number(opts.dur) || R160_CHARGE_LUNGE_MS);
+    var cback = Math.max(80, Number(opts.back) || R160_CHARGE_BACK_MS);
+    // ⚠️ 这里原来写的是 `Number(opts.wind) === undefined ? … : Number(opts.wind)` ——
+    // `Number(undefined)` 是 **NaN**，永远不等于 undefined，于是 wind 恒为 NaN：
+    //   ① `if (wind > 0)` 为假 ⇒ 蓄势段整段被跳过；
+    //   ② `safeTimeout(..., wind + cdur + …)` 也是 NaN ⇒ setTimeout(NaN) 当 0ms 处理
+    //      ⇒ `restoreSpritePose` 在 tween 刚起步时就把它 removeTweens 掉了。
+    // 结果就是「伤害照扣、动画一帧都没演」—— 号主 2026-11-17 原话「我还是没有看到冲锋效果」。
+    // 现在显式判 undefined，并且把总时长收成一个有限数再往下传。
+    var wind = (opts.wind === undefined) ? R160_CHARGE_WINDUP_MS : Math.max(0, Number(opts.wind) || 0);
+    var sw = Number(sp.width) || 0, sh = Number(sp.height) || 0;
+    // 缩放补偿：让「变大」围绕自身中心发生，而不是围绕左上角。
+    var frame = function (s, travelY, toward) {
+      return {
+        x: bx + cdx * (toward || 0) - (s - 1) * sw / 2,
+        y: by + travelY - (s - 1) * sh / 2,
+        scaleX: sx * s, scaleY: sy * s
+      };
+    };
+    try { egret.Tween.removeTweens(sp); } catch (eC0) {}
+    var tw = egret.Tween.get(sp).to({ x: bx, y: by, scaleX: sx, scaleY: sy }, 1);
+    // ① 蓄势：退到远处（变小 + 偏上，横向不动）
+    if (wind > 0) tw = tw.to(frame(R160_CHARGE_FAR_SCALE, -R160_CHARGE_RETREAT_Y, 0), wind, egret.Ease.quadOut);
+    // ② 扑近：变大 + 扑到镜头前（加速曲线，才有「撞」的感觉）
+    tw = tw.to(frame(R160_CHARGE_NEAR_SCALE, cdy, 1), cdur, egret.Ease.quadIn);
+    // ③ 撞击定格
+    tw = tw.wait(R160_CHARGE_IMPACT_MS);
+    // ④ 弹回原位
+    tw = tw.to({ x: bx, y: by, scaleX: sx, scaleY: sy, rotation: base.rotation, alpha: base.alpha }, cback, egret.Ease.quadOut);
+    var selfC = this;
+    var tokenC = (sp._poseToken || 0) + 1;
+    sp._poseToken = tokenC;
+    // 兜底时长必须是**有限正数**：任何一段传了 NaN 都会让 setTimeout 退化成 0ms，
+    // 于是「兜底」反过来把主 tween 杀掉（上一版就是这个坑，动画一帧没演）。
+    var totalMs = wind + cdur + R160_CHARGE_IMPACT_MS + cback + 140;
+    if (!isFinite(totalMs) || totalMs <= 0) totalMs = R160_CHARGE_WINDUP_MS + R160_CHARGE_LUNGE_MS + R160_CHARGE_IMPACT_MS + R160_CHARGE_BACK_MS + 140;
+    this.safeTimeout('pose-restore', function() {
+      if (!sp || sp._poseToken !== tokenC) return;
+      selfC.restoreSpritePose(mv);
+    }, totalMs);
+    return base;
+  }
+
+  if (kind !== 'hit') return base;
+
+  var kb = Number(opts.kb) || 0;
+  var holdMs = (opts.holdMs === undefined) ? IMPACT_HOLD_MS : (Number(opts.holdMs) || 0);
+  try { egret.Tween.removeTweens(sp); } catch (e0) {}
+  // 每一条关键帧都带上 y —— 这是本 bug 的直接解药。
+  egret.Tween.get(sp)
+    .to({ x: bx, y: by, scaleX: sx * 1.14, scaleY: sy * 0.86 }, 1)
+    .wait(holdMs)
+    .to({ x: bx + kb, y: by, scaleX: sx * 1.1, scaleY: sy * 0.9 }, 55, egret.Ease.quadOut)
+    .to({ x: bx - kb * 0.22, y: by, scaleX: sx * 0.97, scaleY: sy * 1.03 }, 70, egret.Ease.sineInOut)
+    .to({ x: bx, y: by, scaleX: sx, scaleY: sy, rotation: base.rotation, alpha: base.alpha }, 85, egret.Ease.sineInOut);
+  // 原生兜底：后台节流 / ticker 停摆时 Tween 的收尾不跑，位姿会永久停在半空（R27/R54 同类坑）。
+  // 用 token 防止「旧兜底把新一次受击动画打断」。
+  var self = this;
+  var token = (sp._poseToken || 0) + 1;
+  sp._poseToken = token;
+  this.safeTimeout('pose-restore', function() {
+    if (!sp || sp._poseToken !== token) return;
+    self.restoreSpritePose(mv);
+  }, 340);
+  return base;
+};
+
 // ==================== 攻击动画系统 ====================
 
 // R134：八种本体出手形态的共享执行器。队友与怪物都走这里，一套形态两处复用。
@@ -6855,6 +7668,15 @@ Game.prototype.playAttackStyle = function(target, style, dir, base) {
   } else if (style === 'spin') {      // 原地整圈旋转
     T.get(target).to({ rotation: rot + 360 * d, scaleX: sx * 1.06, scaleY: sy * 1.06 }, 180)
       .to({ rotation: rot, scaleX: sx, scaleY: sy }, 40);
+  } else if (style === 'ram') {       // R167 顶盾前撞：后坐蓄力 → 顶出去 → 回位
+    // 号主 2026-11-17：「队友布丁的旋转攻击看着太眼晕了，不要在那转圈了。」
+    // 整圈旋转在 1.8s 的节拍上会连续转，视觉上就是一直晕；改成「骑士顶盾撞一下」：
+    // 全程只有 ±7 度侧倾，位移 12px + 一次纵向拉长，三段都回到 base，无净偏移。
+    // 与蛋筒的 draw（后仰放箭）方向相反 —— 那是「往后拉再放」，这是「往前顶」，
+    // 所以两个弓箭/盾牌角色不会读成同一套动作。
+    T.get(target).to({ x: bx - d * 4, scaleX: sx * 0.93, scaleY: sy * 1.06, rotation: rot - d * 7 }, 90)
+      .to({ x: bx + d * 12, scaleX: sx * 1.10, scaleY: sy * 0.95, rotation: rot + d * 7 }, 80, egret.Ease.quadIn)
+      .to({ x: bx, scaleX: sx, scaleY: sy, rotation: rot }, 110, egret.Ease.quadOut);
   } else if (style === 'draw') {      // R135 拉弓：后仰蓄力 → 前倾放箭 → 回位
     // 全程只有 ±8 度的小角度侧倾，不是整圈旋转；三段都回到 base，无净偏移。
     T.get(target).to({ x: bx - d * 5, scaleX: sx * 0.92, scaleY: sy * 1.08, rotation: rot - d * 8 }, 90)
@@ -9267,6 +10089,30 @@ Game.prototype.getBuffDetail = function() {
   if (bd.critDownTime > 0) push('debuff', '暴降' + bd.critDownTime + 's', '暴击降低', '剩余 ' + bd.critDownTime + ' 秒');
   if (bd.cooldownSlowTime > 0) push('debuff', '冷却+' + bd.cooldownSlowTime + 's', '冷却延长', '剩余 ' + bd.cooldownSlowTime + ' 秒');
   if (bd.energyBurnTime > 0) push('debuff', '灼烧' + bd.energyBurnTime + 's', '体力灼烧', '剩余 ' + bd.energyBurnTime + ' 秒');
+  // R160-P2：怪物施加的持续状态。走同一组 debuff —— 状态区顶部转红、明细面板、长按说明全部自动生效，
+  // 不需要新建面板、不需要新素材。秒数一律「剩余 N 秒」，与首领削弱同一口径。
+  var ms = this.monsterStatus;
+  if (ms) {
+    var sec = function (v) { return Math.max(0, Math.ceil(Number(v) || 0)); };
+    if ((Number(ms.bleedTime) || 0) > 0) {
+      push('debuff', '裂伤' + sec(ms.bleedTime) + 's', '裂伤', '每秒 -' + Math.max(1, Math.floor(ms.bleedPerSec || 0)) + ' 生命 · 剩余 ' + sec(ms.bleedTime) + ' 秒');
+    }
+    if ((Number(ms.poisonTime) || 0) > 0) {
+      push('debuff', '中毒' + sec(ms.poisonTime) + 's', '中毒', '每秒 -' + Math.max(1, Math.floor(ms.poisonPerSec || 0)) + ' 生命 · 治疗 -25% · 剩余 ' + sec(ms.poisonTime) + ' 秒');
+    }
+    if ((Number(ms.siphonTime) || 0) > 0) {
+      push('debuff', '侵蚀' + sec(ms.siphonTime) + 's', '侵蚀', '每秒 -' + Math.max(1, Math.floor(ms.siphonPerSec || 0)) + ' 法力 · 剩余 ' + sec(ms.siphonTime) + ' 秒');
+    }
+    if ((Number(ms.burnTime) || 0) > 0) {
+      push('debuff', '烧' + sec(ms.burnTime) + 's', '体力灼烧', '每秒 -2 体力 · 剩余 ' + sec(ms.burnTime) + ' 秒');
+    }
+    if ((Number(ms.weakTime) || 0) > 0) {
+      push('debuff', '虚弱' + sec(ms.weakTime) + 's', '虚弱', '攻击 -12% · 冷却 +1 秒 · 剩余 ' + sec(ms.weakTime) + ' 秒');
+    }
+    if ((Number(ms.freezeTime) || 0) > 0) {
+      push('debuff', '冰冻' + sec(ms.freezeTime) + 's', '冰冻', '手点不动 · 自动输出照常 · 剩余 ' + sec(ms.freezeTime) + ' 秒');
+    }
+  }
   groups.all = all;
   return groups;
 };
@@ -9282,7 +10128,29 @@ Game.prototype.renderBuffText = function() {
 // R48：状态条不再裸示「✦1 ◆1 装2」这类无标签符号，收敛成一个带中文标签的计数。
 // R141：只数真正的临时增益；「›」是常驻可点标记，0 项也不隐藏（入口不能时有时无）。
 Game.prototype.renderBuffSummary = function() {
-  return '增益 ' + this.getBuffDetail().gain.length + ' 项 ›';
+  // R160-P2 / R162：顶部这一行是**玩家唯一不用点开就能看到的自己状态**。
+  // 改前只显示「增益 N 项 ›」，被挂毒 / 冰冻时只靠文字变红 —— 号主 2026-11-17：
+  // 「主角和怪物 boss 这些都要有状态和文字体现出来」，所以这里直接把**最要紧的那一条**写出来。
+  // 优先级：控制（冰冻）> 持续伤（裂伤/中毒）> 时间类（虚弱/侵蚀/灼烧）> 增益计数。
+  var d = this.getBuffDetail();
+  var urgent = null;
+  var order = ['冰冻', '裂伤', '中毒', '虚弱', '侵蚀', '体力灼烧', '暴击降低', '冷却延长'];
+  for (var oi = 0; oi < order.length && !urgent; oi++) {
+    for (var di = 0; di < d.debuff.length; di++) {
+      if (d.debuff[di].name === order[oi]) { urgent = d.debuff[di]; break; }
+    }
+  }
+  // R141 的契约必须保住：格式恒为「增益 N 项 …」，N **只数增益组**，且恒以「 ›」收尾。
+  // 本轮只在后面**追加**最要紧的那一条削弱 —— 号主 2026-11-17：
+  // 「主角和怪物 boss 这些都要有状态和文字体现出来」。改前只变红，读不出「中的是什么」。
+  var head = '增益 ' + d.gain.length + ' 项';
+  if (urgent) {
+    // getBuffDetail 的条目形状是 { tag, name, value }：tag 已经是「冰冻1s」这种短读法。
+    var short = String(urgent.tag || urgent.name || '');
+    if (short) head += ' · ' + short;
+    if (d.debuff.length > 1) head += ' +' + (d.debuff.length - 1);
+  }
+  return head + ' ›';
 };
 
 Game.prototype.hasActiveDebuff = function() {
@@ -9833,6 +10701,9 @@ Game.prototype.getManualClickState = function() {
   var recent = this.pruneManualClicks(now).length;
   var cost = this.getManualCostAt(man, recent);
   if (now < (this._manualCooldownUntil || 0)) return { ok: false, reason: 'cooldown', cost: cost };
+  // R160-P2：冰冻**只禁手动点击**（自动攻击 / 技能 / 队友照常）——
+  // 挂机品类不允许「你不在场就推不动」，所以绝对不能连自动输出一起冻。
+  if (this.isPlayerFrozen && this.isPlayerFrozen()) return { ok: false, reason: 'frozen', cost: cost };
   // R60：慢节奏职业的最小间隔。灵卫者 220ms / 骑士 200ms 的「卡」来自节奏，
   // 不是来自预算 —— 提示语也必须分开，否则玩家会以为是自己点坏了。
   if (man.intervalMs > 0 && now - (this._manualLastAt || 0) < man.intervalMs) {
@@ -9885,6 +10756,8 @@ Game.prototype.reportManualBlocked = function(reason) {
   this._manualBlockToastAt = now;
   if (reason === 'cooldown') this.showToast('⚡ 能量耗尽 · 提升回能可缩短空窗');
   else if (reason === 'capped') this.showToast('⚡ 输出到当前回路极限 · 提升回能可突破');
+  // R160-P2：冰冻。必须说清「自动输出还在打」，否则玩家会以为游戏卡了。
+  else if (reason === 'frozen') this.showToast('❄ 被冻住了 · 自动输出还在打');
   // R60：慢节奏职业的专属提示。它不是「不行」，是「这一下还在蓄」。
   else if (reason === 'tempo') {
     var man = this.getJobManual();
@@ -10079,6 +10952,8 @@ Game.prototype.doDamage = function(m, dmg, idx, isCrit, damageType) {
   var evade = this.getMonsterEvadeProfile(m, damageType);
   if (evade.dodgePct > 0 && damageType === 'phys' && Math.random() < evade.dodgePct) {
     this.showDamageText('闪避', false, idx);
+    // R161-S3：闪避要说出「为什么打不到」—— 幽影/灵巧的闪避率是可见状态，不只是手感。
+    try { this.showCombatFlagText('dodge', idx); } catch (eDg) {} 
     this.updateUI();
     return;
   }
@@ -10087,6 +10962,7 @@ Game.prototype.doDamage = function(m, dmg, idx, isCrit, damageType) {
     if (m._shieldHits >= 2) {
       m._shieldBroken = true;
       this.showDamageText('破盾', true, idx);
+      try { this.showCombatFlagText('shield', idx); } catch (eSh) {}
     }
   }
   if (damageType === 'magic' && m.weakness === 'magic') dmg = Math.floor(dmg * 1.12);
@@ -10185,28 +11061,19 @@ Game.prototype.doDamage = function(m, dmg, idx, isCrit, damageType) {
     } catch (eA) {}
     var hitSprite = mv._sprite;
     if (hitSprite) {
-      try { egret.Tween.removeTweens(hitSprite); } catch (eB) {}
-      // 入场动画可能已经把 sprite 从 _enterBaseX 位移到原位，基准以 _enterBaseX 为准，
-      // 否则「刚入场的怪被打」会以偏移后的位置当基准，回弹后永久错位。
-      var baseX = (hitSprite._enterBaseX !== undefined) ? hitSprite._enterBaseX : hitSprite.x;
+      // R160：改走位姿契约。改前这里 removeTweens 之后只写 x / scaleX / scaleY，
+      // 被删掉的出手动画（bounce / squash）的 y 偏移就永久留在 sprite 上 = 号主看到的「浮空」。
+      // 现在整段由 playSpritePose('hit') 负责：每条关键帧都带 y，结束回位姿基准，另有原生兜底。
       var heroCX = this.heroGroup
         ? (this.heroGroup.x + this.heroGroup.width / 2)
         : ((this._centerX || 48) + (this._centerW || 279) / 2);
       var mvCX = mv.x + (mv.width || 0) / 2;
       var kbDir = (mvCX >= heroCX) ? 1 : -1;
       var kb = kbDir * (isCrit ? 9 : 6);
-      hitSprite.scaleX = 1; hitSprite.scaleY = 1;
-      // R27：局部顿帧（impact hold）。先把目标瞬间压成受击形状并**静止** 36ms
-      // （暴击 65ms），再开始击退。没有这段 hold，位移读作"滑走"；有了 hold，
-      // "被打中"那一下才有重量 —— 这是动作游戏打击感里性价比最高的一步，
-      // 代价只是给同一条 Tween 加一个 .wait()，不新增显示对象、不改任何循环动画。
       var holdMs = Math.round(IMPACT_HOLD_MS * (isCrit ? 1.8 : 1));
-      egret.Tween.get(hitSprite)
-        .to({ x: baseX, scaleX: 1.14, scaleY: 0.86 }, 1)
-        .wait(holdMs)
-        .to({ x: baseX + kb, scaleX: 1.1, scaleY: 0.9 }, 55, egret.Ease.quadOut)
-        .to({ x: baseX - kb * 0.22, scaleX: 0.97, scaleY: 1.03 }, 70, egret.Ease.sineInOut)
-        .to({ x: baseX, scaleX: 1, scaleY: 1 }, 85, egret.Ease.sineInOut);
+      // R27 的局部顿帧（impact hold）语义原样保留：先压成受击形状并静止 holdMs，再开始击退。
+      // 没有这段 hold，位移读作"滑走"；有了 hold，"被打中"那一下才有重量。
+      this.playSpritePose(mv, 'hit', { kb: kb, holdMs: holdMs });
     }
   }
   // R26：火花不套 hitFx 闸门 —— 每一击都给一点碎屑，避免「打了没反应」的空拍。
@@ -10980,13 +11847,19 @@ Game.prototype._mageCastFx = function(idx, targetIdx) {
   var stageW = this._stageW || 375;
   var ms = prof.castMs;
 
-  function add(draw, ttl, animate, ox, oy) {
+  // R166：第 6 个参数是 tag（与 _jobCastFx.place 对齐）；坐标一律**强制收敛成有限数**。
+  // 上一版星陨那一处多传了两个实参（`add(draw, ttl, animate, hitAt + 200, 'mage-star')`），
+  // 于是 x = 1380（屏幕外右侧）、y = 'mage-star'（字符串 → NaN）——
+  // 渲染器把 NaN 当 0 处理，玩家看到的就是「大招特效跑到屏幕左上角」。
+  // 光改那一行只能修这一次；把坐标收成有限数才能让这一类传参错误再也浮不上来。
+  function add(draw, ttl, animate, ox, oy, tag) {
     var sp = new egret.Shape();
     try { draw(sp.graphics); } catch (e) { return null; }
-    sp.x = (ox === undefined ? pos.x : ox);
-    sp.y = (oy === undefined ? pos.y : oy);
+    var fx = Number(ox), fy = Number(oy);
+    sp.x = isFinite(fx) ? fx : pos.x;
+    sp.y = isFinite(fy) ? fy : pos.y;
     sp.touchEnabled = false;
-    return self._v1TrackFx(sp, layer, animate, ttl, 'mage-cast');
+    return self._v1TrackFx(sp, layer, animate, ttl, tag || 'mage-cast');
   }
   // 起手环：七招共有的「是我放的」信号
   add(function(g) {
@@ -11206,7 +12079,7 @@ Game.prototype._mageCastFx = function(idx, targetIdx) {
           egret.Tween.get(o).wait(miDelay)
             .to({ alpha: 1, scaleY: 1 }, 140, egret.Ease.quadIn)
             .to({ alpha: 0, scaleX: 1.6 }, Math.max(120, land - 140)).call(done);
-        }, hitAt + 200, 'mage-star');
+        }, undefined, undefined, 'mage-star');
       })(live2[m], m * 90);
     }
     groundWave(4.6, ms);
@@ -11353,8 +12226,11 @@ Game.prototype._jobCastFx = function(idx, targetIdx) {
   function place(draw, ttl, animate, ox, oy, tag) {
     var sh = new egret.Shape();
     try { draw(sh.graphics); } catch (eDraw) { return null; }
-    sh.x = (ox === undefined ? pos.x : ox);
-    sh.y = (oy === undefined ? pos.y : oy);
+    // R166：坐标强制收敛成有限数 —— 多传一个实参就会让 y 变成字符串 / NaN，
+    // 渲染器把 NaN 当 0，特效就飞到屏幕左上角（星陨那一处就是这么中的）。
+    var fx = Number(ox), fy = Number(oy);
+    sh.x = isFinite(fx) ? fx : pos.x;
+    sh.y = isFinite(fy) ? fy : pos.y;
     sh.touchEnabled = false;
     try { if (egret.BlendMode && egret.BlendMode.ADD) sh.blendMode = egret.BlendMode.ADD; } catch (eB) {}
     return self._v1TrackFx(sh, layer, animate, ttl, tag || 'r106-cast');
@@ -12756,8 +13632,14 @@ Game.prototype.showDamageText = function(dmg, isCrit, idx, damageType, isWeak, c
   }, 1200, 'v1-damage-text');
 };
 
-Game.prototype.getMonsterAttack = function(m) {
+Game.prototype.getMonsterAttack = function(m, opts) {
   if (!m) return 0;
+  // R160-P1：冲锋要复用这条唯一的攻击入口，但它有副作用 ——
+  // `flurry`（沙漏蜂群）会自增 `_atkCount` 并在每 N 次 ×1.35。冲锋若也自增，
+  // 这只怪的计数会以两倍速推进，「每 3 次重击」变成「每 1.5 次」。
+  // 所以给冲锋一条 noSideEffect 分支：照常按当前计数算倍率，但不推进计数。
+  // 普通出手（不传 opts）逐字保持原行为。
+  var noSide = !!(opts && opts.noSideEffect);
   var atk = CONFIG.monsterAtk(this.wave, !!m.isBoss);
   if (m.trait === 'spiked') atk *= 1.18;
   if (m.trait === 'burn') atk *= 1.12;
@@ -12768,8 +13650,11 @@ Game.prototype.getMonsterAttack = function(m) {
   var spAxAtk = this.getSpeciesAxes(m);
   if (m.trait === 'split' && m.hp > 0 && m.maxHp > 0 && m.hp <= m.maxHp * 0.5) atk *= 1.15;
   if (m.trait === 'flurry') {
-    m._atkCount = (m._atkCount || 0) + 1;
-    if (m._atkCount % (Number(spAxAtk.flurryEvery) || 3) === 0) atk *= 1.35;
+    if (!noSide) m._atkCount = (m._atkCount || 0) + 1;
+    // `_atkCount` 为 0 / 未初始化时不能算「第 N 次」——0 % 3 === 0 会把第一下就判成重击。
+    // 原路径这里恒 ≥1（上一行先自增），所以对普通出手逐字等价。
+    var flurryN = Number(m._atkCount) || 0;
+    if (flurryN > 0 && flurryN % (Number(spAxAtk.flurryEvery) || 3) === 0) atk *= 1.35;
   }
   if (m.trait === 'breaker' && Number(spAxAtk.breakPct) > 0) atk *= (1 + Number(spAxAtk.breakPct));
   // 光环：同波有存活的「号令」怪时，其它怪出手更凶 —— 先杀它，压力立刻降一档。
@@ -12789,7 +13674,12 @@ Game.prototype.getMonsterAttack = function(m) {
   // 两者合起来才让「1.5 秒一下」和「4.2 秒一下」读起来不是同一个东西。
   if (m.type && Number(m.type.atkMul) > 0) atk *= Number(m.type.atkMul);
   // R62：精英 / 孤军。两者都只作用于这一只，不改变全场预算。
-  if (m.isElite) atk *= (m.eliteKind === 'bulwark' ? CONFIG.eliteAtkMultBulwark : CONFIG.eliteAtkMult);
+  if (m.isElite) {
+    // R161-S3：词缀画像自带攻击倍率（fero 1.55 / bulwark 1.08，与 CONFIG 逐字相同）。
+    var ep = ELITE_PROFILES[m.eliteKind];
+    atk *= (ep && Number(ep.atkMult)) ? Number(ep.atkMult)
+      : (m.eliteKind === 'bulwark' ? CONFIG.eliteAtkMultBulwark : CONFIG.eliteAtkMult);
+  }
   if (m.lone) atk *= CONFIG.loneAtkMult;
   // R62：总预算调平。BOSS 不吃这个系数 —— 首领的普攻节拍是单独标定过的
   // （atkMul / atkEvery 的乘积恒等于旧的 0.4 次/秒），再乘一次会凭空削掉两成压力。
@@ -12814,6 +13704,16 @@ Game.prototype.getMonsterAtkInterval = function(m) {
   var base = (m.type && Number(m.type.atkEvery)) || 0;
   if (base <= 0) base = CONFIG.monsterAtkEveryDefault || 2500;
   if (m.isElite) base *= 0.9;
+  // R164：新手期出手加速。号主 2026-11-17 实测：「怪物反应太慢，不反击或者反击时间太长」。
+  // 根因是前 5 波只有史莱姆（3.4s）与刺球（3.2s）——**全表最慢的两只**，
+  // 而一波往往 3~5 秒就收尾，玩家最多看到一次出手，读起来就是「它不反击」。
+  // 这里只调「它多久动一次」，不碰任何伤害数值：单次伤害不变，改的是**出手频率**。
+  // 两档阶梯（10 波内 ×0.62 / 30 波内 ×0.80）之后恢复原速，中后期节奏一字未动。
+  var w = this.wave || 1;
+  var cut = 1;
+  if (w <= (Number(CONFIG.monsterAtkEarlyWave1) || 10)) cut = Number(CONFIG.monsterAtkEarlyCut1) || 1;
+  else if (w <= (Number(CONFIG.monsterAtkEarlyWave2) || 30)) cut = Number(CONFIG.monsterAtkEarlyCut2) || 1;
+  if (cut !== 1) base *= cut;
   return Math.max(900, Math.min(6000, Math.round(base)));
 };
 
@@ -13578,12 +14478,33 @@ Game.prototype.isAutoActive = function(id) {
 // 根因是设置页 setter 各自拦一道、UI 却仍画成普通开关，且 autoSkillEnabled 曾被 UI 直接赋值。
 // 现在设置面板、HUD 快捷入口、toggle* 全部走这里，未持有宝物一律拒绝并给出精确条件。
 Game.prototype.setAutoEnabled = function(id, value) {
+  var v = value !== false;
   if (!this.isAutoRelicUnlocked(id)) {
+    // R164 订正（号主 2026-11-17：「上来就自动释放技能，设置里也关不了」）：
+    // 未持有珍宝时，玩家**仍然有权关掉基础档**（4 秒低频自动施法）。
+    // 改前这里一律拒绝，于是「关不掉」—— 而关掉自动施法只会让玩家更累，不产生任何白送收益，
+    // 所以不该被 R35 的「未持有珍宝一律拒绝」那条（针对**开启高阶自动**）误伤。
+    // 开启方向依然拒绝：基础档默认就是开的，不需要玩家点。
+    if (id === 'skill' && v === false) {
+      this.autoSkillEnabled = false;
+      this.showToast('✦ 自动施法已关闭 · 技能改为手动（想恢复点这里）');
+      this.saveGame();
+      this.updateAutoBtn();
+      this.updateUI();
+      return true;
+    }
+    if (id === 'skill' && v === true) {
+      this.autoSkillEnabled = true;
+      this.showToast('✦ 自动施法已开启 · 未持有「星轨罗盘」时是 4 秒低频档');
+      this.saveGame();
+      this.updateAutoBtn();
+      this.updateUI();
+      return true;
+    }
     var d = this.findAutoRelic(id);
     this.showToast('🔒 未获得「' + (d ? d.name : '珍宝') + '」· ' + (d ? d.cond : ''), 'battle');
     return false;
   }
-  var v = value !== false;
   if (id === 'attack') {
     if (this.autoAttackEnabled !== v) this.toggleAutoAttack();
   } else if (id === 'skill') {
@@ -14065,7 +14986,14 @@ var GUIDE_TIPS = [
   { id: 'rebirth',       text: '转生把这一轮进度换成钻石\n钻石带进下一轮',
     hint: '钻石是长线货币，别急着花光' },
   { id: 'ranking',       text: '每天第一次看榜能领金币\n比的是这一轮推进到哪一波',
-    hint: '好友榜在底部导航最后一格' }
+    hint: '好友榜在底部导航最后一格' },
+  // R160/R161 新增机制的三条首次提示（走 R125 同一层，零新增存档字段 —— _guideTipsSeen 已有）
+  { id: 'monster_charge', text: '有的怪会冲过来打你一下\n比普通出手重得多',
+    hint: '出手前名牌会亮一下，那就是预告' },
+  { id: 'monster_freeze', text: '被冻住时手点不动\n自动输出还在打',
+    hint: '冰只挡手动，技能照样能放' },
+  { id: 'monster_family', text: '怪的颜色代表一个族群\n换颜色就要换打法',
+    hint: '赤焰怕物理 · 苔生怕法术 · 墨影怕真伤' }
 ];
 var GUIDE_TIP_BY_ID = {};
 for (var gti = 0; gti < GUIDE_TIPS.length; gti++) GUIDE_TIP_BY_ID[GUIDE_TIPS[gti].id] = GUIDE_TIPS[gti];
@@ -14349,6 +15277,9 @@ Game.prototype.triggerBossEnrage = function(m, idx) {
   if ((Number(this.wave) || 1) < BOSS_ENRAGE_MIN_WAVE) return false;
   m.enraged = true;
   m.attackMult = (m.attackMult || 1) * BOSS_ENRAGE_ATK_MUL;
+  // R160-P2 ③：狂暴必须立刻说一句 —— 否则玩家只看到「它突然变红了、打我更痛」，
+  // 却不知道是有意的机制还是画错色了。名牌后缀同时会多出「狂暴」二字（getMonsterFlagText）。
+  try { this.showCombatFlagText('enrage', idx); } catch (eEn) {}
 
   var mv = this.monsterViews && this.monsterViews[idx];
   var sprite = mv && mv._sprite;
@@ -14499,20 +15430,17 @@ Game.prototype.monsterAttackAnim = function(idx) {
   var color = (this.monsters[idx] && this.monsters[idx].isBoss) ? 0xff4444
     : ((atkChroma && atkChroma.accent) || 0xffb84d);
   var hitSprite = mv._sprite || mv;
-  var spriteBaseY = hitSprite._baseY !== undefined ? hitSprite._baseY : hitSprite.y;
-  hitSprite._baseY = spriteBaseY;   // 受击位移仍读这个基准，保留
+  // R160：这里原来在「第一次出手时」把当时的 sprite.y 拍成 _atkBase（另有一个 _baseY 同款），
+  // 于是只要第一次拍快照那一刻 sprite 正处于入场 / 出手的位移中，半空位置就被当成"地面"永久固化。
+  // 现在改读视图创建时拍好的位姿基准（getSpritePoseBase），出手动画永远从真地面开始演、并回到真地面。
+  var monBase = this.getSpritePoseBase(mv);
+  if (!monBase) {
+    monBase = { x: hitSprite.x, y: hitSprite.y, scaleX: 1, scaleY: 1, rotation: 0, alpha: 1 };
+  }
   // R134：按 shape 查表决定出手形态，27 只不再共用「上下小晃 5px」。
   var monShape = (this.monsters[idx] && this.monsters[idx].shape) || 'slime';
   var monStyle = MONSTER_ATTACK_STYLE[monShape] || 'lunge';
   var monDir = (start.x < endX) ? 1 : -1;
-  var monBase = hitSprite._atkBase;
-  if (!monBase) {
-    monBase = hitSprite._atkBase = {
-      x: hitSprite.x, y: spriteBaseY,
-      scaleX: hitSprite.scaleX || 1, scaleY: hitSprite.scaleY || 1,
-      rotation: hitSprite.rotation || 0, alpha: hitSprite.alpha === undefined ? 1 : hitSprite.alpha
-    };
-  }
   egret.Tween.removeTweens(hitSprite);
   hitSprite.x = monBase.x; hitSprite.y = monBase.y;
   hitSprite.scaleX = monBase.scaleX; hitSprite.scaleY = monBase.scaleY;
@@ -14570,6 +15498,8 @@ Game.prototype.processMonsterAttacks = function(now) {
   // 不再是「每 2.5 秒全场只有三只能动」—— 那一条是「所有怪一个节奏」的根源。
   var maxShooters = CONFIG.monsterAttackMax || 99;
   var shooters = 0;
+  // R160-P1：这一拍是否发生过冲锋（冲锋不走普攻伤害，total 可能为 0）。
+  var chargedAny = false;
   // R68：逐只记下「这一拍谁打了我多少」，阵亡面板要能答出「哪只怪打得最疼」。
   var hits = [];
   var alive = 0;
@@ -14592,7 +15522,12 @@ Game.prototype.processMonsterAttacks = function(now) {
     // 隐藏怪 / 旧测试替身没有这个字段，恒为 ready，行为与改前逐字相同。
     var paced = !!(m.type && Number(m.type.atkEvery) > 0);
     var ready = !paced || !m._nextAtkAt || t >= m._nextAtkAt;
-    if (ready && shooters < maxShooters) {
+    // R160-P1：冲锋。放在普攻之前判定 —— 冲锋命中后会把 `_nextAtkAt` 推到 now + cd，
+    // 等价于「吃掉 3 个普攻位」。这里用标志位而不是 continue：
+    // 循环末尾还有 burn / web / meltArmor 的「在场即生效」记账，跳过那一拍会漏掉一次灼烧。
+    var charged = ready ? this.tryMonsterCharge(m, i, t) : false;
+    if (charged) chargedAny = true;
+    if (ready && !charged && shooters < maxShooters) {
       var oneHit = this.getMonsterAttack(m);
       total += oneHit;
       // R110：把「这一拍是什么招」一起记账。名字走 displayName（重复定义已修），
@@ -14619,13 +15554,24 @@ Game.prototype.processMonsterAttacks = function(now) {
     if (m.trait === 'meltArmor') melt = true;
   }
   this.refreshMonsterLoneTags();
-  if (total <= 0) return;
-  // F1 熔甲：额外造成一笔无视主角部分防御的穿防伤害；下限 1 点，保证低等级也生效。
-  if (melt) total += Math.max(1, Math.floor(this.getPlayerDefense() * 0.12));
   // R142：口径仍是「在场即生效」，但原来挂在 500ms 扫表上 = 每秒 -6，自然回复只有 +1.5/s，
   // 体力单向见底且再也回不来。按 2 秒节流后净额只抵消回复，压力还在、瀑布没了。
   // 用函数入参 t 记账（不是 Date.now()），单测可传固定时间戳精确验证。
-  if (burn && t - (this._lastEnergyBurnAt || 0) >= (Number(CONFIG.energyBurnIntervalMs) || 2000)) {
+  var burnDue = !!burn && (t - (this._lastEnergyBurnAt || 0)) >= (Number(CONFIG.energyBurnIntervalMs) || 2000);
+  if (total <= 0) {
+    // R160-P1：这一拍可能「只有冲锋」—— 冲锋不走普攻伤害，total 恒为 0。
+    // 若在这里直接 return，「在场即生效」的灼烧记账就会被吞掉，
+    // 于是「有冲锋的波次」反而比「没冲锋的波次」少烧一次体力（自相矛盾）。
+    // 只在**真的有冲锋发生**时补这一拍；没冲锋时逐字保持原行为（early return）。
+    if (chargedAny && burnDue) {
+      this._lastEnergyBurnAt = t;
+      this.drainEnergy(3, '灼烧');
+    }
+    return;
+  }
+  // F1 熔甲：额外造成一笔无视主角部分防御的穿防伤害；下限 1 点，保证低等级也生效。
+  if (melt) total += Math.max(1, Math.floor(this.getPlayerDefense() * 0.12));
+  if (burnDue) {
     this._lastEnergyBurnAt = t;
     this.drainEnergy(3, '灼烧');
   }
@@ -14679,6 +15625,11 @@ Game.prototype.resetCombatStateOnRevive = function() {
   this._combatSeq = (this._combatSeq || 0) + 1;
   this._pendingSkillHits = [];
   this._waveClearWaiting = false;
+  // R160-P1：冲锋锁是会话态，阵亡 / 复活必须清掉 ——
+  // 否则「阵亡前那一下冲锋」会永久占着同屏名额，从此再也看不到冲锋。
+  this._chargeAlive = 0;
+  // R160-P2：怪物施加的状态同样是会话态。死一次就重来，否则复活后还带着毒。
+  this.monsterStatus = this.newMonsterStatus();
   // ① 所有增益 / 护盾 / 持续回复清零。留着它们等于「复活后白拿一个满 buff」。
   this.skillBuffs = {
     attackTime: 0, attackMult: 1, speedTime: 0, speedMult: 1,
@@ -15758,6 +16709,8 @@ Game.prototype.getMonsterFeatureText = function(mt, found) {
   // 完整机制留给战斗中的头顶标签；卡面只负责「一眼记住它是谁」。
   if (mt.role) parts.push(mt.role);
   else if (mt.traitName) parts.push(mt.traitName);
+  // R160-P1：会冲锋的物种必须在图鉴里写出来 —— 否则玩家只能靠挨打学会（R109 记过的「名字是空头支票」）。
+  if (Number(mt.charge) > 0) parts.push('会冲锋');
   if (!parts.length) parts.push('常规敌人');
   return parts.join(' · ');
 };
@@ -15817,12 +16770,112 @@ Game.prototype.getWaveEliteSlots = function(count) {
   return slots;
 };
 
+// R161-S3：词缀从 2 种扩到 6 种，但**前 120 波仍是铁/狂交替**（逐位等价）。
+// 开放节奏（全确定性，一次随机都不取）：
+//   wave < 120  → fero / bulwark（kinds 只有 2 项，取模结果与改前逐位相同）
+//   wave ≥ 120  → 增加 warden / phantom
+//   wave ≥ 200  → 增加 venom
+//   wave ≥ 300  → 增加 tyrant
+// R161-S3：词缀的显示名。六个词缀共用一条规则 —— 名牌前缀 / 密集时的单字缩写都在这里，
+// 不再各处写死 `m.eliteKind === 'bulwark'`。fero/bulwark 的返回值与改前逐字相同。
+// R161-S3：精英冠饰三档（角 / 环 / 裂冠）。纯矢量，画在怪物组 `g` 上（不是 `_sprite`），
+// 因此不参与任何位姿动画，也不会被 R160 的位姿契约影响。
+// 金色只归精英（与 R109 G06 的颜色契约一致）；三档靠**形状**区分词缀性格。
+Game.prototype.drawEliteCrown = function(playerGroup, sz, kind, eliteKind) {
+  if (!playerGroup) return null;
+  try {
+    var crown = new egret.Shape();
+    var gr = crown.graphics;
+    var gold = 0xffd166, dark = 0x6b4500, light = 0xfff3c4;
+    var half = Math.max(4, Math.round(sz * 0.10));
+    var topY = 2;                       // 怪的头顶（相对 g）
+    if (kind === 'ring') {
+      // 环：一圈细金环，读作「罩着」—— 防御型（铁壁 / 护法）
+      gr.lineStyle(3, dark, 0.75);
+      gr.drawEllipse(-half * 2, topY - 4, half * 4, half * 1.7);
+      gr.lineStyle(1.6, gold, 0.95);
+      gr.drawEllipse(-half * 2, topY - 4, half * 4, half * 1.7);
+    } else if (kind === 'crack') {
+      // 裂冠：三齿王冠，中间那齿断了一截 —— 诡计型（幽影 / 腐蚀）
+      gr.lineStyle(0);
+      gr.beginFill(dark, 0.85);
+      gr.moveTo(-half * 1.8, topY + 1);
+      gr.lineTo(-half * 1.8, topY - half);
+      gr.lineTo(-half * 0.7, topY + 1);
+      gr.lineTo(0, topY - half * 1.4);
+      gr.lineTo(half * 0.7, topY + 1);
+      gr.lineTo(half * 1.8, topY - half * 0.55);   // 断掉的一齿
+      gr.lineTo(half * 1.8, topY + 1);
+      gr.endFill();
+      gr.lineStyle(1.4, gold, 0.95);
+      gr.moveTo(-half * 1.8, topY + 1);
+      gr.lineTo(-half * 1.8, topY - half);
+      gr.lineTo(-half * 0.7, topY + 1);
+      gr.lineTo(0, topY - half * 1.4);
+      gr.lineTo(half * 0.7, topY + 1);
+      gr.lineTo(half * 1.8, topY - half * 0.55);
+      gr.lineTo(half * 1.8, topY + 1);
+    } else {
+      // 角：一对短角 —— 攻击型（狂怒 / 暴君）
+      gr.lineStyle(0);
+      gr.beginFill(dark, 0.9);
+      gr.moveTo(-half * 1.6, topY + 1);
+      gr.lineTo(-half * 2.1, topY - half * 1.5);
+      gr.lineTo(-half * 0.8, topY + 1);
+      gr.endFill();
+      gr.beginFill(dark, 0.9);
+      gr.moveTo(half * 1.6, topY + 1);
+      gr.lineTo(half * 2.1, topY - half * 1.5);
+      gr.lineTo(half * 0.8, topY + 1);
+      gr.endFill();
+      gr.lineStyle(1.2, gold, 0.95);
+      gr.moveTo(-half * 1.6, topY + 1);
+      gr.lineTo(-half * 2.1, topY - half * 1.5);
+      gr.moveTo(half * 1.6, topY + 1);
+      gr.lineTo(half * 2.1, topY - half * 1.5);
+    }
+    crown.x = Math.round((playerGroup.width || sz) / 2);
+    crown.y = 0;
+    crown.touchEnabled = false;
+    playerGroup.addChild(crown);
+    playerGroup._eliteCrown = crown;
+    return crown;
+  } catch (e) {
+    return null;
+  }
+};
+
+Game.prototype.getEliteLabel = function(kind) {
+  var p = ELITE_PROFILES[kind];
+  return (p && p.label) ? p.label : '狂怒';
+};
+Game.prototype.getEliteShortLabel = function(kind) {
+  var map = { fero: '攻', bulwark: '甲', warden: '法', phantom: '闪', venom: '毒', tyrant: '君' };
+  return map[kind] || '攻';
+};
+
+Game.prototype.getWaveEliteKinds = function() {
+  var w = this.wave || 1;
+  var kinds = ['fero', 'bulwark'];
+  if (w >= 120) kinds.push('warden', 'phantom');
+  if (w >= 200) kinds.push('venom');
+  if (w >= 300) kinds.push('tyrant');
+  return kinds;
+};
+
 Game.prototype.getWaveEliteKind = function(idx, count) {
   var slots = this.getWaveEliteSlots(count);
   var pos = slots.indexOf(idx);
   if (pos < 0) return null;
-  var phase = Math.floor((this.wave || 1) / 5) >> 1;
-  return ((phase + pos) % 2 === 0) ? 'fero' : 'bulwark';
+  var w = this.wave || 1;
+  // 前 120 波逐位保持改前公式（probe:monsters 的「15铁 25狂 … 95铁」读数因此零漂移）。
+  if (w < 120) {
+    var phase = Math.floor(w / 5) >> 1;
+    return ((phase + pos) % 2 === 0) ? 'fero' : 'bulwark';
+  }
+  var kinds = this.getWaveEliteKinds();
+  var phase2 = Math.floor(w / 5);
+  return kinds[(phase2 + pos) % kinds.length];
 };
 
 Game.prototype.spawnWave = function() {
@@ -15897,22 +16950,40 @@ Game.prototype.spawnWave = function() {
     var spawnX = isBoss ? 0.5 : slot.x + (Math.random() * 0.08 - 0.04);
     var spawnY = isBoss ? 0.42 : slot.y + (Math.random() * 0.08 - 0.04);
     var hpMult = isBoss ? CONFIG.bossHpMult(this.wave) : (sizeVariant.hp || 1) * (affix.hp || 1) * (count >= 6 ? 0.86 : 1);
+    // R161：色系血量补偿。防御被极化后「打对属性」的效率变了，必须反向补血 ——
+    // 四个 hpMul（0.81/0.94/0.98/0.99）是反解出来的，让四色的平均击杀效率回到 1.00。
+    // BOSS 不吃色系（BOSS 的染色走 R162 的档位，且档位不带 hpMul），所以这里只对普通怪生效。
+    var chromaHpMul = (!isBoss && chroma && Number(chroma.hpMul)) ? Number(chroma.hpMul) : 1;
+    if (chromaHpMul !== 1) hpMult *= chromaHpMul;
+    // R161：防御轴软化因子。有 5 只怪自带「常规伤害削弱 / 非弱点减免 / 专抗」，
+    // 再叠全额色系极化 + 精英 +14 会变成真免疫，所以它们的色系防御只施加 20%。
+    var defSoft = (mType && mType.defenseSoft) ? 0.2 : 1;
+    var chromaDefA = Math.round((Number(chroma && chroma.defA) || 0) * defSoft);
+    var chromaDefR = Math.round((Number(chroma && chroma.defR) || 0) * defSoft);
     var atkMult = (sizeVariant.atk || 1) * (affix.atk || 1);
     var moveMult = (sizeVariant.move || 1) * (affix.move || 1);
-    if (isElite) hpMult *= (eliteKind === 'bulwark' ? CONFIG.eliteHpMultBulwark : CONFIG.eliteHpMult);
-    var baseHp = Math.max(1, Math.floor(hp * hpMult));
-    // R109：拆掉「同一个数加两次」的同步双加（提案 §2.3 定理的放大器）。
-    // 两轴各读 ELITE_PROFILES 的独立字段，默认值都取 14 = CONFIG.eliteArmor，
-    // 因此数值逐字等价，但后续只调一轴不会再连带改另一轴。
+    // R161-S3：精英词缀画像先取出来 —— 血量 / 攻击 / 两轴防御全部读它自己的字段。
+    // fero(1.80/1.55) 与 bulwark(2.50/1.08) 与 CONFIG.elite*Mult **数值逐字相同**，所以零漂移；
+    // 新增四个词缀（warden/phantom/venom/tyrant）不必再往 CONFIG 里塞常量。
     var eliteProfile = isElite ? (ELITE_PROFILES[eliteKind] || ELITE_PROFILES.fero) : null;
-    var eliteArmorAdd = eliteProfile ? (Number(eliteProfile.defense.armor) || 0) : 0;
-    var eliteResistAdd = eliteProfile ? (Number(eliteProfile.defense.resist) || 0) : 0;
+    if (isElite && eliteProfile) {
+      hpMult *= (Number(eliteProfile.hpMult) || (eliteKind === 'bulwark' ? CONFIG.eliteHpMultBulwark : CONFIG.eliteHpMult));
+    }
+    var baseHp = Math.max(1, Math.floor(hp * hpMult));
+    // R161-S3：两轴各读 ELITE_PROFILES 的独立字段（defA / defR）。
+    // fero / bulwark 两轴都填 14 ⇒ 最终 armor / resist 与改前**逐字相同**；
+    // 新增的 warden（6/26）与 phantom（8/14）才第一次出现「只极化一个轴」的词缀。
+    var eliteArmorAdd = eliteProfile ? (Number(eliteProfile.defA) || 0) : 0;
+    var eliteResistAdd = eliteProfile ? (Number(eliteProfile.defR) || 0) : 0;
     var displayName = isBoss ? mType.name : this.getMonsterDisplayName(mType, sizeVariant, affix, chroma);
-    if (isElite) displayName = (eliteKind === 'bulwark' ? '铁壁·' : '狂怒·') + displayName;
+    if (isElite) displayName = this.getEliteLabel(eliteKind) + '·' + displayName;
     this.monsters.push({
       hp: baseHp,
       maxHp: baseHp,
       isBoss: isBoss,
+      // R160-P1：这一只是本波第几只。深层常规怪的冲锋资格用 (wave, idx) 哈希判定，
+      // 必须有一个稳定的位次 —— 不能用数组下标（doDamage → onKill → splice 会整体前移）。
+      _spawnIdx: i,
       isElite: isElite,
       eliteKind: eliteKind,
       type: mType,
@@ -15922,8 +16993,11 @@ Game.prototype.spawnWave = function() {
       affix: affix,
       sizeScale: (sizeVariant.scale || 1) * (isElite ? 1.20 : 1),
       attackMult: atkMult,
-      armor: Math.max(0, (mType.armor || 0) + Math.floor(this.wave / 80) * (isBoss ? 4 : 2) + (sizeVariant.armor || 0) + (affix.armor || 0) + (chroma.armorAdd || 0) + eliteArmorAdd),
-      resist: Math.max(0, (mType.resist || 0) + Math.floor(this.wave / 80) * (isBoss ? 4 : 2) + (sizeVariant.resist || 0) + (affix.resist || 0) + (chroma.resistAdd || 0) + eliteResistAdd),
+      // R161：色系防御改成「单轴极化」（defA / defR），落在物种自己的 armor / resist 之上。
+      // 顺序固定为：物种 → 波次成长 → 体型 → 词缀 → 色系（软化后）→ 精英。
+      // 任何一层都不覆写上一层 —— R109 §2.3 那个「同一个数加两次」的老账就是违反这条的产物。
+      armor: Math.max(0, (mType.armor || 0) + Math.floor(this.wave / 80) * (isBoss ? 4 : 2) + (sizeVariant.armor || 0) + (affix.armor || 0) + chromaDefA + eliteArmorAdd),
+      resist: Math.max(0, (mType.resist || 0) + Math.floor(this.wave / 80) * (isBoss ? 4 : 2) + (sizeVariant.resist || 0) + (affix.resist || 0) + chromaDefR + eliteResistAdd),
       weakness: mType.weakness || 'phys',
       trait: mType.trait || '',
       // R109：六轴字段落到实例（默认值与改前等价，不参与旧分支）。
@@ -16221,6 +17295,272 @@ Game.prototype.interruptBossCounter = function() {
   return true;
 };
 
+// ==================== R162 · BOSS 蓄力招式分档 ====================
+// 号主 2026-11-17：「BOSS 呢，给我一个全部整体的方案」。
+// 现状的病灶不是血量（1,500 波挂机 TTK 21.7s，而真实限时是 18+12=30s，够用），
+// 而是**内容薄**：五只 BOSS 各自只有一个蓄力招，打到第 100 次还是同一招。
+//
+// R162 的做法：**蓄力落地时放哪个招，由 BOSS 当前血量档决定。**
+//   档 0（>66%） 起手：轻、教学，告诉你这只 BOSS 会什么
+//   档 1（33~66%）中盘：上强度
+//   档 2（<33%） 终局：最重的一招（与 R31 的 45% 狂暴同场，但互不触发）
+//
+// **B1 阶段（本版）三档填的是同一个招，因此行为与改前逐字相同。**
+// 这是刻意的：先落地「表 + 查表」这层骨架，用 A/B 证明零漂移，之后每补一档都是一次独立可测的增量。
+// 改动的只有「从哪儿读倍率和招式名」，`bossCounter` 的时间轴、次数、打断窗口一个字节都没动。
+var BOSS_PHASE_CUTS = { mid: 0.66, low: 0.33 };
+
+// 未配招 / 未知形态时的兜底（= 改前 else 分支的 BOSS重击）。
+var BOSS_DEFAULT_MOVE = {
+  name: 'BOSS重击', mult: 1.00, drain: 20, timerCut: 1,
+  msg: 'BOSS重击：体力 -{d}，限时-{t}秒'
+};
+
+// 每只 BOSS 三档。字段与 applyBossCounter 的消费点一一对应：
+//   mult 伤害倍率 / drain 体力扣减 / critDown 暴击降低秒数 / cdSlow 冷却延长秒数
+//   cdAdd 全部技能 CD 直接加秒 / energyBurn 持续烧体力秒数 / timerCut 限时扣减秒
+//   healPct 自身回血比例 / healBelow 只在该血量比例以下回血 / once 每场只回一次
+//   msg 提示文案（{d}=实际扣的体力，{t}=限时扣减秒数）
+var BOSS_MOVES = {
+  boss_eye: [
+    { name: '星辉守御', mult: 0.90, drain: 12, critDown: 5, msg: '星辉守御：暴击下降，体力 -{d}' },
+    { name: '审判锁链', mult: 0.95, drain: 10, cdSlow: 6, cdAdd: 2, status: 'weak', statusTime: 5,
+      msg: '审判锁链：技能冷却延长，手一软（虚弱）' },
+    { name: '终审', mult: 1.25, drain: 20, critDown: 5, status: 'weak', statusTime: 5,
+      msg: '终审：暴击归零，体力 -{d}' }
+  ],
+  boss_giant: [
+    { name: '冰霜震击', mult: 1.15, cdSlow: 6, cdAdd: 2, msg: '冰霜震击：技能冷却延长' },
+    { name: '霜环扫击', mult: 1.00, status: 'freeze', statusTime: 1.2,
+      msg: '霜环扫击：被冻住了 1.2 秒（自动输出照常）' },
+    { name: '冰封领域', mult: 1.30, drain: 15, status: 'freeze', statusTime: 1.5,
+      msg: '冰封领域：冻住 1.5 秒，体力 -{d}' }
+  ],
+  boss_spider: [
+    { name: '蛛网束缚', mult: 0.75, drain: 15, timerCut: 1.5, msg: '蛛网束缚：体力 -{d}，限时-{t}秒' },
+    { name: '织网减速', mult: 0.85, drain: 8, timerCut: 1.5, msg: '织网减速：体力 -{d}，限时-{t}秒' },
+    { name: '网巢收束', mult: 1.15, drain: 18, timerCut: 4, msg: '网巢收束：体力 -{d}，限时-{t}秒' }
+  ],
+  boss_demon: [
+    { name: '炎魔灼烧', mult: 1.00, drain: 10, energyBurn: 4, msg: '炎魔灼烧：体力 -{d}，持续燃烧体力' },
+    { name: '熔甲爆裂', mult: 1.00, drain: 10, energyBurn: 4, status: 'burn', statusTime: 4,
+      msg: '熔甲爆裂：体力 -{d}，熔渣在烧' },
+    { name: '熔炉全开', mult: 1.20, drain: 22, energyBurn: 6, status: 'burn', statusTime: 6,
+      msg: '熔炉全开：体力 -{d}，熔炉在烧' }
+  ],
+  // 凤凰是唯一「有条件」的一只：档 1 / 档 2 才是它真正的两段。
+  // 档 0 仍是「血量 <45% 才回 8%」—— 满血时条件不成立，落兜底 BOSS重击（与改前逐字一致）。
+  // 三档共用同一个 `phoenixHealed` 标记 ⇒ **一场只回一次血**；回血额度一旦用掉，
+  // 后续档位（fallback: true）落回「BOSS重击」，读起来是「涅槃被打断了，它只能硬打你一下」。
+  boss_phoenix: [
+    { name: '凤凰涅槃', mult: 0, healPct: 0.08, healBelow: 0.45, once: true, msg: '凤凰涅槃：回复生命', fallback: true },
+    { name: '灰烬回响', mult: 0.70, healPct: 0.03, once: true, status: 'bleed', statusTime: 6, fallback: true,
+      msg: '灰烬回响：裂伤 6 秒，它自己也回了 3%' },
+    { name: '涅槃', mult: 0, healPct: 0.10, once: true, msg: '涅槃：回复 10% 生命（这一下打断不了）', fallback: true }
+  ]
+};
+
+// 当前血量档：0 = 起手 / 1 = 中盘 / 2 = 终局。没有 BOSS（空场 / 测试替身）时恒为 0。
+// ==================== R166 · BOSS 蓄力招式的「花样」====================
+// 号主 2026-11-17：「boss 的攻击形态多做几种花样。」
+// 改前：15 档招式只有**伤害数字 + 一行提示**，画面上全是同一套普攻形态 ——
+// 玩家读不出「这次是冰封还是网巢」，档位差异只活在飘字里。
+//
+// 做法：8 个**矢量母题**（零素材 / 零滤镜 / 零定时器），15 招按表映射到母题 + 缩放档。
+// 每招的母题刻意和它的机制对应（网 → 蛛后、焰 → 熔晶、羽 → 凤凰、冰锥 → 冰霜），
+// 所以玩家看到的形状本身就是「这招干什么」。
+var BOSS_MOVE_VFX = {
+  '星辉守御': { k: 'ring',    s: 1.00 },
+  '审判锁链': { k: 'chain',   s: 1.00 },
+  '终审':     { k: 'chain',   s: 1.40 },
+  '冰霜震击': { k: 'slam',    s: 1.00 },
+  '霜环扫击': { k: 'ring',    s: 1.10 },
+  '冰封领域': { k: 'slam',    s: 1.40 },
+  '蛛网束缚': { k: 'web',     s: 1.00 },
+  '织网减速': { k: 'web',     s: 0.85 },
+  '网巢收束': { k: 'web',     s: 1.35 },
+  '炎魔灼烧': { k: 'flame',   s: 1.00 },
+  '熔甲爆裂': { k: 'flame',   s: 1.15 },
+  '熔炉全开': { k: 'flame',   s: 1.40 },
+  '凤凰涅槃': { k: 'feather', s: 1.00 },
+  '灰烬回响': { k: 'feather', s: 0.85 },
+  '涅槃':     { k: 'feather', s: 1.50 },
+  'BOSS重击': { k: 'heavy',   s: 1.00 }
+};
+// 每个 BOSS 家族的主色：形状讲「什么招」，颜色讲「谁放的」。
+var BOSS_VFX_COLOR = {
+  boss_eye:     { main: 0xffd166, glow: 0xfff3c4 },
+  boss_giant:   { main: 0x8fe4ff, glow: 0xd6f4ff },
+  boss_spider:  { main: 0xb388ff, glow: 0xe0d0ff },
+  boss_demon:   { main: 0xff7043, glow: 0xffd0bd },
+  boss_phoenix: { main: 0xff7eb0, glow: 0xffd6e6 }
+};
+
+// 纯表现。返回实际播放的母题名（供单测断言），不读写任何战斗数值。
+Game.prototype.playBossMoveFx = function (mv, bossShape, ownerIdx) {
+  if (!mv || this._skillFxOff === true || !this.damageLayer) return null;
+  var spec = BOSS_MOVE_VFX[mv.name] || BOSS_MOVE_VFX['BOSS重击'];
+  var pal = BOSS_VFX_COLOR[bossShape] || BOSS_VFX_COLOR.boss_eye;
+  var color = pal.main, glow = pal.glow;
+  var self = this;
+  var layer = this.damageLayer;
+
+  // 落点：优先 BOSS 本体，其次战斗区中央，最后才退回主角 —— 绝不写 (0,0)。
+  var cx, cy;
+  var bc = (ownerIdx !== undefined && ownerIdx >= 0) ? this.getMonsterCenter(ownerIdx) : null;
+  if (bc && isFinite(bc.x) && isFinite(bc.y)) { cx = bc.x; cy = bc.y; }
+  else {
+    var hp = this.getHeroCastPoint();
+    cx = (hp && isFinite(hp.x)) ? hp.x : 187;
+    cy = (hp && isFinite(hp.y)) ? hp.y - 90 : 150;
+  }
+  if (!isFinite(cx) || !isFinite(cy)) { cx = 187; cy = 150; }
+
+  var k = spec.k, sc = spec.s;
+  function put(draw, ttl, animate, ox, oy) {
+    var sp = new egret.Shape();
+    try { draw(sp.graphics); } catch (eD) { return null; }
+    var fx = Number(ox), fy = Number(oy);
+    sp.x = isFinite(fx) ? fx : cx;
+    sp.y = isFinite(fy) ? fy : cy;
+    sp.touchEnabled = false;
+    return self._v1TrackFx(sp, layer, animate, ttl, 'boss-move-' + k);
+  }
+
+  if (k === 'ring') {
+    // 环：从 BOSS 脚下压下去的两道同心环（守御 / 霜环）
+    put(function (g) {
+      g.lineStyle(5, color, 0.9); g.drawEllipse(-44, -15, 88, 30);
+      g.lineStyle(2, 0xffffff, 0.8); g.drawEllipse(-30, -10, 60, 20);
+    }, 520, function (o, done) {
+      o.alpha = 0.95; o.scaleX = 0.45; o.scaleY = 0.45;
+      egret.Tween.get(o).to({ scaleX: 1.6 * sc, scaleY: 1.6 * sc, alpha: 0 }, 460, egret.Ease.quadOut).call(done);
+    });
+  } else if (k === 'chain') {
+    // 锁链：三道横向锁环依次咬合（审判 / 终审）
+    for (var ci = 0; ci < 3; ci++) {
+      (function (n) {
+        put(function (g) {
+          g.lineStyle(4, color, 0.92); g.drawEllipse(-16, -9, 32, 18);
+          g.lineStyle(1.6, glow, 0.8); g.drawEllipse(-10, -5.5, 20, 11);
+        }, 560, function (o, done) {
+          o.alpha = 0; o.scaleX = 1.4; o.scaleY = 1.4;
+          egret.Tween.get(o).wait(n * 90)
+            .to({ alpha: 1, scaleX: 1, scaleY: 1 }, 130, egret.Ease.quadOut)
+            .to({ alpha: 0, scaleX: 0.7 }, 260).call(done);
+        }, cx + (n - 1) * 34 * sc, cy);
+      })(ci);
+    }
+  } else if (k === 'slam') {
+    // 冰锥：三根冰棱从上方砸进地面（冰霜 / 冰封）
+    for (var si = 0; si < 3; si++) {
+      (function (n) {
+        put(function (g) {
+          g.lineStyle(0); g.beginFill(color, 0.85);
+          g.moveTo(0, -46); g.lineTo(13, 6); g.lineTo(-13, 6); g.endFill();
+          g.lineStyle(2, 0xffffff, 0.9); g.moveTo(0, -46); g.lineTo(0, 6);
+        }, 500, function (o, done) {
+          o.alpha = 0;
+          egret.Tween.get(o).wait(n * 80).to({ alpha: 1 }, 90)
+            .to({ alpha: 0, scaleY: 1.35 }, 240).call(done);
+        }, cx + (n - 1) * 30 * sc, cy - 6);
+      })(si);
+    }
+  } else if (k === 'web') {
+    // 蛛网：斜交叉网线罩下（蛛后三档）
+    put(function (g) {
+      g.lineStyle(2.2, color, 0.85);
+      for (var q = -2; q <= 2; q++) {
+        g.moveTo(q * 20, -34); g.lineTo(q * 20, 26);
+        g.moveTo(-56, q * 13); g.lineTo(56, q * 13);
+      }
+      g.lineStyle(3, 0xffffff, 0.55);
+      g.drawEllipse(-50, -30, 100, 54);
+    }, 620, function (o, done) {
+      o.alpha = 0; o.scaleX = 1.5 * sc; o.scaleY = 1.5 * sc;
+      egret.Tween.get(o).to({ alpha: 0.95, scaleX: 1 * sc, scaleY: 1 * sc }, 220, egret.Ease.quadIn)
+        .to({ alpha: 0, scaleX: 0.82 * sc, scaleY: 0.82 * sc }, 300).call(done);
+    });
+  } else if (k === 'flame') {
+    // 火舌：5 束火焰自下而上窜（熔晶三档）
+    for (var fi = 0; fi < 5; fi++) {
+      (function (n) {
+        put(function (g) {
+          g.lineStyle(0); g.beginFill(color, 0.9);
+          g.moveTo(0, 8); g.lineTo(7, -30 - (n % 2) * 8); g.lineTo(-7, 8); g.endFill();
+          g.beginFill(glow, 0.85);
+          g.moveTo(0, 6); g.lineTo(3, -18); g.lineTo(-3, 6); g.endFill();
+        }, 460, function (o, done) {
+          o.alpha = 0; o.scaleY = 0.4;
+          egret.Tween.get(o).wait(n * 55)
+            .to({ alpha: 1, scaleY: 1.2 * sc }, 150, egret.Ease.quadOut)
+            .to({ alpha: 0, scaleY: 1.6 * sc }, 200).call(done);
+        }, cx + (n - 2) * 19 * sc, cy + 10);
+      })(fi);
+    }
+  } else if (k === 'feather') {
+    // 羽：两道向上的羽弧 + 中心光点（凤凰三档）
+    for (var pi = 0; pi < 2; pi++) {
+      (function (n) {
+        put(function (g) {
+          g.lineStyle(3.4, n ? glow : color, 0.9);
+          g.moveTo(-26, 14); g.quadraticCurveTo(-34, -22, -8, -40);
+          g.moveTo(26, 14); g.quadraticCurveTo(34, -22, 8, -40);
+        }, 640, function (o, done) {
+          var by = o.y;
+          o.alpha = 0; o.y = by + 10;
+          egret.Tween.get(o).wait(n * 90)
+            .to({ alpha: 1, y: by - 22 * sc }, 240, egret.Ease.quadOut)
+            .to({ alpha: 0, y: by - 46 * sc }, 280).call(done);
+        }, cx, cy);
+      })(pi);
+    }
+    put(function (g) {
+      g.lineStyle(0); g.beginFill(0xffffff, 0.9); g.drawCircle(0, 0, 6); g.endFill();
+      g.lineStyle(2.4, color, 0.85); g.drawCircle(0, 0, 14);
+    }, 520, function (o, done) {
+      o.alpha = 0.9; o.scaleX = 0.4; o.scaleY = 0.4;
+      egret.Tween.get(o).to({ scaleX: 2.1 * sc, scaleY: 2.1 * sc, alpha: 0 }, 460, egret.Ease.quadOut).call(done);
+    }, cx, cy - 8);
+  } else {
+    // heavy：兜底「BOSS重击」——一记由上而下的实心冲击
+    put(function (g) {
+      g.lineStyle(0); g.beginFill(color, 0.9);
+      g.drawRect(-5, -60, 10, 56); g.endFill();
+      g.lineStyle(4, glow, 0.9); g.drawEllipse(-30, -4, 60, 16);
+    }, 480, function (o, done) {
+      o.alpha = 0; o.scaleY = 1.4;
+      egret.Tween.get(o).to({ alpha: 1, scaleY: 1 }, 110, egret.Ease.quadIn)
+        .to({ alpha: 0, scaleY: 0.8 }, 240).call(done);
+    }, cx, cy);
+  }
+  return k;
+};
+
+Game.prototype.getBossPhase = function(boss) {
+  if (!boss || !boss.maxHp || boss.maxHp <= 0) return 0;
+  var pct = Math.max(0, Math.min(1, (Number(boss.hp) || 0) / boss.maxHp));
+  if (pct > BOSS_PHASE_CUTS.mid) return 0;
+  if (pct > BOSS_PHASE_CUTS.low) return 1;
+  return 2;
+};
+
+// 查表。未知形态 → 兜底招。
+Game.prototype.getBossMove = function(shape, phase) {
+  var list = BOSS_MOVES[shape];
+  if (!list || !list.length) return BOSS_DEFAULT_MOVE;
+  var i = Math.max(0, Math.min(list.length - 1, Number(phase) || 0));
+  return list[i] || BOSS_DEFAULT_MOVE;
+};
+
+Game.prototype.formatBossMoveMsg = function(move, drained, timerCut) {
+  var s = (move && move.msg) ? String(move.msg) : '';
+  if (!s) return 'BOSS反击';
+  s = s.replace('{d}', String(drained || 0));
+  s = s.replace('{t}', String(timerCut || 0));
+  return s;
+};
+
 Game.prototype.applyBossCounter = function() {
   var bc = this.bossCounter;
   if (!bc) return;
@@ -16228,6 +17568,9 @@ Game.prototype.applyBossCounter = function() {
   var boss = this.monsters && this.monsters.length ? this.monsters[0] : null;
   var shape = bc.type && bc.type.shape ? bc.type.shape : '';
   var msg = 'BOSS反击';
+  // R162：招式与倍率改为查表（shape × 血量档）。B1 阶段三档同招，因此与改前逐字等价。
+  var phase = this.getBossPhase(boss);
+  var mv = this.getBossMove(shape, phase);
   // R68：BOSS 反击是「技能」不是普攻，名字要带招式，否则伤害榜上全是「BOSS」分不清。
   var rawAtk = CONFIG.monsterAtk(this.wave, true);
   // R124：蓄力单发硬上限 —— 实扣不得超过最大生命的 12%。
@@ -16247,38 +17590,61 @@ Game.prototype.applyBossCounter = function() {
     return [{ name: bossSrc, dmg: rawAtk * mult, type: boss && boss.type,
       isBoss: true, move: move }];
   }
-  // R142：四种蓄力招式的体力扣减统一走 drainEnergy()（扣多少飘多少），
-  // 提示文案从写死的「能量-12」改为实际扣减值 + 状态区同款术语「体力」。
+  // R142：四种蓄力招式的体力扣减统一走 drainEnergy()（扣多少飘多少）。
   var drained = 0;
-  if (shape === 'boss_eye') {
-    drained = this.drainEnergy(12, '星辉守御');
-    this.bossDebuffs.critDownTime = 5;
-    this.takePlayerDamage(rawAtk * 0.9, null, bossHit(0.9, '星辉守御'));
-    msg = '星辉守御：暴击下降，体力 -' + drained;
-  } else if (shape === 'boss_giant') {
-    this.bossDebuffs.cooldownSlowTime = 6;
-    for (var i = 0; i < this.skillCD.length; i++) this.skillCD[i] += 2;
-    this.takePlayerDamage(rawAtk * 1.15, null, bossHit(1.15, '冰霜震击'));
-    msg = '冰霜震击：技能冷却延长';
-  } else if (shape === 'boss_spider') {
-    drained = this.drainEnergy(15, '蛛网束缚');
-    this.bossTimer = Math.max(0, this.bossTimer - 1.5);
-    this.takePlayerDamage(rawAtk * 0.75, null, bossHit(0.75, '蛛网束缚'));
-    msg = '蛛网束缚：体力 -' + drained + '，限时-1.5秒';
-  } else if (shape === 'boss_demon') {
-    drained = this.drainEnergy(10, '炎魔灼烧');
-    this.bossDebuffs.energyBurnTime = 4;
-    this.takePlayerDamage(rawAtk * 1.0, null, bossHit(1.0, '炎魔灼烧'));
-    msg = '炎魔灼烧：体力 -' + drained + '，持续燃烧体力';
-  } else if (shape === 'boss_phoenix' && boss && boss.maxHp && boss.hp < boss.maxHp * 0.45 && !bc.phoenixHealed) {
-    bc.phoenixHealed = true;
-    boss.hp = Math.min(boss.maxHp, boss.hp + boss.maxHp * 0.08);
-    msg = '凤凰涅槃：回复生命';
+
+  // 回血型（凤凰）：条件不满足时**落到兜底招**，与改前逐字一致。
+  // R162-B2：允许「回血 + 伤害」同时存在（凤凰档 1 的「灰烬回响」就是回 3% + 打一下）。
+  var healed = false;
+  if (mv && mv.healPct > 0 && boss && boss.maxHp) {
+    var healOk = true;
+    if (mv.healBelow && boss.hp >= boss.maxHp * mv.healBelow) healOk = false;
+    if (mv.once && bc.phoenixHealed) healOk = false;
+    if (healOk) {
+      if (mv.once) bc.phoenixHealed = true;
+      boss.hp = Math.min(boss.maxHp, boss.hp + boss.maxHp * mv.healPct);
+      healed = true;
+    } else if (mv.fallback) {
+      mv = BOSS_DEFAULT_MOVE;
+    }
+  }
+  var dealtDamage = false;
+  // R166：母题**与伤害无关**，放在伤害分支之外 —— 「涅槃」这类纯回血招（mult 0）也要有自己的形态，
+  // 否则凤凰的三档里有两档画面上什么都没演。
+  try {
+    var bShape = (boss && boss.type && boss.type.shape) || (boss && boss.shape) || 'boss_eye';
+    this.playBossMoveFx(mv, bShape, boss ? this.monsters.indexOf(boss) : -1);
+  } catch (eVfx0) {}
+  if (Number(mv.mult) > 0) {
+    if (mv.drain) drained = this.drainEnergy(mv.drain, mv.name);
+    if (mv.critDown) this.bossDebuffs.critDownTime = mv.critDown;
+    if (mv.cdSlow) this.bossDebuffs.cooldownSlowTime = mv.cdSlow;
+    if (mv.cdAdd) {
+      for (var i = 0; i < this.skillCD.length; i++) this.skillCD[i] += mv.cdAdd;
+    }
+    if (mv.energyBurn) this.bossDebuffs.energyBurnTime = mv.energyBurn;
+    if (mv.timerCut) this.bossTimer = Math.max(0, this.bossTimer - mv.timerCut);
+    this.takePlayerDamage(rawAtk * Number(mv.mult), null, bossHit(Number(mv.mult), mv.name));
+    dealtDamage = true;
+    // R162-B2：招式附带的「状态」—— 走 R160-P2 的统一状态系统（R112 禁词已过）。
+    // 人已经死了就不再挂，避免「死后还在掉」。
+    if (mv.status && this.playerHp > 0) {
+      try {
+        this.applyMonsterStatus(boss, mv.status, {
+          total: Math.max(1, Math.floor(rawAtk * 0.35)),
+          time: Number(mv.statusTime) || 0
+        });
+      } catch (eBs) {}
+    }
+  }
+  if (healed && !dealtDamage) {
+    msg = this.formatBossMoveMsg(mv, 0, 0);
+  } else if (healed) {
+    msg = this.formatBossMoveMsg(mv, drained, mv.timerCut || 0);
+  } else if (dealtDamage) {
+    msg = this.formatBossMoveMsg(mv, drained, mv.timerCut || 0);
   } else {
-    drained = this.drainEnergy(20, 'BOSS重击');
-    this.bossTimer = Math.max(0, this.bossTimer - 1);
-    this.takePlayerDamage(rawAtk, null, bossHit(1, 'BOSS重击'));
-    msg = 'BOSS重击：体力 -' + drained + '，限时-1秒';
+    msg = this.formatBossMoveMsg(mv, 0, 0);
   }
   // R124：落地那一击到底扣了多少，直接写在同一条提示里。
   // 改前只有一个「反击」飘字，玩家盯着血条突然见底，只能归因为「被秒了」。
@@ -16947,18 +18313,21 @@ Game.prototype.addSupportCard = function(list, x, y, w, idx, bestIdx) {
       // 两者原来共用「数字+金」的按钮长相，玩家分不出这一下是按人头收钱还是按级收钱。
       // 现在招募态三处一起换：标题前置「招募」、按钮带「招募」前缀且用金色（大额），
       // 副标题加「招募后」前缀说明这是预测值 —— 与入队后的绿色「升级」按钮正交区分。
-      var recruitLabel = price.currency === 'diamond'
-        ? ('招募 💎' + price.amount)
-        : ('招募 ' + this.fmt(price.amount));
+      // R170：波次只是一层额外门槛，价格照付；未到波次时按钮变灰、卡片写明差多少波。
+      var supLock = this.getCalendarLock(CALENDAR_SUPPORT_IDS[idx], false);
+      var recruitLabel = supLock
+        ? ('还差' + supLock.waveLeft + '波')
+        : (price.currency === 'diamond' ? ('招募 💎' + price.amount) : ('招募 ' + this.fmt(price.amount)));
       // 钻石档买断后转生保留 —— 这一点只写在代码里玩家看不出来，卡片必须自己说。
       var recruitMeta = this.getSupportRoleText(idx, s, true);
       if (price.currency === 'diamond') recruitMeta += ' · 转生保留';
+      if (supLock) recruitMeta += ' · 招募价 ' + price.label + ' · ' + supLock.wave + '波起';
       this.addUpgradeCard(list, x, y, w, s.name.slice(0, 2), 0x7a5a1f,
         '招募 · ' + s.name,
         recruitMeta,
         recruitLabel, BTN.primary,
         (function(si) { return function() { self.recruitSupport(si); }; })(idx),
-        !price.enough,
+        (!price.enough || !!supLock),
         SUPPORT_ART[idx] || UPGRADE_ICON_ASSETS.support,
         false,
         price.enough ? 0 : Math.max(0, price.amount -
@@ -16977,7 +18346,8 @@ Game.prototype.addSupportCard = function(list, x, y, w, idx, bestIdx) {
         : ('招募价 ' + this.fmt(laterPrice.amount) + '金');
       this.addUpgradeCard(list, x, y, w, '?', 0x2a1f4a,
         SUPPORTS_DEF[idx].name + ' · 未解锁',
-        '主角Lv.' + SUPPORTS_DEF[idx].recruitLv + ' 解锁 · 第 ' + (idx + 1) + '/8 位\n' + laterLabel,
+        '主角Lv.' + SUPPORTS_DEF[idx].recruitLv + ' 解锁 · 第 ' + (idx + 1) + '/8 位\n' + laterLabel +
+          (this.getCalendarUnit(CALENDAR_SUPPORT_IDS[idx]) ? (' · 第 ' + this.getCalendarUnit(CALENDAR_SUPPORT_IDS[idx]).wave + ' 波起') : ''),
         '', 0x555555, function() {}, true,
         SUPPORT_ART[idx] || UPGRADE_ICON_ASSETS.support);
     }
@@ -17586,6 +18956,8 @@ Game.prototype.recruitSupport = function(idx) {
   if (!s || !def) return;
   if (!this.isSupportAvailable(idx)) { this.showToast('尚未达到招募条件！'); return; }
   if (s.unlocked) { this.showToast(s.name + '已加入队伍'); return; }
+  var supLock = this.getCalendarLock(CALENDAR_SUPPORT_IDS[idx], false);
+  if (supLock) { this.showToast(s.name + '：' + this.getCalendarLockText(supLock)); return; }
   var price = this.getSupportRecruitPrice(idx);
   if (!this.paySupportRecruitPrice(price)) return;
   s.unlocked = true;
@@ -18420,10 +19792,11 @@ Game.prototype.createMonsterView = function(m, idx, total) {
     // 名字本身无论多挤都不截：截了名字，玩家连「打的是谁」都不知道了。
     var pre = '';
     if (m.isElite) {
-      var preFull = (m.eliteKind === 'bulwark' ? '铁壁·' : '狂怒·');
+      // R161-S3：六个词缀共用一条取名规则（label / short），不再写死铁壁/狂怒两种。
+      var preFull = this.getEliteLabel(m.eliteKind) + '·';
       // 密集时的单字缩写在截图里被读成了「墙·蝙蝠」——「壁」单拿出来没有语义。
       // 换成「甲 / 攻」，直接说它的性格（高甲型 / 高攻型），比保住原名两个字更重要。
-      var preShort = (m.eliteKind === 'bulwark' ? '甲·' : '攻·');
+      var preShort = this.getEliteShortLabel(m.eliteKind) + '·';
       var nameLen = mType.name.length;
       if ((preFull.length + nameLen) * 10 + 8 <= labelBudget) pre = preFull;
       else if ((preShort.length + nameLen) * 10 + 8 <= labelBudget) pre = preShort;
@@ -18469,6 +19842,12 @@ Game.prototype.createMonsterView = function(m, idx, total) {
   this.fitImageToBox(monsterSprite, monsterSource, sz, sz, spriteX, 0);
   g._sprite = monsterSprite;
   g._spriteSize = sz;
+  // R160：位姿基准在这里拍一次（视图创建时 = 静止位），之后所有位姿动画只读它。
+  // 必须在任何入场 / 出手 / 受击动画之前拍 —— 那三处都会改 x / y / scale。
+  monsterSprite._poseBase = {
+    x: monsterSprite.x, y: monsterSprite.y,
+    scaleX: 1, scaleY: 1, rotation: 0, alpha: 1
+  };
   // 狂暴时 triggerBossEnrage 只拿到 sprite，靠这个字段换到对应烘焙图。
   monsterSprite._chromaShape = mType && mType.shape;
   g._chromaShape = monsterSprite._chromaShape;
@@ -18483,6 +19862,16 @@ Game.prototype.createMonsterView = function(m, idx, total) {
   g._chroma = chroma;
   g._chromaTinted = tinted;
   g.addChild(monsterSprite);
+
+  // R161-S3：精英冠饰。颜色已经用来讲族群（R30/R109），精英再染色会和「赤焰族」混成同一种红；
+  // 所以强度改用**形状**表达：角（攻）/ 环（防）/ 裂冠（诡计）三档，纯矢量、零素材。
+  // 与名牌金底、体型 ×1.2 一起构成「这一只是精英」的三重信号，且不占用颜色的语义。
+  if (m.isElite) {
+    try {
+      var crownKind = (ELITE_PROFILES[m.eliteKind] && ELITE_PROFILES[m.eliteKind].crown) || 'horn';
+      this.drawEliteCrown(g, sz, crownKind, m.eliteKind);
+    } catch (eCrown) {}
+  }
   // R31：狂暴过的 BOSS 重建视图时必须仍然是暗红的 —— 变身是一次性状态，
   // 但视图可能因为其它原因重建（同屏怪增删 / 分辨率变化），不补这一段「变身」会被抹掉。
   if (m.enraged && !tinted) {
@@ -18552,7 +19941,18 @@ Game.prototype.createMonsterView = function(m, idx, total) {
       if (rp > 0) traitParts.push(this.getDamageTypeName(rk) + '伤-' + rp + '%');
     }
   }
-  if (m.isElite) traitParts.push(m.eliteKind === 'bulwark' ? '高甲' : '高攻');
+  // R161-S3：精英的头顶标签改为读画像自己的 hint（高攻 / 高甲 / 法抗 / 闪避 / 反续航 / 全能）。
+  if (m.isElite) {
+    var epT = ELITE_PROFILES[m.eliteKind];
+    traitParts.push((epT && epT.hint) ? epT.hint : '高攻');
+  }
+  // R160-P2 ②：把「这只怪现在有什么状态」也写进头顶标签 —— BOSS 的血量档 / 狂暴、
+  // 以及所有怪的闪避率。以前这三项只体现在「打不动 / 掉血快」的手感里，
+  // 号主要求「怪物 boss 这些也要有状态和文字体现」。
+  try {
+    var flagTxt = this.getMonsterFlagText(m, true);
+    if (flagTxt) traitParts.push(flagTxt);
+  } catch (eFlag) {}
   traitLabel.text = traitParts.join(' · ');
   traitLabel.size = 12; traitLabel.textColor = m.weakness === 'magic' ? 0x9be7ff : (m.weakness === 'true' ? 0xffd166 : 0xffc0a8);
   traitLabel.width = visualW; traitLabel.height = 10; traitLabel.textAlign = 'center';
@@ -21029,17 +22429,23 @@ Game.prototype.openSupermarket = function(options) {
     var count = this.foods[f.name] || 0;
     (function(fi, food, c) {
       var full = food.max !== undefined && c >= food.max;
+      // R173：没到波次的秘宝直接置灰，并在卡面写清差多少波（与职业按钮同一句话）。
+      var lock = self.getCalendarLock(CALENDAR_RELIC_IDS[fi], false);
       // R91：第二行给「现在 → 下一级」，这是唯一的决策依据（旧版只有 desc 的说明书文字）。
       var effectLine = self.getRelicEffectText(food.name);
+      var metaText = lock
+        ? (food.desc + '\n打到 ' + lock.wave + ' 波开放（还差 ' + lock.waveLeft + ' 波）')
+        : (food.desc + '\n' + effectLine);
+      var btnText = lock ? (lock.waveLeft + '波') : (full ? '满级' : ('💎' + food.price));
       self.addUpgradeCard(list, 0, y, list._contentW, food.icon, 0xe67e22,
         food.name + ' Lv.' + c + '/' + food.max,
-        food.desc + '\n' + effectLine,
-        full ? '满级' : ('💎' + food.price),
+        metaText,
+        btnText,
         0x27ae60,
         function() { self.buyFood(fi, { returnTo: options.returnTo }); },
-        full || self.rebirthGems < food.price,
+        full || !!lock || self.rebirthGems < food.price,
         MODULE_ICON_ASSETS.vaultRelic,
-        false, full ? 0 : Math.max(0, food.price - self.rebirthGems), '钻'
+        !!lock, lock ? 0 : (full ? 0 : Math.max(0, food.price - self.rebirthGems)), '钻'
       );
       y += 106;
     })(i, f, count);
@@ -21055,6 +22461,9 @@ Game.prototype.buyFood = function(idx, options) {
   options = options || {};
   var f = FOODS[idx];
   this.ensureRelics();
+  // R173：秘宝与职业 / 队友同一套内容闸门（没到波次不许买，一分钻不扣）。
+  var foodLock = this.getCalendarLock(CALENDAR_RELIC_IDS[idx], false);
+  if (foodLock) { this.showToast(f.name + '：' + this.getCalendarLockText(foodLock)); return; }
   var cur = this.foods[f.name] || 0;
   if (f.max !== undefined && cur >= f.max) { this.showToast(f.name + '已满级'); return; }
   if (this.rebirthGems < f.price) { this.showToast('钻石不足，转生可获得钻石'); return; }
@@ -22444,6 +23853,21 @@ Game.prototype.onBootReady = function() {
   try { this.readShareArrival(); } catch (e) {}
   try { this.markVisit(); } catch (e2) {}
   try { this.ensureDailyTarget(); } catch (e3) {}
+  // 长线节奏预览：H5 用 ?calendar=1 直接开面板，?day=N 跳到第 N 天（仅当次运行，不写存档）。
+  try {
+    var selfCal = this;
+    var wantsCalendar = false;
+    try {
+      if (typeof window !== 'undefined' && window && window.location) {
+        wantsCalendar = /[?&]calendar=1/.test(String(window.location.search || ''));
+      }
+    } catch (eCalQ) {}
+    if (wantsCalendar) {
+      setTimeout(function() {
+        try { selfCal.openLongTermPanel(); } catch (eCalOpen) { selfCal.reportRuntimeError(eCalOpen, 'openLongTermPanel'); }
+      }, 600);
+    }
+  } catch (eCal) {}
   // R70：省电模式偏好读档后立即生效（帧率 + 演出闸门）。
   try { this.applyPowerSave(); } catch (e4) {}
   // R70：存档从备份恢复时给一条可读提示，不静默——玩家知道发生过什么、丢了多少。
@@ -24603,6 +26027,277 @@ Game.prototype.checkAchievements = function() {
   if (gained > 0) this.postAudio('meta.achievement');
 };
 
+// ==================== 长线节奏：判定与面板（提案预览，H5 先行） ====================
+// 单一真值：LONG_TERM_CALENDAR / LONG_TERM_LEGACY_DAYS 在文件顶部。
+// 本版不拦截任何现有玩法（拦截逻辑留到 M1）——面板只回答
+// 「第 N 天会解锁什么、还差几天」，外加前后跳天用于预览。
+Game.prototype.getPlayDayIndex = function() {
+  if (this._calendarPreviewDay) return Math.max(1, Math.floor(this._calendarPreviewDay));
+  try {
+    if (typeof window !== 'undefined' && window && window.location) {
+      var mm = String(window.location.search || '').match(/[?&]day=(\d+)/);
+      if (mm) return Math.max(1, Math.min(3650, Number(mm[1])));
+    }
+  } catch (e0) {}
+  try {
+    var m = this._metrics || this.readLocalJSON(DMAX_METRICS_KEY, null);
+    var first = m && typeof m.firstDay === 'string' ? m.firstDay : '';
+    if (first) {
+      var f = new Date(first + 'T00:00:00');
+      var now = new Date();
+      var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      var diff = Math.round((t0.getTime() - f.getTime()) / 86400000) + 1;
+      if (isFinite(diff) && diff > 0) return Math.min(3650, diff);
+    }
+  } catch (e1) {}
+  var w = Number(this.maxWaveReached) || 0;
+  var day = 1;
+  for (var i = 0; i < LONG_TERM_LEGACY_DAYS.length; i++) {
+    if (w >= LONG_TERM_LEGACY_DAYS[i].wave) day = LONG_TERM_LEGACY_DAYS[i].day;
+  }
+  return day;
+};
+
+Game.prototype.getCalendarItems = function() {
+  var day = this.getPlayDayIndex();
+  var wave = Number(this.maxWaveReached) || 0;
+  var out = [];
+  for (var i = 0; i < LONG_TERM_CALENDAR.length; i++) {
+    var u = LONG_TERM_CALENDAR[i];
+    var waveOk = wave >= (u.wave || 0);
+    var rebOk = (Number(this.rebirthCount) || 0) >= (u.reb || 0);
+    out.push({ u: u, unlocked: waveOk && rebOk, waveOk: waveOk, rebOk: rebOk,
+      waveLeft: Math.max(0, (u.wave || 0) - wave), daysLeft: Math.max(0, u.day - day) });
+  }
+  return out;
+};
+
+// 难度预设（R170 提案 V3）：?hard=1 生效，不改文件、不改存档，只在本次运行包一层。
+Game.prototype.applyDifficultyPreset = function(name) {
+  if (name !== 'hard' || CONFIG._hard) return false;
+  CONFIG._hard = true;
+  var origHp = CONFIG.monsterHp;
+  CONFIG.monsterHp = function(w) { return Math.floor(origHp(w) * Math.pow(Math.max(1, Number(w) || 1), 0.08)); };
+  var origGold = CONFIG.goldReward;
+  CONFIG.goldReward = function(w, isBoss, anchor) { return Math.floor(origGold(w, isBoss, anchor) * 0.9); };
+  CONFIG.chapterHpStep = 0.14;
+  return true;
+};
+
+// R172（2026-12-04）：闸门**默认开启**。
+// R170 把闸门本体做齐了（职业 / 队友按波次解锁），但默认值是「只有 URL 带 ?gate=1 才开」，
+// 而微信小游戏里没有 location.search —— 于是线上等于全解锁，号主要求的
+// 「不能短期内通关、角色和招募都要打到位才解锁」一条都没生效。这是本次同步的根因。
+// 现在的口径：
+//   默认 = 开（任何环境）；H5 调试 / 回归用 ?gate=0 显式关；?gate=1 保留兼容旧链接。
+Game.prototype.isCalendarGateOn = function() {
+  if (this._calendarGateOn === true) return true;
+  if (this._calendarGateOn === false) return false;
+  try {
+    if (typeof window !== 'undefined' && window && window.location) {
+      if (/[?&]gate=0/.test(String(window.location.search || ''))) return false;
+    }
+  } catch (e0) {}
+  return true;
+};
+
+Game.prototype.getCalendarUnit = function(id) {
+  for (var i = 0; i < LONG_TERM_CALENDAR.length; i++) {
+    if (LONG_TERM_CALENDAR[i].id === id) return LONG_TERM_CALENDAR[i];
+  }
+  return null;
+};
+
+// 已拥有 / 已解锁的一律放行（永不回收）。
+// R170 订正（号主「不能保证每天都玩，一个月后登录=全解锁？」）：
+// 门槛从「第几天」改成「**打出来**」——波次 / 转生次数。日历字段只留作排期参考，
+// 不再作为放行条件；一个玩家一个月不登录，回来照样得打到对应波次。
+Game.prototype.getCalendarLock = function(id, owned) {
+  if (owned) return null;
+  if (!id) return null;
+  if (!this.isCalendarGateOn()) return null;
+  var u = this.getCalendarUnit(id);
+  if (!u) return null;
+  var wave = Number(this.maxWaveReached) || 0;
+  var reb = Number(this.rebirthCount) || 0;
+  var needWave = Number(u.wave) || 0;
+  var needReb = Number(u.reb) || 0;
+  if (wave >= needWave && reb >= needReb) return null;
+  return { id: id, wave: needWave, reb: needReb, waveLeft: Math.max(0, needWave - wave), label: u.label };
+};
+
+Game.prototype.getCalendarLockText = function(lock) {
+  var parts = [];
+  if (lock.waveLeft > 0) parts.push('还差 ' + lock.waveLeft + ' 波');
+  if (lock.reb > 0) parts.push('需转生 ' + lock.reb + ' 次');
+  return '打到 ' + lock.wave + ' 波开放' + (parts.length ? '（' + parts.join(' · ') + '）' : '');
+};
+
+// 职业 / 队友 → 日历单元 id
+var CALENDAR_JOB_IDS = {
+  trainee_mage: 'job_mage', blade_mage: 'job_blade', star_oracle: 'job_star',
+  spirit_guard: 'job_guard', shadow_rogue: 'job_shade', crystal_knight: 'job_knight'
+};
+var CALENDAR_SUPPORT_IDS = ['sup_tang', 'sup_marsh', 'sup_meat', 'sup_cone', 'sup_pudding', 'sup_mochi', 'sup_popsicle', 'sup_cake'];
+// R173：秘宝（宝库 · 秘宝阁）也纳入同一套闸门。顺序与 FOODS 前五件逐位对应；
+// 第六件「聚宝铃」自带 requireRebirth 门槛，不走日历。
+var CALENDAR_RELIC_IDS = ['relic_ring', 'relic_moon', 'relic_boots', 'relic_core', 'relic_dragon'];
+
+Game.prototype.getCalendarSummary = function() {
+  var items = this.getCalendarItems();
+  var day = this.getPlayDayIndex();
+  var wave = Number(this.maxWaveReached) || 0;
+  var unlocked = 0, weekNow = Math.floor((day - 1) / 7) + 1;
+  var weekTotal = 0, weekDone = 0, next = null, needReb = null;
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    if (it.unlocked) unlocked++;
+    if (it.u.w === weekNow) {
+      weekTotal++;
+      if (it.unlocked) weekDone++;
+    }
+    if (!it.unlocked && it.waveLeft > 0) {
+      if (!next || it.waveLeft < next.waveLeft) next = it;
+    }
+    if (!it.unlocked && !it.rebOk && !needReb) needReb = it;
+  }
+  return {
+    day: day, wave: wave, total: items.length, unlocked: unlocked,
+    week: weekNow, weekTotal: weekTotal, weekDone: weekDone,
+    next: next, needReb: needReb, items: items
+  };
+};
+
+Game.prototype.openLongTermPanel = function() {
+  var overlay = this.createPanelOverlay();
+  var panel = this.addPanelContent(overlay);
+  this.setPanelContentHeight(panel, Math.min(500, (overlay.height || 667) - 74));
+
+  var title = new eui.Label();
+  title.text = '长线节奏';
+  title.size = 20; title.textColor = THEME.textMain;
+  title.horizontalCenter = 0; title.top = 14;
+  panel.addChild(title);
+
+  var s = this.getCalendarSummary();
+  var metricGap = 8;
+  var metricW = Math.floor((panel._contentW - metricGap) / 2);
+  this.addPageMetricCard(panel, panel._contentX, 58, metricW, 44, '已玩天数', '第 ' + s.day + ' 天', THEME.textGold);
+  this.addPageMetricCard(panel, panel._contentX + metricW + metricGap, 58, metricW, 44, '已达标解锁', s.unlocked + '/' + s.total, THEME.mint);
+  this.addPageMetricCard(panel, panel._contentX, 110, metricW, 44, '历史最高波次', '第 ' + (Number(this.maxWaveReached) || 0) + ' 波', THEME.sky);
+  this.addPageMetricCard(panel, panel._contentX + metricW + metricGap, 110, metricW, 44, '本周（W' + s.week + '）', s.weekDone + '/' + s.weekTotal + ' 件', THEME.warn);
+
+  var hint = new eui.Label();
+  hint.text = s.next
+    ? ('下一件：' + s.next.u.label + '（需 ' + s.next.u.wave + ' 波，还差 ' + s.next.waveLeft + ' 波）')
+    : '当前波次能拿的都拿了；更高档内容见下方周表';
+  hint.size = 12; hint.textColor = THEME.textDim;
+  hint.x = panel._contentX; hint.y = 164; hint.width = panel._contentW;
+  panel.addChild(hint);
+
+  var list = this.createPanelScrollContent(panel, 186, 14);
+  var listW = panel._contentW;
+  var y = 0;
+  var weeks = {};
+  for (var i = 0; i < s.items.length; i++) {
+    var it = s.items[i], w = it.u.w;
+    if (!weeks[w]) weeks[w] = { total: 0, done: 0, labels: [] };
+    weeks[w].total++;
+    if (it.unlocked) weeks[w].done++;
+    if (weeks[w].labels.length < 3) weeks[w].labels.push(it.u.label);
+  }
+  // 闸门开关（本局生效，不写存档）：开着才真的按日历锁"还没拿到的东西"。
+  var gateOn = this.isCalendarGateOn();
+  var gateBg = new eui.Rect();
+  gateBg.width = listW; gateBg.height = 46; gateBg.fillColor = gateOn ? 0x2a1f0f : 0x141a2c;
+  gateBg.ellipseWidth = 8; gateBg.ellipseHeight = 8; gateBg.x = 0; gateBg.y = 0;
+  list.addChild(gateBg);
+  var gateLb = new eui.Label();
+  gateLb.text = gateOn ? '努力闸门：已开启（按波次/转生锁）' : '努力闸门：未开启（只读看板）';
+  gateLb.size = 12; gateLb.bold = true; gateLb.textColor = gateOn ? THEME.textGold : THEME.textDim;
+  gateLb.x = 10; gateLb.y = 6; gateLb.width = listW - 130;
+  list.addChild(gateLb);
+  var gateSub = new eui.Label();
+  var buyableJobs = 0, buyableSup = 0;
+  for (var gj in CALENDAR_JOB_IDS) {
+    if (!this.getCalendarLock(CALENDAR_JOB_IDS[gj], false)) buyableJobs++;
+  }
+  for (var si = 0; si < CALENDAR_SUPPORT_IDS.length; si++) {
+    if (!this.getCalendarLock(CALENDAR_SUPPORT_IDS[si], false)) buyableSup++;
+  }
+  gateSub.text = '当前波次能买：职业 ' + buyableJobs + '/6 · 队友 ' + buyableSup + '/8' + (gateOn ? '' : '（开关关着，数字仅供参考）');
+  gateSub.size = 12; gateSub.textColor = 0x9aa6c7;
+  gateSub.x = 10; gateSub.y = 24; gateSub.width = listW - 130;
+  list.addChild(gateSub);
+  (function(wasOn) {
+    var gb = this.createButton(wasOn ? '关闭闸门' : '开启体验', wasOn ? 0x8e44ad : 0x27ae60, 84, 30, function() {
+      self._calendarGateOn = !wasOn;
+      try { self.closePanel(); } catch (eG) {}
+      self.openLongTermPanel();
+    }, this);
+    gb.x = listW - 94; gb.y = 8;
+    list.addChild(gb);
+  }).call(this, gateOn);
+  y = 56;
+  for (var wk = 1; wk <= 13; wk++) {
+    var rec = weeks[wk] || { total: 0, done: 0, labels: [] };
+    var startDay = (wk - 1) * 7 + 1, endDay = wk * 7;
+    var allDone = rec.total > 0 && rec.done === rec.total;
+    var notStarted = rec.done === 0;
+
+    var rowBg = new eui.Rect();
+    rowBg.width = listW; rowBg.height = 54; rowBg.fillColor = 0x1a153f;
+    rowBg.ellipseWidth = 8; rowBg.ellipseHeight = 8;
+    rowBg.x = 0; rowBg.y = y;
+    rowBg.alpha = notStarted ? 0.45 : (allDone ? 1 : 0.8);
+    list.addChild(rowBg);
+
+    var wkLb = new eui.Label();
+    wkLb.text = 'W' + wk + ' · 第 ' + startDay + '-' + endDay + ' 天';
+    wkLb.size = 12; wkLb.bold = true; wkLb.textColor = notStarted ? 0x888888 : 0xffffff;
+    wkLb.x = 10; wkLb.y = y + 7; wkLb.width = listW - 120;
+    list.addChild(wkLb);
+
+    var prevText = rec.labels.slice(0, 2).join(' · ') + (rec.total > 2 ? ' …' : '');
+    if (prevText.length > 20) prevText = prevText.slice(0, 19) + '…';
+    var prevLb = new eui.Label();
+    prevLb.text = prevText;
+    prevLb.size = 12; prevLb.textColor = 0x888888;
+    prevLb.x = 10; prevLb.y = y + 26; prevLb.width = listW - 120;
+    list.addChild(prevLb);
+
+    var stLb = new eui.Label();
+    stLb.text = notStarted ? '未达标' : (allDone ? '完成 ' + rec.done + '/' + rec.total : rec.done + '/' + rec.total);
+    stLb.size = 12;
+    stLb.textColor = allDone ? THEME.mint : (notStarted ? THEME.textFaint : THEME.textGold);
+    stLb.x = listW - 96; stLb.y = y + 18; stLb.width = 86; stLb.textAlign = 'right';
+    list.addChild(stLb);
+
+    y += 60;
+  }
+
+  var btnW = Math.floor((listW - 16) / 3);
+  var btnDefs = [
+    { t: '−1 天', d: -1 }, { t: '+1 天', d: 1 }, { t: '回到今天', d: 0 }
+  ];
+  var self = this;
+  for (var bi = 0; bi < btnDefs.length; bi++) {
+    (function(def, idx) {
+      var b = self.createButton(def.t, 0x3a3358, btnW, 34, function() {
+        if (def.d === 0) self._calendarPreviewDay = 0;
+        else self._calendarPreviewDay = Math.max(1, self.getPlayDayIndex() + def.d);
+        try { self.closePanel(); } catch (eC) {}
+        self.openLongTermPanel();
+      }, self);
+      b.x = idx * (btnW + 8);
+      b.y = y + 4;
+      list.addChild(b);
+    })(btnDefs[bi], bi);
+  }
+  y += 46;
+  list.height = y + 4;
+};
+
 Game.prototype.openAchievements = function() {
   var overlay = this.createPanelOverlay();
   var panel = this.addPanelContent(overlay);
@@ -25966,6 +27661,14 @@ Game.prototype.sfxHurt = function() {
   // V1-5：玩家受击叠低八度泛音，让「挨打」比「打人」更沉。
   this._beep({ type: 'sawtooth', freq: 180, freqEnd: 95, duration: 0.11, volume: 0.08, harmonic: 0.5 });
 };
+// R160-P1：冲锋撞击音。比普攻受击（180→95）**更低更沉**，一耳朵能分出「普攻」和「冲锋」。
+// 节流 260ms：多只怪同时冲（理论上不会，同屏上限 1）也不会糊成一片。
+Game.prototype.sfxChargeHit = function() {
+  var now = Date.now();
+  if (now - (this._lastChargeSfxAt || 0) < 260) return;
+  this._lastChargeSfxAt = now;
+  this._beep({ type: 'sawtooth', freq: 130, freqEnd: 58, duration: 0.16, volume: 0.10, harmonic: 0.5 });
+};
 Game.prototype.sfxSupport = function() {
   var now = Date.now();
   if (now - (this._lastSupportSfx || 0) < 260) return;
@@ -26149,11 +27852,13 @@ Game.prototype.openPrivacyInfoPanel = function() {
   addCard('▣ 好友榜（仅微信端 · 需授权）', [
     '只在打开好友榜时申请微信朋友关系',
     '头像昵称与分数由微信托管，用于排名',
+    '我的昵称头像也经此接口取用，仅用于展示',
     '未授权仅好友榜不可用，其余玩法照常'
   ], THEME.sky);
   addCard('◆ 不读取的信息', [
     '手机号、位置、相册、麦克风、摄像头',
-    '通讯录、传感器、剪贴板一律不调用',
+    '通讯录、传感器、摄像头一律不调用',
+    '剪贴板只在主动导出 / 导入存档时读写',
     '当前版本未启用广告与第三方统计'
   ], THEME.accentSoft);
   addCard('◇ 完整官方指引', [
@@ -26436,12 +28141,18 @@ Game.prototype.openSettingsPanel = function() {
     function(v) { self.setAutoEnabled('attack', v); },
     relicA ? null : 'attack');
   // R13：自动施法是金币性价比最高的出口。R33 起改由「星轨罗盘」授予。
-  addToggle(394, '✦', '自动施法' + (relicS ? '' : ' 🔒'),
+  // R164 订正（号主 2026-11-17：「上来就自动释放技能，设置里也关不了」）：
+  // 原来未持有时这一行被画成「锁」，点不动 —— 但基础的 4 秒低频自动施法**默认就是开的**，
+  // 玩家关不掉它，等于一个关不掉的开关。现在：未持有时**这一行可以切**（只切基础档），
+  // 说明行如实写「现在是哪一档、满速要什么条件」。持有后语义与改前完全一致。
+  addToggle(394, '✦', '自动施法',
     relicS ? '技能冷却好就自动释放，BOSS 波优先留爆发'
-      : self.getAutoRelicStatusLine('skill'),
-    function() { return self.isAutoActive('skill'); },
+      : (self.autoSkillEnabled === false
+        ? '基础档已关 · 技能只能手点\n星轨罗盘解锁后才有 0.5 秒满速档'
+        : '基础档：每 4 秒自动放一次技能\n星轨罗盘解锁后升到 0.5 秒满速'),
+    function() { return relicS ? self.isAutoActive('skill') : (self.autoSkillEnabled !== false); },
     function(v) { self.setAutoEnabled('skill', v); },
-    relicS ? null : 'skill');
+    null);
 
   // R101：删掉那行「自动花钱」的开关（原 y=338 / ⚙ / 点金手门禁）。按号主原话：
   // 「到后面就全自动的，玩家就没什么意义了」—— 金币怎么花是挂机游戏里留给玩家的
@@ -27067,6 +28778,9 @@ Game.prototype.advanceSeconds = function(dt) {
   }
   if (secs === 1) this.tickSkillBuffs();
   else this.decayBuffSeconds(secs);
+  // R160-P2：怪物施加的状态统一在这里结算（前排 dt=1、后台 dt>1 都能正确补齐）。
+  // **不新增定时器** —— R36/R159 的发热治理成果不许回退。
+  try { this.tickMonsterStatus(secs); } catch (eStatus) {}
   return secs;
 };
 
@@ -28706,6 +30420,8 @@ Game.prototype.openCareerPanel = function() {
       row.width = contentW; row.height = 70;
       row.x = contentX; row.y = listY + idx * 78;
       var selected = self.jobId === job.id;
+      var owned = self.isJobUnlocked(job.id);
+      var jobBtnLock = self.getCalendarLock(CALENDAR_JOB_IDS[job.id], owned);
       var canPay = (self.rebirthGems || 0) >= job.cost;
       var rowBg = new eui.Rect();
       rowBg.percentWidth = 100; rowBg.percentHeight = 100;
@@ -28742,16 +30458,20 @@ Game.prototype.openCareerPanel = function() {
       // 两行都要塞进 contentW-150 的宽度（约 21 字 / 行），超了会压到右侧按钮上。
       // 克制百分比在 heroCard 与下方矩阵里都有，这里只留「属性 + 手感」这一对最关键的差异。
       detail.text = self.getJobBonusText(job) +
-        '\n' + self.getJobElementText(job) + '系 · ' + self.getJobManual(job).feel;
+        '\n' + self.getJobElementText(job) + '系 · ' + self.getJobManual(job).feel +
+        (jobBtnLock ? (' · ' + jobBtnLock.wave + '波起') : '');
       detail.size = 12; detail.textColor = 0xd9d2ff; detail.lineSpacing = 3;
       detail.x = 60; detail.y = 30; detail.width = contentW - 150; detail.height = 34;
       row.addChild(detail);
 
       // R72 ④：已拥有职业显示「切换」且不再收费。按钮文案 / 颜色 / 扣费三处同读一个真值。
-      var owned = self.isJobUnlocked(job.id);
-      var btnText = selected ? '当前' : (owned ? '切换' : (job.cost + '钻'));
+      // R170 订正（号主「这些角色还是要钻石买，不是到了波数就自动能用」）：
+      // 按钮永远显示**原价钻石**，波次只是一层额外门槛；没到波次时按钮变灰、点了只说明差多少波。
+      var btnText = selected ? '当前'
+        : (owned ? '切换' : (jobBtnLock ? ('还差' + jobBtnLock.waveLeft + '波') : (job.cost + '钻')));
       var btnColor = selected ? 0x555555
         : (owned ? 0x8e44ad : (canPay ? 0x8e44ad : 0x3b3b46));
+      var btnDisabled = !selected && !owned && !!jobBtnLock;
       var btn = self.createButton(btnText, btnColor, 74, 30, function() {
         if (selected) {
           self.showToast('当前已经是' + job.name);
@@ -28759,6 +30479,8 @@ Game.prototype.openCareerPanel = function() {
         }
         // 回调里重算，不闭包捕获开面板那一刻的状态。
         var stillOwned = self.isJobUnlocked(job.id);
+        var jobLock = self.getCalendarLock(CALENDAR_JOB_IDS[job.id], stillOwned);
+        if (jobLock) { self.showToast(job.name + '：' + self.getCalendarLockText(jobLock)); return; }
         if (!stillOwned) {
           if (self.rebirthGems < job.cost) {
             self.showToast('钻石不足，需要' + job.cost + '钻石');
@@ -28790,9 +30512,19 @@ Game.prototype.openCareerPanel = function() {
             self.showToast('💡 ' + job.name + '：' + job.tip);
           }, 1600);
         }
-      }, self);
+      }, self, btnDisabled);
+      if (btnDisabled) btn.touchEnabled = false;
       btn.x = contentW - 86; btn.y = 20;
       row.addChild(btn);
+      if (jobBtnLock) {
+        // 按钮已经变成「还差N波」，价格挪到按钮下方，两个条件同时可见（R170）
+        var priceHint = new eui.Label();
+        priceHint.text = job.cost + '钻';
+        priceHint.size = 12; priceHint.textColor = 0xd9d2ff;
+        priceHint.x = btn.x; priceHint.y = btn.y + 32;
+        priceHint.width = 74; priceHint.textAlign = 'right';
+        row.addChild(priceHint);
+      }
       body.addChild(row);
     })(JOB_DEFS[i], i);
   }
