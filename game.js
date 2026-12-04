@@ -24251,7 +24251,55 @@ Game.prototype.ensureFriendRankAuth = function(cb) {
   } catch (e) { done(false); }
 };
 
+// ==================== R175：平台隐私弹窗衔接 ====================
+// 号主在 MP 后台开启了「用户隐私保护指引」弹窗组件。组件的行为（后台《功能使用须知》原文）：
+//   · 开启后**首次调用隐私接口**时自动弹窗，用户点「同意」后才允许调用；
+//   · 用户拒绝后，间隔时间内不再弹（默认 10 秒，可在后台配置，配 <10s 不生效）；
+//   · 开启后无法在后台关闭（要换自定义弹窗必须自己实现并通过审核）。
+// 我们要做的只有三件事：
+//   1) **把「第一次触碰隐私接口」的时机挪到玩家手势里**（点好友榜 / 分享战绩），
+//      而不是挂机中途自动写云分数时 —— 否则战斗里突然弹一个隐私协议，体验最差也最容易被打回；
+//   2) 拒绝后给可理解的降级 + 一个能主动重试的入口（平台按间隔重新弹）；
+//   3) **不注册 wx.onNeedPrivacyAuthorization** —— 平台组件已接管弹窗，注册了就必须自己 resolve
+//      （resolve({buttonId, event})），漏调就会永久卡住隐私接口。用 requirePrivacyAuthorize 更稳。
+Game.prototype.isWxRuntime = function() {
+  try { return typeof wx !== 'undefined' && !!wx && typeof wx.createCanvas === 'function'; } catch (e) { return false; }
+};
+
+// 静默探测，不弹窗（getPrivacySetting 本身不触发授权弹窗）。
+// 结果写进 this._privacyState：'ok'（无需授权或已同意）/ 'need'（需要弹）/ 'denied'（被拒过）
+Game.prototype.probePrivacyState = function(cb) {
+  var self = this;
+  var done = function(st) {
+    self._privacyState = st;
+    try { if (cb) cb(st); } catch (e) {}
+  };
+  if (this._privacyState === 'ok' || this._privacyState === 'denied') { done(this._privacyState); return; }
+  try {
+    if (!this.isWxRuntime() || typeof wx.getPrivacySetting !== 'function') { done('ok'); return; }
+    wx.getPrivacySetting({
+      success: function(res) { done(res && res.needAuthorization ? 'need' : 'ok'); },
+      fail: function() { done('ok'); }
+    });
+  } catch (e) { done('ok'); }
+};
+
+// 主动申请：会弹平台组件。**只在用户手势的调用链里用**。
+Game.prototype.requestPrivacyAuth = function(onOk, onDeny) {
+  var self = this;
+  var ok = function() { self._privacyState = 'ok'; try { if (onOk) onOk(); } catch (e) {} };
+  var deny = function() { self._privacyState = 'denied'; try { if (onDeny) onDeny(); } catch (e) {} };
+  try {
+    if (!this.isWxRuntime() || typeof wx.requirePrivacyAuthorize !== 'function') { ok(); return; }
+    wx.requirePrivacyAuthorize({ success: ok, fail: deny });
+  } catch (e) { ok(); }
+};
+
+// 隐私是否已就绪（好友榜 / 云分数 / 剪贴板的前置条件）。
+Game.prototype.isPrivacyReady = function() { return this._privacyState === 'ok'; };
+
 // 面板说明行的点击出口：拒绝授权后让玩家自己决定要不要去微信设置里开。
+
 // 刻意不叫 open*：probeUi 会把所有 Game.prototype.open* 当面板枚举，
 // 这个方法不建面板，叫 open 会被判成 NO_PANEL 异常。
 Game.prototype.requestFriendRankSetting = function() {
@@ -24309,6 +24357,20 @@ Game.prototype.notifyFriendOvertake = function() {
 
 Game.prototype.syncWxFriendRankScore = function(force) {
   var score = this.getFriendRankScore();
+  // R175：隐私未就绪时**不写云、也不弹窗**。平台组件会在首次调用隐私接口时弹窗，
+  // 而这条路径由「挂机中途自动同步」触发 —— 必须挡掉，弹窗只允许出现在玩家手势里。
+  if (this.isWxRuntime() && !this.isPrivacyReady()) {
+    if (this._privacyState === 'need' || this._privacyState === 'denied') {
+      this._rankNeedPrivacy = true;
+      return;
+    }
+    var selfGate = this;
+    this.probePrivacyState(function(st) {
+      if (st === 'ok') { try { selfGate.syncWxFriendRankScore(force); } catch (eG) {} }
+      else { selfGate._rankNeedPrivacy = true; }
+    });
+    return;
+  }
   // 回执不依赖 wx，必须在下面的环境 return 之前跑。
   if (!force) { try { this.notifyFriendOvertake(); } catch (e) {} }
   var now = Date.now ? Date.now() : new Date().getTime();
@@ -24397,11 +24459,24 @@ Game.prototype.openFriendRanking = function() {
   list.addChild(body);
 
   var score = this.getFriendRankScore();
-  // 先同步云端分数（此刻 _rankPanelOpen 仍是 false，不会额外触发开放域重拉），
-  // 再把面板标记为打开，由下面的 showFriendWaveRank 携带真实尺寸推一次。
-  this.syncWxFriendRankScore(true);
-  this._rankPanelOpen = true;
   var self = this;
+  // R175：好友榜是「玩家主动点进来」的天然授权时机 —— 平台隐私弹窗只允许出现在这里和分享时，
+  // 绝不能出现在挂机战斗里（那是第一次自动写云分数的时刻，最容易被投诉也最容易被审核挑）。
+  // 隐私已就绪 → 直接同步；未就绪 → 先弹授权，同意后补一次同步。
+  this._rankPanelOpen = false;
+  if (this.isWxRuntime() && !this.isPrivacyReady()) {
+    this.requestPrivacyAuth(function() {
+      try { self.syncWxFriendRankScore(true); } catch (eP) {}
+    }, function() {
+      try { self._rankNeedPrivacy = true; } catch (eD) {}
+      try { self.showToast('未同意隐私政策：好友榜只显示本机成绩'); } catch (eT) {}
+    });
+  } else {
+    // 先同步云端分数（此刻 _rankPanelOpen 仍是 false，不会额外触发开放域重拉），
+    // 再把面板标记为打开，由下面的 showFriendWaveRank 携带真实尺寸推一次。
+    this.syncWxFriendRankScore(true);
+  }
+  this._rankPanelOpen = true;
 
   // R96：wx.getFriendCloudStorage 需要 scope.WxFriendInteraction 授权。按官方
   // 「真正要用时再申请」的口径，只在打开榜单时发起；已授权静默成功，拒绝不阻塞面板，
@@ -27903,12 +27978,12 @@ Game.prototype.openPrivacyInfoPanel = function() {
     '只在打开好友榜时申请微信朋友关系',
     '头像昵称与分数由微信托管，用于排名',
     '我的昵称头像也经此接口取用，仅用于展示',
-    '未授权仅好友榜不可用，其余玩法照常'
+    '首次打开会弹出平台隐私授权，拒绝后其余玩法照常'
   ], THEME.sky);
   addCard('◆ 不读取的信息', [
     '手机号、位置、相册、麦克风、摄像头',
     '通讯录、传感器、摄像头一律不调用',
-    '剪贴板只在主动导出 / 导入存档时读写',
+    '剪贴板只在你主动复制战绩时写入，不读取',
     '当前版本未启用广告与第三方统计'
   ], THEME.accentSoft);
   addCard('◇ 完整官方指引', [
