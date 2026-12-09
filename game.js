@@ -1220,6 +1220,30 @@ var JOB_VITALS = {
   crystal_knight: { energyCap: 1.25, energyRegen: 0.92, manaCap: 0.95, manaRegen: 1.16, hp: 1.20, atk: 1.02, def: 1.08 }
 };
 function getJobVitals(jobId) { return JOB_VITALS[jobId] || JOB_VITALS.trainee_mage; }
+
+// ==================== R224：六职业「默认攻速 + 出手特效」====================
+// 号主 2026-12-09 逐条口径（不改写、不合并）：
+//   见习法师 1.5 秒一刀；
+//   魔剑士   1.0 秒，45% 概率同时砍到 2 个怪；
+//   星术师   0.8 秒，50% 概率散射、一次打到 4 个怪；
+//   灵卫者   1.0 秒，30% 概率群攻所有怪；
+//   影刃     0.7 秒，40% 概率对同一目标连砍 2 下；
+//   晶甲骑士 0.6 秒，20% 概率群攻所有怪，30% 概率让所有怪眩晕 2 秒。
+// 两条硬约束：
+//   ① 概率一律走 nextManualRoll()（独立 LCG），**不动全局随机序列** ——
+//      G09 的「全文 51 / spawnWave 11」与 probe:curve 靠这条不漂；
+//   ② 这里只放「节奏与特效」，不碰单刀伤害（仍读 CONFIG.idleAutoAttackScale）。
+//      所以单目标 DPS 直接随攻速走：1.5s 起、0.6s 最快，贵的职业更快也更强。
+var JOB_AUTO_SPEC = {
+  trainee_mage:   { idleMs: 1500 },
+  blade_mage:     { idleMs: 1000, multi: { chance: 0.45, n: 2 } },
+  star_oracle:    { idleMs: 800,  multi: { chance: 0.50, n: 4 } },
+  spirit_guard:   { idleMs: 1000, aoeChance: 0.30 },
+  shadow_rogue:   { idleMs: 700,  echoChance: 0.40 },
+  crystal_knight: { idleMs: 600,  aoeChance: 0.20, stunChance: 0.30, stunMs: 2000 }
+};
+function getJobAutoSpec(jobId) { return JOB_AUTO_SPEC[jobId] || JOB_AUTO_SPEC.trainee_mage; }
+
 function getJobVitalsText(jobId) {
   var v = getJobVitals(jobId);
   return '体力 ' + Math.round(v.energyCap * 100) + '/' + Math.round(v.energyRegen * 100) +
@@ -1227,9 +1251,18 @@ function getJobVitalsText(jobId) {
     '% · 生命/攻/防 ' + v.hp.toFixed(2) + '/' + v.atk.toFixed(2) + '/' + v.def.toFixed(2);
 }
 
+// R188：默认昵称也必须落在内置词库里 —— 原来生成的是「玩家12345」，
+// 不在词库组合内，会被读档校验当成「玩家自己敲的名字」替换掉，来回打架。
+// R188：默认昵称也必须落在内置词库里 —— 原来生成的是「玩家12345」，
+// 不在词库组合内，会被读档校验当成「玩家自己敲的名字」替换掉，来回打架。
+// 只消耗**一次**随机取数（R43 有「随机调用点数量不变」的守卫，
+// 多一次会改变随机序列的消费顺序）：一个种子拆成前缀 / 后缀两个下标，
+// 28 × 24 = 672 种组合仍然均匀可达。
 function makeDefaultPlayerName() {
-  var n = Math.floor(Math.random() * 100000);
-  return '玩家' + ('00000' + n).slice(-5);
+  var seed = Math.floor(Math.random() * 65535);
+  var p = NAME_PREFIXES[seed % NAME_PREFIXES.length];
+  var s = NAME_SUFFIXES[Math.floor(seed / NAME_PREFIXES.length) % NAME_SUFFIXES.length];
+  return (p + s).slice(0, 8);
 }
 
 var CODEX_ICON_ASSETS = {
@@ -1317,6 +1350,32 @@ var BATTLE_SCENES = [
 ];
 
 var BOSSES_PER_CHAPTER = 5;
+// R229（号主 2026-12-09）：硬免疫不许把人焊死 —— 每 15 秒开 4 秒「破绽」，期间免疫解除、伤害 ×1.3。
+// 用全局时钟算相位（零新增定时器、零存档字段、零随机），所有怪共用同一个节拍。
+var IMMUNE_BREAK_PERIOD_SEC = 15;
+var IMMUNE_BREAK_SEC = 4;
+var IMMUNE_BREAK_DMG_MULT = 1.3;
+// ==================== R230：章节免疫相位（第 3 章起）====================
+// 号主 2026-12-09：「3 章以后，个别的精英首领也需要有短时间内的免疫时间，
+// 分散地给怪物做一做，整体难度逐步拉高」。
+// 做法：不手工填 40 张表，而是按**章节**给一条相位曲线，只落在「精英 / BOSS」身上，
+// 且按位次错开相位 —— 同屏不会一起免疫，读起来是「这只现在打不动，换那只」。
+//   3-4 章：物理免疫 2 秒 / 每 14 秒
+//   5-6 章：法术免疫 2 秒 / 每 13 秒
+//   7-8 章：物理免疫 3 秒 / 每 12 秒
+//   9 章+：全免疫 3 秒 / 每 11 秒（只压输出、不是墙：等 3 秒就过）
+// 与 R228 的静态免疫不同：这是**相位**，只持续几秒；静态免疫全库只有星界凤凰一只。
+var IMMUNE_PHASE_MIN_CHAPTER = 3;
+var IMMUNE_PHASE_BANDS = [
+  { chapter: 3, type: 'phys',  upSec: 2, periodSec: 14 },
+  { chapter: 5, type: 'magic', upSec: 2, periodSec: 13 },
+  { chapter: 7, type: 'phys',  upSec: 3, periodSec: 12 },
+  { chapter: 9, type: 'all',   upSec: 3, periodSec: 11 },
+  // R231（号主 2026-12-09）：「10 章以后再往后也要逐步增加」—— 每 2 章再加半秒 / 减 1 秒周期。
+  { chapter: 11, type: 'all',  upSec: 4, periodSec: 11 },
+  { chapter: 13, type: 'all',  upSec: 4, periodSec: 10 },
+  { chapter: 15, type: 'all',  upSec: 5, periodSec: 10 }
+];
 // R26：一章 10 波（= 5 个 BOSS，每 2 波一个）。全代码里 `% 10` 的旧写法保持原样不动 ——
 // 这个常量只给 R26 新增的「关卡进度 HUD」和「波次横幅」用，避免又引入一处魔数。
 var WAVES_PER_CHAPTER = 10;
@@ -1326,13 +1385,18 @@ var WAVES_PER_CHAPTER = 10;
 // 现在三条线：首转 3 关 / 常规「本轮进度 5 关」（= 打穿一章，BOSSES_PER_CHAPTER；R127 起重打按 3:1 折入）/ 卡关累计 6 次失败提前结算（真阵亡连败 或 BOSS 失败）。
 // 「新推进」按关卡去重：守卫失败退回后重打同一只 BOSS 不算新进度，刷不出资格。
 // 常规线与 HUD 的「章内第 N/5 关」是同一个目标，玩家不用再猜 5 个 BOSS 是 10 波还是 50 波。
-var REBIRTH_FIRST_RUN_BOSSES = 3;
-var REBIRTH_MIN_RUN_BOSSES = 5;
+// R227（号主 2026-12-09）：「获得钻石的难度有点太低了，稍微打一打、转生，钻石就拿到手了」。
+// 两处一起收：① 门槛抬高一档（首转 3 → 8 关 = 打穿 80 波；常规 5 → 10 关 = 打穿两章）；
+//             ② 单价减半（每 BOSS 2 → 1 钻、每章 5 → 4 钻）。
+// 合起来同一条 100 波路线从「10×2 + 2×5 = 30 钻」变成「10×1 + 2×4 = 18 钻」，
+// 而拿到这 18 钻要多打一倍的路 —— 钻石从「顺手就有」变成「得攒」。
+var REBIRTH_FIRST_RUN_BOSSES = 8;
+var REBIRTH_MIN_RUN_BOSSES = 10;
 var REBIRTH_STUCK_DEFEATS = 6;
 var REBIRTH_STUCK_DISCOUNT = 0.6;
 // 转生钻石系数只定义一次：结算公式与面板预览共用，避免「文案说 ×2、实际给 ×3」。
-var REBIRTH_GEMS_PER_BOSS = 2;
-var REBIRTH_GEMS_PER_CHAPTER = 5;
+var REBIRTH_GEMS_PER_BOSS = 1;
+var REBIRTH_GEMS_PER_CHAPTER = 4;
 // 重打已经结算过的 BOSS 每 3 个折 1 钻：让「转生后重推旧图」不是白打，但刷不出超额收益。
 var REBIRTH_REPEAT_BOSSES_PER_GEM = 3;
 
@@ -1478,7 +1542,9 @@ var CONFIG = {
   // 只给平A 不给技能＝挂机仍然近似停摆（实测 30s 浸泡：怪血 135→39，玩家血 559→307，
   // 先被打死）。技能是主轴输出（probe:sources 80%），所以基础档也放技能，
   // 但压到 4 秒 1 次且仍吃法力/CD 约束；「星轨罗盘」负责 0.5 秒扫描 + 智能选技。
-  idleAutoCastMs: 4000,
+  // R204（号主 2026-12-08 拍板时长制）：原来的「未持有时 4 秒一次低频自动施法」被删除 ——
+  // 技能的基础档现在是**完全不自动**，要玩家手动放；只有花时长的满档才由系统放。
+  // 所以 `idleAutoCastMs` 这个常量连同那条节流分支一起下线（下面注释留档，不再有配置项）。
   skillPowerScale: 1.18,     // 技能伤害；号主「技能攻击力感受低」，Lv.1 就抬起来
   manualHitScale: 0.70,      // 手动单次伤害；与上面的预算一起把手点降为加持
   // 手动爆发窗口：只在关键目标上兑现。杂兵 0.65 让挂机期手点不划算，
@@ -1572,7 +1638,11 @@ var CONFIG = {
   // 精英 / BOSS 的前摇给到 520ms 起：它们的单次伤害是杂兵的 1.5~3 倍，
   // 玩家需要「来得及收手」的时间，这一条是纯手感，不改任何伤害数值。
   monsterWindupHeavyMs: 520,
-  playerHp: function(level, gems) { return Math.floor(520 + 72 * Math.pow(level, 1.25) * CONFIG.rebirthDamageMult(gems) * 0.55); },
+  // R226（号主 2026-12-09）：「可以把用户血量压一压，我总感觉推进有点太快了」。
+  // 只动这一条系数（原 0.55 → 0.42，-24%），不碰怪物伤害、不碰复活/守夜规则：
+  // 血量薄一点 → 死得早一点 → 同一段时间推的波次少一点，卡点回到「要补主角」的节奏上。
+  playerHpTune: 0.42,
+  playerHp: function(level, gems) { return Math.floor(520 + 72 * Math.pow(level, 1.25) * CONFIG.rebirthDamageMult(gems) * CONFIG.playerHpTune); },
   playerDefense: function(level, gems) { return Math.floor(8 + level * 0.9 + Math.log(1 + Math.max(0, gems || 0)) * 7); },
   monsterAtk: function(wave, isBoss) { return Math.floor((10 + 2.2 * Math.pow(wave, 0.92)) * (isBoss ? 2.65 : 1)); },
   // R37：怪血基数 120 → 150，杀怪不再一秒清场；30 分钟 260 → 176 波（放慢约 32%）。
@@ -2241,14 +2311,14 @@ var MONSTER_SPECIES = [
     color: 0x4a148c, highlight: 0xce93d8, outline: 0x1a0030, hpColor: 0xab47bc, badge: 0x2d0050, accent: 0x00e5ff, group: 'boss', rarity: 'boss', tier: 'P0', speciesId: 'boss_spider', sprite: 'bossSpider' },
   { name: '熔晶将军', shape: 'boss_demon',   armor: 38, resist: 60, weakness: 'phys',  trait: 'burn',     traitName: '灼烧', jobResist: { magic: 0.36 }, atkEvery: 2800, atkMul: 1.12, style: '熔炉灼烧',
     color: 0xb71c1c, highlight: 0xff8a65, outline: 0x4a0000, hpColor: 0xef5350, badge: 0x7f0000, accent: 0xffeb3b, group: 'boss', rarity: 'boss', tier: 'P0', speciesId: 'boss_demon', sprite: 'bossDemon' },
-  { name: '星界凤凰', shape: 'boss_phoenix', armor: 44, resist: 44, weakness: 'true',  trait: 'rebirth',  traitName: '涅槃', jobResist: { phys: 0.45 }, atkEvery: 2000, atkMul: 0.80, style: '连击涅槃',
+  { name: '星界凤凰', shape: 'boss_phoenix', armor: 44, resist: 44, weakness: 'true',  trait: 'rebirth', immune: 'phys',  traitName: '涅槃', jobResist: { phys: 0.45 }, atkEvery: 2000, atkMul: 0.80, style: '连击涅槃',
     color: 0xff6f00, highlight: 0xffe082, outline: 0x7f3300, hpColor: 0xffa726, badge: 0x5d2600, accent: 0x40c4ff, group: 'boss', rarity: 'boss', tier: 'P0', speciesId: 'boss_phoenix', sprite: 'bossPhoenix' },
   // ---- 扩张层：8 个「玩家决策缺口」生态位 ----
   // 全部复用现有 13 张 PNG（sprite 指向已有 UI_ASSETS key），零新增素材；
   // 攻击 DPS 全部落在现有 0.2222~0.3095 带宽内，差异化由六轴承担而非抬难度。
   { name: '号角石像', shape: 'herald_idol', armor: 38, resist: 20, weakness: 'magic', trait: 'aura', traitName: '号令', atkEvery: 3000, atkMul: 0.78, jobResist: { phys: 0.18 }, thorns: 0, color: 0x8d7bd8, highlight: 0xd7caff, outline: 0x35245e, hpColor: 0x9b8cde, badge: 0x35245e, accent: 0xffd166, tag: 'T5', wave: 60, role: '光环 · 先应对它', desc: '在场时同波友方出手更凶。先把它点掉，压力立刻降一档。', unlockHint: '第 60 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P2', phase: 1, speciesId: 'herald_idol', sprite: 'monsterSkull', motion: { float: 2, dur: 1100, squash: 0.01 }, enter: 'slide', axes: { traits: ['aura'], niche: '先应对哪一只', auraAtkMult: 1.10 } },
   { name: '时相守卫', shape: 'phase_warden', armor: 26, resist: 40, weakness: 'true', trait: 'shieldCycle', traitName: '时相盾', atkEvery: 2600, atkMul: 0.68, jobResist: { magic: 0.20 }, thorns: 0, charge: 1.8, color: 0x63c7d6, highlight: 0xc4f4ff, outline: 0x144b58, hpColor: 0x7fdbe8, badge: 0x144b58, accent: 0x9be7ff, tag: 'T5', wave: 80, role: '周期护盾 · 挑空档', desc: '每挨若干下就开一层时相盾。爆发留在盾的空档最划算。', unlockHint: '第 80 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P2', phase: 1, speciesId: 'phase_warden', sprite: 'monsterGhost', motion: { float: 10, dur: 1250, squash: 0.02 }, enter: 'blink', axes: { traits: ['shieldCycle'], niche: '什么时候放爆发', cycleEvery: 4 } },
-  { name: '孢群母株', shape: 'spore_mother', armor: 12, resist: 18, weakness: 'phys', trait: 'split', traitName: '孢群', atkEvery: 1900, atkMul: 0.46, jobResist: { magic: 0.12 }, thorns: 0, color: 0x9ccc65, highlight: 0xe2ffb8, outline: 0x33521a, hpColor: 0xaed581, badge: 0x33521a, accent: 0xdce775, tag: 'T5', wave: 160, role: '分裂 · 越打越多', desc: '掉到半程会分出孢子。多段小伤害比一发大招更不容易触发。', unlockHint: '第 160 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P2', phase: 2, speciesId: 'spore_mother', sprite: 'monsterSlime', motion: { float: 3, dur: 700, squash: 0.09 }, enter: 'pop', axes: { traits: ['split'], niche: '为什么越打越多', splitAtPct: 0.50 } },
+  { name: '孢群母株', shape: 'spore_mother', armor: 12, resist: 18, weakness: 'phys', trait: 'split', traitName: '孢群', atkEvery: 1900, atkMul: 0.46, jobResist: { magic: 0.12 }, thorns: 0, color: 0x9ccc65, highlight: 0xe2ffb8, outline: 0x33521a, hpColor: 0xaed581, badge: 0x33521a, accent: 0xdce775, tag: 'T5', wave: 160, role: '增殖 · 越打越多', desc: '掉到半程会分出孢子。多段小伤害比一发大招更不容易触发。', unlockHint: '第 160 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P2', phase: 2, speciesId: 'spore_mother', sprite: 'monsterSlime', motion: { float: 3, dur: 700, squash: 0.09 }, enter: 'pop', axes: { traits: ['split'], niche: '为什么越打越多', splitAtPct: 0.50 } },
   { name: '枯井吸取者', shape: 'wellspring_leech', armor: 30, resist: 30, weakness: 'magic', trait: 'siphon', traitName: '汲取', atkEvery: 2400, atkMul: 0.62, jobResist: { true: 0.16 }, thorns: 0, charge: 2.0, color: 0x4f6b7a, highlight: 0xa8c8d8, outline: 0x16262f, hpColor: 0x78909c, badge: 0x16262f, accent: 0x80deea, tag: 'T5', wave: 200, role: '反续航 · 拖久吃亏', desc: '命中会压低这一波的回复量。拖久了回复手段就不顶用。', unlockHint: '第 200 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P2', phase: 2, speciesId: 'wellspring_leech', sprite: 'monsterShadow', motion: { float: 6, dur: 1400, squash: 0.02 }, enter: 'blink', axes: { traits: ['siphon'], niche: '要不要带回复', siphonPct: 0.10 } },
   { name: '碎甲工兵', shape: 'armor_breaker', armor: 20, resist: 34, weakness: 'true', trait: 'breaker', traitName: '碎甲', atkEvery: 2100, atkMul: 0.50, jobResist: { phys: 0.14 }, thorns: 0, charge: 2.0, color: 0xc98a4b, highlight: 0xffd9a8, outline: 0x5b3410, hpColor: 0xdba36a, badge: 0x5b3410, accent: 0xffcc80, tag: 'T5', wave: 300, role: '破甲 · 先手打断', desc: '出手会削一层护甲。先手打断比事后恢复划算。', unlockHint: '第 300 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P3', phase: 3, defenseSoft: true, speciesId: 'armor_breaker', sprite: 'monsterSpike', motion: { float: 1, dur: 900, squash: 0 }, enter: 'slide', axes: { traits: ['breaker'], niche: '要不要先手打断', breakPct: 0.08 } },
   { name: '沙漏蜂群', shape: 'hourglass_swarm', armor: 16, resist: 24, weakness: 'phys', trait: 'flurry', traitName: '疾袭', atkEvery: 1500, atkMul: 0.34, jobResist: { magic: 0.10 }, thorns: 0, charge: 1.8, color: 0xf3b74d, highlight: 0xffe6a8, outline: 0x6b4a08, hpColor: 0xffca68, badge: 0x6b4a08, accent: 0xfff59d, tag: 'T5', wave: 360, role: '高频压制 · 匀速下行', desc: '出手最快的一档，一下不重但不停。状态读数匀速往下走就是它。', unlockHint: '第 360 波起加入波次主题', group: 'expansion', rarity: 'elite', tier: 'P3', phase: 3, speciesId: 'hourglass_swarm', sprite: 'monsterBat', motion: { float: 12, dur: 380, squash: 0 }, enter: 'drop', axes: { traits: ['flurry'], niche: '为什么状态读数掉得这么匀', flurryEvery: 3 } },
@@ -2476,13 +2546,72 @@ var MONSTER_ATTACK_STYLE = {
 // 这里只放大**绘制盒**（源图 hero-mage-v3.png 是 418×418，缩到 124 仍有充足余量），
 // 不碰任何战斗数值、不碰存档、不影响成长曲线。
 var HERO_SPRITE_BOX = 124;
+// R205（号主 2026-12-08）：「角色被挤小了、和影子中间有距离、角色浮空」。
+// R220（号主 2026-12-08）：「影子有点在主角的脚的上面了，给它对齐了；这几个角色一定要统一」。
+//
+// R205 当年按 `hero-mage-v3.png` 的透明留边（418 里可见区 36..380）反算出 149 的盒子，
+// 但**游戏实际用的不是那张图**：`getActiveSkin().asset` 指向 hero-jobs-v1 / hero-skins-v2 那一批，
+// 那批立绘是**贴边裁切**的（可见区 0..416，几乎没有留边）。于是 149 的盒子让实际人高变成 148
+// （本意 123），脚落到 y≈151，而阴影带在 132..148 —— 影子看起来就"在脚上面"。
+//
+// 现在不再写死一套盒子，改成**按素材量出来的可见区**逐个算（表见 HERO_ART_METRICS）：
+//   box = HERO_TARGET_VISIBLE_H / fh      // 所有人物的可见高度都归一到同一个值
+//   y   = HERO_FOOT_ANCHOR  - box * fb    // 可见底边（鞋底）统一压在同一个脚锚点
+//   x   = HERO_GROUP_W / 2  - box * cx    // 可见区中心对齐组中线
+// 这样 26 套立绘（6 职业 + 10 款晨光/霜月 + 6 款隐藏 + 4 款法师）**人高一致、鞋底一致**，
+// 换皮肤 / 转职都不会再出现「这个高一点、那个浮一点」。
+// 人高沿用 R205 放大后的实际观感（148）—— 号主这次只说「影子在脚的上面」，没说人太大，
+// 所以**不缩人**，只把鞋底压到阴影上。
+var HERO_TARGET_VISIBLE_H = 140;   // R223：按「最早那版」截图的人高（≈139）收回来
+var HERO_FOOT_ANCHOR = 142;        // 鞋底落点：阴影椭圆 132..148，落在这里是「踩在影子上」而不是浮在上面
+
+// 每张立绘的可见区比例（阈值 alpha > 128，逐像素扫出来的真值）：
+//   fh = 可见高度 / 画布高；fb = 可见底边 / 画布高；cx = 可见区中心 / 画布宽
+// 绝大多数素材是贴边裁切（0.993~0.998 / 0.995 / ≈0.5），三张有留边的单独列出。
+// 以后新增立绘只要在这里补一行；漏了就走下面的兜底值（贴边裁切），不会错位。
+var HERO_ART_METRICS = {
+  'hero-mage-v3.png': { fh: 0.825, fb: 0.909, cx: 0.529 },
+  'hero-trainee-mage-v1.png': { fh: 0.998, fb: 0.995, cx: 0.498 },
+  'hero-mage-dawn-v1.png': { fh: 0.993, fb: 0.995, cx: 0.498 },
+  'hero-mage-frost-v1.png': { fh: 0.998, fb: 0.995, cx: 0.500 },
+  'hero-mage-void-v1.png': { fh: 0.993, fb: 0.995, cx: 0.510 },
+  'hero-blade-mage-v1.png': { fh: 0.998, fb: 0.995, cx: 0.498 },
+  'hero-star-oracle-v1.png': { fh: 0.998, fb: 0.995, cx: 0.498 },
+  'hero-spirit-guard-v1.png': { fh: 0.864, fb: 0.952, cx: 0.481 },
+  'hero-shadow-rogue-v1.png': { fh: 0.883, fb: 0.957, cx: 0.531 },
+  'hero-crystal-knight-v1.png': { fh: 0.998, fb: 0.995, cx: 0.498 },
+  'hero-trainee_mage-hidden-v1.png': { fh: 0.998, fb: 0.995, cx: 0.490 },
+  'hero-blade_mage-hidden-v1.png': { fh: 0.998, fb: 0.995, cx: 0.502 },
+  'hero-star_oracle-hidden-v1.png': { fh: 0.993, fb: 0.995, cx: 0.498 },
+  'hero-spirit_guard-hidden-v1.png': { fh: 0.998, fb: 0.995, cx: 0.500 },
+  'hero-shadow_rogue-hidden-v1.png': { fh: 0.993, fb: 0.995, cx: 0.498 },
+  'hero-crystal_knight-hidden-v1.png': { fh: 0.993, fb: 0.995, cx: 0.488 },
+  'hero-blade_mage-dawn-v2.png': { fh: 0.993, fb: 0.995, cx: 0.500 },
+  'hero-blade_mage-frost-v2.png': { fh: 0.998, fb: 0.995, cx: 0.500 },
+  'hero-star_oracle-dawn-v2.png': { fh: 0.998, fb: 0.995, cx: 0.500 },
+  'hero-star_oracle-frost-v2.png': { fh: 0.993, fb: 0.995, cx: 0.498 },
+  'hero-spirit_guard-dawn-v2.png': { fh: 0.998, fb: 0.995, cx: 0.493 },
+  'hero-spirit_guard-frost-v2.png': { fh: 0.998, fb: 0.995, cx: 0.500 },
+  'hero-shadow_rogue-dawn-v2.png': { fh: 0.998, fb: 0.995, cx: 0.498 },
+  'hero-shadow_rogue-frost-v2.png': { fh: 0.998, fb: 0.995, cx: 0.498 },
+  'hero-crystal_knight-dawn-v2.png': { fh: 0.993, fb: 0.995, cx: 0.500 },
+  'hero-crystal_knight-frost-v2.png': { fh: 0.998, fb: 0.995, cx: 0.500 }
+};
+var HERO_ART_FALLBACK = { fh: 0.998, fb: 0.995, cx: 0.500 };
+
 var HERO_GROUP_W = 126;
-var HERO_GROUP_H = 152;
+// R223：组高 152 → 178。文字三行（Lv / 名牌 / DPS）从「压在脚上」改成「排在脚下」，
+// 需要多 26px 的组内空间；组高只影响裁剪盒，不影响任何坐标。
+var HERO_GROUP_H = 178;
 // 脚底到组原点的距离。放大前后都按「脚底固定在战斗区底部上方 HERO_BOTTOM_PAD」定位：
 // 原写法 heroGroup.y = BATTLE_H * 0.66 在 667 屏上会让放大后的主角溢出战斗区 19px，
 // 压到状态条上；改成脚底对齐后 667 / 811 两种屏高都在带内。
 var HERO_FOOT_Y = 143;
-var HERO_BOTTOM_PAD = 26;
+// R223（号主 2026-12-09 给的「最早那版」截图）：
+//   脚底 → DPS 行 ≈ 27pt、脚底 → 名牌 ≈ 10pt、人高 ≈ 139pt。
+// 以前 26 只够放「脚底」本身，文字全叠在脚上；现在把整组往上抬 26，文字排到脚下，
+// DPS 的绝对位置不变（BATTLE_H-22），观感与截图一致。
+var HERO_BOTTOM_PAD = 52;
 
 // ==================== R26：怪物入场方式表 ====================
 // R25 只做了统一的 alpha + scale 淡入，用户仍反馈「怪物出场都太统一」。
@@ -2628,8 +2757,9 @@ var SHIGUANG_PICK_GATE_MS = 170;     // 随行体捡钱动画节流，避免连�
 // cond 也必须如实：解锁判定是「四条路任一条达成」（wave / bossKills / kills / rebirth），
 // 旧文案只写了其中一条，玩家会以为没别的路。
 var AUTO_RELICS = [
-  { id: 'attack', name: '永动发条', icon: '↻', rarity: '稀有', wave: 100, bossKills: 10, kills: 1200, rebirth: 0,
-    desc: '主角每秒自动攻击', cond: 'BOSS 10 只 / 第 100 波' },
+  // R222：普攻已经常开，所以「永动发条」不再负责「自动攻击」，改为解锁**狂暴**。
+  { id: 'attack', name: '永动发条', icon: '⚡', rarity: '稀有', wave: 100, bossKills: 10, kills: 1200, rebirth: 0,
+    desc: '解锁狂暴：30 秒内 1 秒 1 刀', cond: 'BOSS 10 只 / 第 100 波' },
   { id: 'skill', name: '星轨罗盘', icon: '✦', rarity: '史诗', wave: 250, bossKills: 25, kills: 4000, rebirth: 2,
     desc: '技能冷却好自动释放', cond: '第 250 波 / 转生 2 次' }
 ];
@@ -2893,13 +3023,17 @@ var EQUIPMENT_DEFS = [
   // R59：能量出口（装备侧）。回能 +6%/阶、上限 +4%/阶，满 10 阶 = 回能 +60%、上限 +40%。
   // 为什么这里要放一件「不加伤害」的装备：把「手动 BOSS 爆发」做成一门可以专门投资的手艺，
   // 而不是所有人共享同一个 5.5 预算。锻造石是中期主要资源，投资回报是「敢在 12 秒里连着点」。
-  { name: '聚能核', icon: '核', color: 0x9be15d, stat: 'energy', desc: '回能与能量上限', per: 0.06, capPer: 0.04, max: 10 }
+  { name: '聚能核', icon: '核', color: 0x9be15d, stat: 'energy', desc: '回能与能量上限', per: 0.06, capPer: 0.04, max: 10 },
+  // R229（号主 2026-12-09 拍板「换装备来磨死 BOSS」）：破界护符 —— 只有 1 阶、不加任何数值，
+  // 效果是**把普攻的伤害属性从物理改成法术**。它是「钥匙」不是「数值线」，
+  // 所以 per=0、max=1；旧档读进来 equipmentLevels 第 6 位补 0（与 R59 加聚能核同一条路径）。
+  { name: '破界护符', icon: '符', color: 0xffb46e, stat: 'pierceImmune', desc: '普攻按法术结算', per: 0, max: 1 }
 ];
 
 var REBIRTH_TALENTS = [
   { name: '破军星', icon: '破', color: 0xff6b6b, stat: 'attack', desc: '主角攻击', per: 0.03, max: 10 },
   { name: '长生印', icon: '生', color: 0x7be8b7, stat: 'survive', desc: '生命与防御', per: 0.04, max: 10 },
-  { name: '疾咒轮', icon: '疾', color: 0x5ec8ff, stat: 'tempo', desc: '攻速与冷却', per: 0.025, max: 8 },
+  { name: '疾风轮', icon: '疾', color: 0x5ec8ff, stat: 'tempo', desc: '攻速与冷却', per: 0.025, max: 8 },
   { name: '寻宝契', icon: '宝', color: 0xffd166, stat: 'loot', desc: '金币与锻造石', per: 0.04, max: 8 },
   // R59：能量出口（天赋侧，长线）。每级回能 +10%、上限 +6%，满 8 级 = 回能 +80%、上限 +48%。
   // 放在转生天赋里是有意的：能量是**跨轮次**的资产，转生清空等级不清空钻石，
@@ -2999,15 +3133,16 @@ var CHECKIN_REWARDS = [
   { goldMult: 4,  stones: 0,  tickets: 1, food: null,        feature: '幸运券×1' },
   { goldMult: 5,  stones: 5,  tickets: 0, food: null,        feature: '锻造石×5' },
   { goldMult: 6,  stones: 0,  tickets: 1, food: '星芒戒指', feature: '星芒戒指×1' },
-  { goldMult: 8,  stones: 8,  tickets: 1, food: null,        feature: '锻造石×8 券×1' },
+  // R186：'锻造石×8 券×1' 在 72 宽的格子里 est≈89px 会溢出，压成短写（上一行已标明是材料）。
+  { goldMult: 8,  stones: 8,  tickets: 1, food: null,        feature: '石×8 券×1' },
   { goldMult: 12, stones: 12, tickets: 2, food: '守护晶核', feature: '守护晶核×1' }
 ];
 
-// R21：好友榜从「只展示」升级为**有正反馈的核心循环**。
+// R21：好友榜（R180 起为「个人成就」）从「只展示」升级为**有正反馈的日常入口**。
 // 用户原话：「核心是好友排行榜，这游戏就是为了朋友之间的比拼榜单，谁闯关时间长，谁有成就感。」
 // 原来的问题不是榜不好看，而是**看榜没有任何好处**——玩家没有理由每天点进去一次。
 // 这套奖励刻意做得很轻（不冲击经济曲线，probe:curve 必须零漂移）：
-//   · 每日首次查看好友榜       → 200 金币（只要点开就发，降低门槛）
+//   · 每日首次查看（原好友榜，现个人成就）→ 200 金币（点开就发，降低门槛）
 //   · 每超过一位好友的波次     → 按超越人数给金币，单次封顶 5 人
 // 两个都是**每天一次**，用 rankRewardDate 控制，绝不叠加刷。
 // R56：新增两个倍率字段，原 dailyGold / perOvertakeGold 降级为**保底值**。
@@ -3047,12 +3182,9 @@ Game.prototype.getTaskReward = function(idx) {
   return Math.max(base, scaled);
 };
 
-// R24（R22-07）：日窗口榜。**只增不改** —— wave_rank 的定义、keyList 里的 wave_rank、
-// RANK_REWARD 超越判定、经济公式、60 秒节流一律一字不动。新增的 daily KV 是并列的
-// 第二视图：默认仍是总榜，玩家主动切「今日榜」才按当天推进波次排序；老客户端没有
-// 这个 key 时按「今天没推进」处理，不编名次、不影响发奖。
-var WAVE_RANK_DAILY_KEY = 'wave_rank_daily';
-var RANK_WAVE_CAP = 100000;   // 云端数值钳制：脏 JSON 不能把榜单撑爆
+// R180：云端日窗口 KV 随好友榜一起下线（产物里不再有任何云存储调用）。
+// 只保留这个钳制常量 —— 「今日推进波次」仍用它防止脏存档把数字撑爆。
+var RANK_WAVE_CAP = 100000;
 
 // R56（号主「梳理数值机制和物品，看有没有什么优化」）：
 // R49 已经把签到 / 成就改成「基础金 × 倍率」，因为固定金币在指数增长的产出里必然贬值
@@ -3094,6 +3226,51 @@ var MAIL_REWARDS = [
 // 条数一律以本数组长度为准（R15 实测 11 条）：早期注释写死「9 条」，
 // 后来每轮加日志都没同步，直接导致更新日志按旧条数排版、真机尾部被裁 200px。
 var ANNOUNCEMENTS = [
+  // R225（号主 2026-12-09）：六职业攻速 + 离开后防御攻击 1 秒 1 刀。新的放在最上面。
+  { tag: '战斗', color: 0xffd166, text: '六个职业攻速分开：法师 1.5 秒一刀、骑士 0.6 秒最快，贵的职业又快又强。' },
+  { tag: '战斗', color: 0xffd166, text: '离开游戏后统一按「防御攻击」结算：1 秒 1 刀，不看你选的职业。' },
+  // R222（号主 2026-12-09）：普攻常开 / 狂暴 / 施法冷却 1 小时。新的放在最上面。
+  { tag: '战斗', color: 0xffd166, text: '普攻改成默认常开：每个角色按自己的节奏一直打，不用再开开关，也不会再被关掉。' },
+  { tag: '战斗', color: 0xffd166, text: '左侧那颗改成「狂暴」：按一下 30 秒内 1 秒 1 刀，用完冷却 5 分钟，回满点一下再开。' },
+  { tag: '调整', color: 0x7be8b7, text: '自动施法仍是 5 分钟一段，冷却从 3 小时改成 1 小时。' },
+  // R196-R209：这一批改动玩家每天都会碰到（自动开关、时长、波次提示、加载页、招募剪影），
+  // 必须写在最上面，否则玩家只会觉得「界面怎么变了」。新的放在最上面。
+  { tag: '自动', color: 0xffd166, text: '战斗区左侧新增「自动攻击 / 自动施法」两颗开关，显示●开启中 / ◐冷却中 / ○关闭中，还带倒计时。' },
+  { tag: '自动', color: 0xffd166, text: '自动只送一段 5 分钟：用完自动进入冷却（3 小时），到点自动再开；冷却中技能改手动放。' },
+  { tag: '调整', color: 0x7be8b7, text: '设置页不再放自动攻击 / 自动施法的开关 —— 主界面那两颗就够用了。' },
+  { tag: '界面', color: 0x5fa8ff, text: '每波提示改成通栏横条：顶部一闪而过（约 1 秒），比 BOSS 预警轻一档，不挡点击。' },
+  { tag: '界面', color: 0x5fa8ff, text: '主角立绘重新对齐了脚下阴影，不再浮空；加载页进度改成平滑推进，不再卡在零再突然跳到九十多。' },
+  { tag: '招募', color: 0xffd166, text: '没招募的队友只显示「隐藏款」剪影，招募之后才看得到真身。' },
+  { tag: '调整', color: 0x7be8b7, text: '「还差 N 波」按当前波次重新算，转生后不会再显示成一个奇怪的小数字。' },
+  { tag: '体验', color: 0x3498db, text: '手动连点到上限时，主角头顶会出现「疲倦」提示 —— 松手一秒就恢复，不是卡住了。' },
+  // R195：号主「升级、招募这些要花钱的界面，看不到现有金币和钻石」。新的放在最上面。
+  { tag: '界面', color: 0x5fa8ff, text: '升级、招募、转职这些要花钱的面板，标题栏右上角直接显示金币和钻石，花完立刻就变。' },
+  { tag: '调整', color: 0x7be8b7, text: '签到、今日、设置三页不再显示余额；几个详情页的标题也不再被读数压住。' },
+  // R194：省电降档。玩家最直观的感受是「卡的时候自己变快了」，必须写在最上面，
+  // 否则会以为画面掉帧是 bug。
+  { tag: '省电', color: 0x2ecc71, text: '手机卡顿或发烫时会自动切到省电（30 帧），设置页可随时改回；你手动改过，就听你的。' },
+  { tag: '说明', color: 0x95a5a6, text: '这一版只加省电逻辑，伤害、能量、金币等数值一点没动。' },
+  // R193：群友在 PC 微信里反馈「这个弹窗有点碍眼 / 很频繁」，号主又发现连击条压着主角。
+  // 这一版只动表现层（位置 / 频次 / 行距），数值零改动 —— 日志里必须写明，
+  // 否则玩家会以为「手感变了」。
+  { tag: '体验', color: 0x3498db, text: '战斗提示不再挡画面：输出到上限时只在顶部提示一次，其余计数收进左下「战况」。' },
+  { tag: '调整', color: 0x7be8b7, text: '连击读数挪到主角脚边、改成两行小字，不再压住人物和名字。' },
+  { tag: '说明', color: 0x95a5a6, text: '本次只调位置与提示频次，伤害、能量、金币等数值与之前完全一致。' },
+  // R180：这一版把「好友榜」换成了「个人成就」，并且整个游戏改成单机运行。
+  // 玩家会立刻发现底部最后一格变了名字、也看不到好友排名了，必须在日志最上面说清楚，
+  // 否则只会觉得「功能被砍了」。新的放在最上面。
+  { tag: '安全', color: 0x7be8b7, text: '昵称改了：点「选择」会列出一整页词，自己点着挑就行；不用打字，也都会过内容安全检测。' },
+  { tag: '成就', color: 0xffd166, text: '成就页改成展示页：大头像与皮肤、当前称号、七个维度的头衔（冲关/战斗/养成/时长/财富/角色/徽章）一屏看全，分享按钮也挪到上面了。' },
+  { tag: '分享', color: 0x7be8b7, text: '分享修好了：「分享战绩」和「分享游戏」现在各用一张完全不同的精美封面，不再长得一样。' },
+  { tag: '档案', color: 0x5fa8ff, text: '「我的档案」顶部重做：皮肤立绘、称号、星级、段位等级和六项核心数据一屏看全，不用再往下翻。' },
+  { tag: '调整', color: 0x7be8b7, text: '「成就」页顶部也补齐了：小头像、当前称号与段位、六项核心数据一眼可见，分享封面裁切也修好了。' },
+  { tag: '称号', color: 0xffd166, text: '新增称号系统：100 级称号从「初入此地」一路到「星海之巅」，打满 5 万波全打通；每 5 级换一个段位，越往后越稀有。' },
+  { tag: '档案', color: 0x5fa8ff, text: '「我的档案」：从成就页顶部那颗按钮打开，一屏看皮肤立绘、当前称号与星级、波数、击败数和成就汇总；档案与成就页都能直接分享战绩。' },
+  { tag: '调整', color: 0xf1c40f, text: '成就再加长：冲关里程碑延到 20 万波，新增挂机时长、金币峰值、职业与技能解锁三类目标，全页 70 多条。' },
+  { tag: '说明', color: 0x95a5a6, text: '设置页新增存档说明：进度只存在这台手机，换手机或卸载会清空；游戏不提供存档导出。' },
+  { tag: '调整', color: 0xf1c40f, text: '好友榜调整为「成就」：底部导航最后一格，冲关里程碑从 10 波一路排到 50000 波，另有战斗、养成、徽章三类任务。' },
+  { tag: '调整', color: 0x95a5a6, text: '游戏改为单机运行：进度、设置与成绩全部只存在这台手机，不上传、不联网、不读取任何个人信息。' },
+  { tag: '福利', color: 0x2ecc71, text: '每天第一次打开「成就」仍可领金币，与之前看好友榜的每日奖励一致。' },
   // R13 这一版改了玩家每天都在点的三件事，日志里必须能看到，否则玩家只会觉得
   // 「数值莫名其妙变了」「入口少了两格」。新的放在最上面。
   { tag: '数值', color: 0xf1c40f, text: '重排经济曲线：技能成本改为指数增长并加软上限，队友随最高波次成长，三处金币出口收益拉平。' },
@@ -3119,8 +3296,8 @@ var ACHIEVEMENTS = [
   { id: 'w200',      icon: '🌊', name: '无尽征途',   desc: '到达第200波',     goldMult: 20, stones: 25, tickets: 4, check: function(g) { return g.maxWaveReached >= 200; } },
   { id: 'kill1000',  icon: '⚔️', name: '怪物克星',   desc: '击败1000只怪物',  goldMult: 6,  stones: 8,  tickets: 1, check: function(g) { return g.stats.totalKills >= 1000; } },
   { id: 'kill10000', icon: '✨', name: '远征勇者',   desc: '击败10000只怪物', goldMult: 10, stones: 12, tickets: 2, check: function(g) { return g.stats.totalKills >= 10000; } },
-  { id: 'lv10',      icon: '⬆️', name: '实力不凡',   desc: '主角达到10级',    goldMult: 3,  stones: 3,  tickets: 0, check: function(g) { return g.mainLevel >= 10; } },
-  { id: 'lv30',      icon: '⬆️', name: '登峰造极',   desc: '主角达到30级',    goldMult: 6,  stones: 8,  tickets: 1, check: function(g) { return g.mainLevel >= 30; } },
+  { id: 'lv10',      icon: '📈', name: '实力不凡',   desc: '主角达到10级',    goldMult: 3,  stones: 3,  tickets: 0, check: function(g) { return g.mainLevel >= 10; } },
+  { id: 'lv30',      icon: '📈', name: '登峰造极',   desc: '主角达到30级',    goldMult: 6,  stones: 8,  tickets: 1, check: function(g) { return g.mainLevel >= 30; } },
   { id: 'rebirth1',  icon: '💎', name: '初次转生',   desc: '完成首次转生',    goldMult: 6,  stones: 8,  tickets: 1, check: function(g) { return g.rebirthGems > 0; } },
   { id: 'rebirth10', icon: '💎', name: '转生大师',   desc: '持有50颗💎钻石',  goldMult: 14, stones: 18, tickets: 3, check: function(g) { return g.rebirthGems >= 50; } },
   { id: 'allskills', icon: '🔓', name: '技能大师',   desc: '解锁所有技能',     goldMult: 10, stones: 12, tickets: 2, check: function(g) { return g.skillUnlocked.every(function(u){return u;}); } },
@@ -3131,7 +3308,7 @@ var ACHIEVEMENTS = [
   // 补四档长线目标，倍率沿用「越晚越高」口径，材料给锻造石 / 幸运券（不送钻石，不改曲线）。
   { id: 'w300',      icon: '🌊', name: '星海远征',   desc: '到达第300波',     goldMult: 25, stones: 30, tickets: 5, check: function(g) { return g.maxWaveReached >= 300; } },
   { id: 'w500',      icon: '🌊', name: '无尽星海',   desc: '到达第500波',     goldMult: 35, stones: 40, tickets: 6, check: function(g) { return g.maxWaveReached >= 500; } },
-  { id: 'kill50000', icon: '✨', name: '万怪屠夫',   desc: '击败50000只怪物', goldMult: 16, stones: 20, tickets: 3, check: function(g) { return g.stats.totalKills >= 50000; } },
+  { id: 'kill50000', icon: '✨', name: '万怪克星',   desc: '击败50000只怪物', goldMult: 16, stones: 20, tickets: 3, check: function(g) { return g.stats.totalKills >= 50000; } },
   { id: 'boss100',   icon: '🏅', name: '首领征服者', desc: '通过100个首领',   goldMult: 20, stones: 25, tickets: 4, check: function(g) { return g.stats.bossKills >= 100; } }
 ];
 
@@ -3371,23 +3548,14 @@ function Game(main) {
   this.lastSpinPrize = '';
   this.spinHistory = [];
   this.stats = { totalKills: 0, totalGold: 0, totalClicks: 0, playTime: 0, bossKills: 0 };
-  // R21：好友榜奖励的每日台账。只存日期 + 当日已超越人数，不存好友名单（隐私 + 体积极小）。
+  // R180：单机版只保留「每日查看奖励」的台账（一个日期字符串）。
+  // 原「已超越好友数 / 好友分缓存 / 云端写次数」全部下线 —— 不联网就没有这些东西。
   this.rankRewardDate = '';
-  this.rankOvertakenToday = 0;
-  this.rankBestSeen = 0;      // 历史上见过的「好友最高波次」，用于算今天的超越数
-  // R22：好友榜常驻徽标的运行时缓存。state: idle | ok | empty（含未授权 / 超时 / H5）。
-  // 关键红线：**只有 state === 'ok' 才允许显示名次**，拿不到真实好友分数时绝不编造。
-  this._friendRankCache = { scores: [], ts: 0, state: 'idle' };
-  this._rankBeatenBaseline = undefined;  // 上一次「已超越好友数」，用来只在名次上升时给回执
   // R23：本机留存闭环的运行时缓存。三者都不进主存档，冷启动从独立本地键重建。
   this._dailyTarget = null;
   this._metrics = null;
   this._shareArrival = null;
   this._shareArrivalShown = false;
-  // R24：日窗口榜运行时字段。全部只活在内存里，不进存档、不进发奖判定。
-  this._friendDailyGains = [];      // 本次拉取到的好友「今日推进波次」，与 scores 并列
-  this._rankMode = 'total';         // 默认总榜 → 未切换时与 R23 行为逐字一致
-  this._wxCloudWriteCount = 0;      // 本次会话云端写次数，供真机自检只读展示
   this.achievements = [];
   this.bossRewards = {};
   this.checkinDay = 0;
@@ -3528,8 +3696,23 @@ function Game(main) {
   this._guideTipLayerActive = false;
   // R70：省电模式（30fps + 关闭震屏 / 金币飞行等非必要演出）。默认关，存档可持久化。
   this.powerSaveMode = false;
+  // R194：自动降档用的两个标记。
+  //   _powerSaveManual = 玩家亲手在设置里开/关过一次 → 自动逻辑从此不再插手（手动永远优先）；
+  //   _powerSaveAuto   = 当前这次 30fps 是自动降下来的（不是玩家设的），恢复时才认它。
+  this._powerSaveManual = false;
+  this._powerSaveAuto = false;
+  this._powerSaveReverted = false;   // 一局只自动回弹一次，防止在阈值附近反复横跳
+  this._fpsWinStart = 0;
+  this._fpsWinFrames = 0;
+  this._fpsWarmUntil = 0;
+  this._fpsLowSince = 0;
+  this._fpsHighSince = 0;
+  this._lastFps = 0;
+  this._appHidden = false;
   // R93：快速摇奖 —— 关掉转盘过场动画，点完直接出结果。默认关（保留动画），存档可持久化。
   this.spinFast = false;
+  // R210：更新日志读到第几条（0 = 一条都没看过，首次进设置页会亮红点）。
+  this.annSeenCount = 0;
   // R93：开奖进行中标记。动画窗口内不许再扣一次券（拉杆已置灰，机器热区还活着）。
   this._spinBusy = false;
   this._lastSaveBackupAt = 0;
@@ -3614,6 +3797,31 @@ Game.prototype.fmt = function(n) {
   if (Math.abs(v - r) < 1e-9) return String(r);
   if (Math.abs(v) < 1) return String(Math.round(v * 100) / 100);
   return v.toFixed(1);
+};
+
+// R195：面板标题栏那条资源胶囊只有 118px 宽，`fmt` 在满档测试（金币 9.9 万亿）下会输出
+// 「9900000.0M」11 个字符、约 82px，直接把胶囊撑破（audit:panels 抓到的「压字」）。
+// 这里给一条更狠的压缩：K → M → B → T，且三位整数以上不再保留小数。
+// 实测（按 audit:panels 的宽度估算器）：到 9.9e15 仍是 48px，离 62px 的盒子还有余量。
+// 只给窄位读数用，HUD 上那几处宽位继续用 fmt。
+Game.prototype.fmtTiny = function(n) {
+  var v = Number(n);
+  if (!isFinite(v)) return '0';
+  var neg = v < 0;
+  v = Math.abs(v);
+  // 数字部分最多 6 个字符；再长就退科学计数（只可能出现在坏档 / 巨量老档，宁可难看也不撑破）
+  function unit(x, suf) {
+    var s = x >= 100 ? String(Math.round(x)) : x.toFixed(1);
+    if (s.length > 6) s = x.toExponential(0);
+    return s + suf;
+  }
+  var out;
+  if (v >= 1e12) out = unit(v / 1e12, 'T');
+  else if (v >= 1e9) out = unit(v / 1e9, 'B');
+  else if (v >= 1e6) out = unit(v / 1e6, 'M');
+  else if (v >= 1e3) out = unit(v / 1e3, 'K');
+  else out = String(Math.round(v));
+  return (neg ? '-' : '') + out;
 };
 
 Game.prototype.getJobDef = function(jobId) {
@@ -3889,9 +4097,8 @@ Game.prototype.refreshHeroAppearance = function() {
     this.applySkinTint(this._avatarImage, skin);
   }
   if (this._heroSprite) {
-    this.fitImageToBox(this._heroSprite, skin.asset || UI_ASSETS.hero,
-      HERO_SPRITE_BOX, HERO_SPRITE_BOX,
-      Math.floor((HERO_GROUP_W - HERO_SPRITE_BOX) / 2), 4);
+    // R220：换皮肤 / 转职后仍走同一个「按可见区落地」的口径（与 buildUI 同源）。
+    this.fitHeroSprite(this._heroSprite, skin.asset || UI_ASSETS.hero);
     this.applySkinTint(this._heroSprite, skin);
   }
   if (this._heroNameLabel) this._heroNameLabel.text = skin.name;
@@ -3964,85 +4171,88 @@ Game.prototype.normalizePlayerName = function(raw) {
   return s.slice(0, 8);
 };
 
-Game.prototype.applyPlayerName = function(raw) {
-  var name = this.normalizePlayerName(raw);
-  if (!name) { this.showToast('昵称不能为空'); return false; }
-  this.playerName = name;
-  if (this._nameLb) this._nameLb.text = name;
-  if (this._profileNameLb) this._profileNameLb.text = name;
-  this.saveGame();
-  this.showToast('昵称已改为：' + name);
-  return true;
-};
-
-// 微信小游戏官方键盘（游戏交互 → 文本输入）：由点击手势触发，无需后台开通。
-// R53：键盘是隐藏输入法，必须把 onKeyboardInput 的值实时回显到输入栏，否则用户
-// 会以为「点了没反应」；同时缓存最后一次输入值，避免 onKeyboardComplete 的空
-// value 覆盖已输入内容（旧实现会写成空昵称再弹「昵称不能为空」）。
-Game.prototype.requestNameInput = function(onDone, onPreview) {
-  var api = (typeof wx !== 'undefined') ? wx : null;
-  var self = this;
-  var current = this.playerName || makeDefaultPlayerName();
-  function preview(raw) {
-    var shown = self.normalizePlayerName(raw) || current;
-    if (self._profileNameLb) self._profileNameLb.text = shown;
-    if (onPreview) onPreview(shown);
-    return shown;
-  }
-  if (api && typeof api.showKeyboard === 'function' && typeof api.onKeyboardConfirm === 'function') {
-    var finished = false;
-    var lastValue = current;
-    function cleanup() {
-      if (api.offKeyboardConfirm) api.offKeyboardConfirm(onConfirm);
-      if (api.offKeyboardInput) api.offKeyboardInput(onInput);
-      if (api.offKeyboardComplete) api.offKeyboardComplete(onComplete);
-    }
-    function settle(value) {
-      if (finished) return;
-      finished = true;
-      cleanup();
-      if (api.hideKeyboard) api.hideKeyboard({});
-      onDone(typeof value === 'string' && value !== '' ? value : lastValue);
-    }
-    function onConfirm(res) { settle(res && typeof res.value === 'string' ? res.value : lastValue); }
-    function onInput(res) {
-      if (res && typeof res.value === 'string') {
-        lastValue = res.value;
-        preview(res.value);
+// R188（内容安全审核整改）：**产品里不再存在任何自由文本输入**。
+// 昵称只能由 NAME_PREFIXES × NAME_SUFFIXES 这两张内置词库组合而成 —— 672 种。
+// 这比「玩家打字 + 事后拦截」更彻底：不存在用户生成的文本，也就没有可违规的内容。
+Game.prototype.isValidPresetName = function(raw) {
+  if (typeof raw !== 'string' || !raw) return false;
+  // 随机取名器有 18% 概率在后面挂两位数字（星语勇者07），所以合法形态是
+  // 「前缀 + 后缀」或「前缀 + 后缀 + 两位数字」，没有其它。
+  for (var i = 0; i < NAME_PREFIXES.length; i++) {
+    var pre = NAME_PREFIXES[i];
+    if (raw.indexOf(pre) !== 0) continue;
+    var rest = raw.slice(pre.length);
+    for (var j = 0; j < NAME_SUFFIXES.length; j++) {
+      var suf = NAME_SUFFIXES[j];
+      if (rest === suf) return true;
+      if (rest.length === suf.length + 2 && rest.indexOf(suf) === 0) {
+        var tail = rest.slice(suf.length);
+        if (/^\d\d$/.test(tail)) return true;
       }
     }
-    function onComplete(res) {
-      // 只作兜底：confirm 已结算时 finished=true，这里不会再写一次。
-      settle(res && typeof res.value === 'string' && res.value !== '' ? res.value : lastValue);
-    }
-    try {
-      api.onKeyboardConfirm(onConfirm);
-      if (api.onKeyboardInput) api.onKeyboardInput(onInput);
-      if (api.onKeyboardComplete) api.onKeyboardComplete(onComplete);
-      api.showKeyboard({
-        defaultValue: current, maxLength: 8, multiple: false,
-        confirmHold: false, confirmType: 'done', type: 'text',
-        success: function() { if (self.showToast) self.showToast('请直接输入昵称，完成后点确定'); },
-        fail: function() {
-          if (finished) return;
-          finished = true; cleanup();
-          if (self.showToast) self.showToast('键盘暂不可用，可点骰子随机取名');
-        }
-      });
-      return true;
-    } catch (e) {
-      if (!finished) {
-        finished = true; cleanup();
-        if (self.showToast) self.showToast('键盘暂不可用，可点骰子随机取名');
-      }
-      return true;
-    }
-  }
-  if (typeof window !== 'undefined' && typeof window.prompt === 'function') {
-    onDone(window.prompt('请输入新昵称（最多8个字符）：', current));
-    return true;
   }
   return false;
+};
+
+// 拆出前缀 / 后缀，供面板的「换前缀 / 换后缀」循环使用。
+Game.prototype.splitPresetName = function(raw) {
+  var name = this.isValidPresetName(raw) ? raw : '';
+  if (!name) {
+    var fallback = makeDefaultPlayerName();
+    name = this.isValidPresetName(fallback) ? fallback : (NAME_PREFIXES[0] + NAME_SUFFIXES[0]);
+  }
+  for (var i = 0; i < NAME_PREFIXES.length; i++) {
+    var pre = NAME_PREFIXES[i];
+    if (name.indexOf(pre) !== 0) continue;
+    return { prefix: pre, suffix: name.slice(pre.length) };
+  }
+  return { prefix: NAME_PREFIXES[0], suffix: NAME_SUFFIXES[0] };
+};
+
+// 落库前：① 只认词库组合 ② 再过一遍官方内容安全检测（R188 审核要求「接入 msgSecCheck」）。
+// 检测不可用（离线 / 低版本基础库）时放行 —— 名字本身是我们内置的安全内容，
+// 不能因为没网就卡住玩家改名；能调通的情况下，87014 一律拒绝。
+Game.prototype.applyPlayerName = function(raw, cb) {
+  var self = this;
+  var name = this.normalizePlayerName(raw);
+  if (!name) { this.showToast('昵称不能为空'); if (cb) cb(false); return false; }
+  if (!this.isValidPresetName(name)) {
+    this.showToast('昵称只能从内置词库里选择');
+    if (cb) cb(false);
+    return false;
+  }
+  var commit = function() {
+    self.playerName = name;
+    if (self._nameLb) self._nameLb.text = name;
+    if (self._profileNameLb) self._profileNameLb.text = name;
+    self.saveGame();
+    self.showToast('昵称已改为：' + name);
+    if (cb) cb(true);
+  };
+  var rejected = function() {
+    self.showToast('该昵称不可用，请换一个');
+    if (cb) cb(false);
+  };
+  try {
+    if (typeof wx !== 'undefined' && wx && typeof wx.msgSecCheck === 'function') {
+      var settled = false;
+      var finish = function(blocked) {
+        if (settled) return;
+        settled = true;
+        if (blocked) rejected(); else commit();
+      };
+      wx.msgSecCheck({
+        content: name,
+        success: function(res) {
+          finish(!!(res && (res.errCode === 87014 || res.errCode === '87014')));
+        },
+        fail: function() { finish(false); }   // 检测不可用 → 放行（内置词库本身安全）
+      });
+      return true;
+    }
+  } catch (e) {}
+  commit();
+  return true;
 };
 
 Game.prototype.refreshJobHud = function() {
@@ -4149,7 +4359,7 @@ Game.prototype.getExploreText = function() {
 // R25：状态条第一行拆成两级。用户第一手反馈：
 // 「闯关的关数和进度是成就感和排行榜的依据，怎么没有展示和明显的展示」。
 // 原来整行 13 个字符全是 10px，章号 / 波次 / 距BOSS / 战力同字号，扫一眼读不出自己在第几关；
-// 「历史最高波次」更是只有打开好友榜或成就页才看得到 —— 而它正是排行榜 wave_rank 的取值。
+// 「历史最高波次」更是只有打开个人成就或成就页才看得到 —— 它是这一局成就感的锚点。
 // 现在：主行（12px 金色）= 第几章第几波；副行（10px）= 历史最高 + 战力比。
 // 「距BOSS」不再用文字重复，交给第二行的「章内 5 段 BOSS 条」用形状表达。
 Game.prototype.getChapterText = function() {
@@ -4178,7 +4388,7 @@ Game.prototype.getPaceText = function() {
 
 Game.prototype.getChapterSubText = function() {
   var best = Math.max(Number(this.maxWaveReached) || 0, Number(this.wave) || 1);
-  // R25：副行只放「历史最高波次」—— 它是好友榜 wave_rank 的取值，也是这一局成就感的锚。
+  // R25：副行只放「历史最高波次」—— 它是个人成就的取值，也是这一局成就感的锚。
   // 战力比不在这里：112/1.8K 在 10px 下要 116px，而副行只有 106px，塞进去必然被截
   // （截图目检抓到过一次，最后那个 K 被切掉）。战力比已经在「挑战BOSS」按钮的
   // 「战力达标 / 战力偏低」与升级面板的下一步建议里，不需要在状态条再重复一遍。
@@ -4260,7 +4470,7 @@ Game.prototype.createChapterHud = function() {
   // ---- 行 1：左「第N章」，右「第 X 波（全局）+ 章内 x/50」----
   // **R121 订正（号主「上半部分的进度信息，有些数值显示的不对」）**：改前右侧只写
   // 章内波次（第 53 波显示成「第 3 波 / 共 50 波」），和同一行的「最高 53 波」自相矛盾，
-  // 玩家读不出自己打到哪了。现在主数字=全局波次（与波次横幅 / 好友榜 wave_rank 同源），
+  // 玩家读不出自己打到哪了。现在主数字=全局波次（与波次横幅 / 个人成就同源），
   // 章内口径降级成小字补充（R29 的「分母 50」对齐不丢）。
   // R143：三段按 cw 比例分列（不再写死绝对 x），行 1 落到 y=0、行高 17。
   var R1_PAD = 8;
@@ -4650,134 +4860,178 @@ Game.prototype._enemyLandRing = function(view, isBoss, subtle) {
 //   ② 位置从 toast 上方挪到怪物区顶部（HUD 正下方），避免被引导气泡 / 成就提示盖住；
 //   ③ 数字背后加一圈金色光晕 + 一道横扫光带，读的是「数字」而不是整行；
 //   ④ 入场改成「从上方压下来 + 垂直弹开」（Ease.backOut），先把眼睛钉住再看内容。
+// ==================== R212 · 波次提示：BOSS 预警的「弱一档」版本 ====================
+// 号主 2026-12-08：「每新的一波开始这个提示，还是需要重新制作一下，
+// 类似于 BOSS 出现的一个稍微弱一些的特效。」
+//
+// 三轮试错的结论先记在这里，免得以后再走回头路：
+//   R26/R77 全宽大横幅 → 太占资源、遮挡（号主否）
+//   R198    右下角小卡片 → 不显眼（号主否）
+//   R205    居中半透明闪条 → 太浅（号主否）
+//   R209    并进统一气泡   → 统一了，但没有"换波了"的那一下冲击（号主现否）
+// 所以它要的是**一条自己的特效，但强度低于 BOSS 预警**。按这个比例做减法：
+//
+//   | 维度 | BOSS 预警（R77）        | 波次提示（本轮）            |
+//   |------|------------------------|---------------------------|
+//   | 边框 | 左右两条 26 宽警戒带压入 | **无边框**，只有一条 2px 扫光 |
+//   | 颜色 | 红系 + 斜纹 + 危险语汇   | 金色系，无斜纹              |
+//   | 卡片 | 320×96，四行信息         | **208×50，两行**            |
+//   | 动画 | 压入 + 两段脉冲，1.05s   | **一次淡入 + 一次上浮，0.78s** |
+//   | 音效 | 有                       | 无（沿用既有换波音）        |
+//
+// 资源纪律（沿用 R198 起的口径，号主反复强调过）：
+//   · 整组只建一次，之后每波只改文字 + 重跑 tween，隐藏用 visible=false；
+//   · 零新增定时器（挂在既有 damageLayer，tween 自带生命周期）；
+//   · touchEnabled = false —— 换波 1~2 秒一次，绝不能在战场上开一个吞点击的洞
+//     （R209 就是在这条上翻过车：气泡默认 touchEnabled=true，顶部那条会吃点击）。
+// 宽度 168 是被 BOSS 悬浮键逼出来的：键左沿在 x=272，卡片居中后必须收在它左边，
+// 否则每波闪一下都会压住那块常驻面板（实拍 r198-01 抓到 20px 重叠）。
+// R217（号主 2026-12-08）：「第几波这个做成 boss 来了那种横向的，时间稍微再长一点，
+// 位置再往顶上，可以是在签到的位置，因为只是气泡，不影响点击。」
+//
+// 所以从「168×50 的小卡片」改成**通栏横条**：
+//   · 宽度 = 整屏（375），高度 44，横向贯通 —— 与 BOSS 预警同族的「横幅」语汇；
+//   · 位置压到顶部 HUD 那一行（签到 / 今日 / 设置 所在的那排），因为它是纯展示气泡，
+//     touchEnabled=false 不吃点击，盖住 1 秒也不会挡到任何按钮；
+//   · 停留时间从 0.78s 拉到 1.10s（号主「时间稍微再长一点」）。
+//
+// 关键工程点：**必须挂到 this.main，不能挂 battleGroup**。
+// battleGroup 上有一个 `scrollRect = (0,0,stageW,BATTLE_H)` 的裁剪，负 y 的子节点会被直接裁掉；
+// 而这条横条要探出战斗区、压到顶栏那一行，所以只能挂在 main 上、用绝对坐标。
+// main 的子节点顺序是 topBar → battleGroup → statusBar → …，最后 addChild 的在上层，
+// 所以挂上去天然盖住顶栏；面板走 stage 层，仍然盖在它上面（不会出现「面板开着还闪横幅」）。
+//
+// 资源纪律（沿用 R198 起的口径）：整组只建一次、每波只改文字 + 重跑 tween、
+// 隐藏用 visible=false、零新增定时器、touchEnabled=false。
+var WAVE_FLASH_W = 375;
+var WAVE_FLASH_H = 44;
+
+Game.prototype.ensureWaveFlash = function() {
+  var g = this._waveFlash;
+  if (!g) {
+    g = new eui.Group();
+    g.name = 'waveFlash';
+    g.touchEnabled = false;
+    g.touchChildren = false;
+
+    // ① 底带：通栏深色 + 上下各一条金色细线 —— 这就是「BOSS 横幅」的横向版本。
+    var bg = new egret.Shape();
+    // R217：不透明度 0.97 —— 这条要**盖住**顶栏那排读数（章 / 波 / 关 / 通过），
+    // 半透明会让下面那行字透上来，两层文字糊成一片（实拍 r198-01 抓到）。
+    bg.graphics.beginFill(0x0a0724, 0.97);
+    bg.graphics.drawRect(0, 0, WAVE_FLASH_W, WAVE_FLASH_H);
+    bg.graphics.endFill();
+    bg.graphics.lineStyle(1.4, THEME.strokeGold, 0.9);
+    bg.graphics.moveTo(0, 0.7); bg.graphics.lineTo(WAVE_FLASH_W, 0.7);
+    bg.graphics.moveTo(0, WAVE_FLASH_H - 0.7); bg.graphics.lineTo(WAVE_FLASH_W, WAVE_FLASH_H - 0.7);
+    bg.touchEnabled = false;
+    g.addChild(bg);
+    g._bg = bg;
+
+    // ② 扫光：一条 2px 金线贴着底边横掠过去，靠 scaleX 展开，不改几何。
+    var sweep = new egret.Shape();
+    sweep.graphics.beginFill(0xffe9a8, 0.9);
+    sweep.graphics.drawRect(0, 0, 10, 2);
+    sweep.graphics.endFill();
+    sweep.touchEnabled = false;
+    sweep.y = WAVE_FLASH_H - 2;
+    g.addChild(sweep);
+    g._sweep = sweep;
+
+    // ③ 两行字：上行波次（20 号加粗），下行色系 / 进账（12 号）。
+    var t1 = new eui.Label();
+    t1.name = 'waveFlashTitle';
+    t1.size = 20; t1.bold = true;
+    t1.textColor = 0xffe9a8;
+    t1.strokeColor = 0x0a0724; t1.stroke = 3;
+    t1.width = WAVE_FLASH_W; t1.height = 26;
+    t1.y = 3;
+    t1.textAlign = 'center'; t1.verticalAlign = 'middle';
+    t1.touchEnabled = false;
+    g.addChild(t1);
+    g._title = t1;
+
+    var t2 = new eui.Label();
+    t2.name = 'waveFlashSub';
+    t2.size = 12;
+    t2.textColor = 0xcbb7ff;
+    t2.width = WAVE_FLASH_W; t2.height = 16;
+    t2.y = 27;
+    t2.textAlign = 'center'; t2.verticalAlign = 'middle';
+    t2.touchEnabled = false;
+    g.addChild(t2);
+    g._sub = t2;
+
+    this._waveFlash = g;
+  }
+  // 挂 main（不是 damageLayer）：理由见上面的 scrollRect 说明。
+  var host = this.main || (this.damageLayer && this.damageLayer.parent);
+  if (host && g.parent !== host) host.addChild(g);
+  return g;
+};
+
 Game.prototype.showWaveBanner = function(goldGain) {
-  if (!this.damageLayer || this._waveBanner === false) return null;
-  // 连续换波（或调试里连刷）时只保留最新一条：否则两条横幅会叠在同一行上，
-  // 「第 3 波」和「第 10 波 · BOSS」的字互相穿插，读起来像乱码。
-  if (this._waveBannerGroup && this._waveBannerGroup.parent) {
-    try { egret.Tween.removeTweens(this._waveBannerGroup); } catch (eOld) {}
-    this._waveBannerGroup.parent.removeChild(this._waveBannerGroup);
-    this._waveBannerGroup = null;
-  }
+  if (this._waveBanner === false) return null;
   var w = Math.max(1, Number(this.wave) || 1);
-  var isBossWave = (w % WAVES_PER_CHAPTER === 0);
   var stageW = this._stageW || 375;
-  var bgH = isBossWave ? 46 : 40;
-  var bannerTint = isBossWave ? 0xff8a80 : THEME.strokeGold;
-  // R77：位置从「toast 上方」改到「怪物区顶部（HUD 正下方）」。
-  // 原因不是审美：实拍发现引导气泡 / 成就提示就住在 toast 上面那段空档里，
-  // 横幅只要变高就必然被它们盖住（R77 第一张取证图里「第 8 波」被气泡压掉一半）。
-  // 挪到 HUD 下沿之后：① 永不被常驻浮层盖；② 语义更对 —— 关卡提示从上方压下来；
-  // ③ 高 40px 也不会碰到主角。代价是最多压住第一排怪头顶 0.7 秒，这是可接受的取舍。
-  var monsterTop = this._monsterAreaY || 56;
-  var baseY = Math.round(monsterTop + 2);
+  var g = this.ensureWaveFlash();
+  if (!g || !g.parent) return null;
+  // 面板开着时不闪：玩家正在读升级 / 离线收益，底下横条扫过去只会干扰阅读。
+  if (this._panelOverlay) return null;
 
-  var group = new eui.Group();
-  group.name = 'waveBanner';
-  group.width = stageW; group.height = bgH;
-  group.x = 0; group.y = baseY;
-  group.touchEnabled = false;
-  group.touchChildren = false;
-
-  var bar = new egret.Shape();
-  var bgr = bar.graphics;
-  bgr.beginFill(isBossWave ? 0x5a0a08 : 0x0a0724, 0.82);
-  bgr.drawRect(0, 0, stageW, bgH);
-  bgr.endFill();
-  bgr.lineStyle(1, bannerTint, 0.7);
-  bgr.moveTo(0, 0.5); bgr.lineTo(stageW, 0.5);
-  bgr.moveTo(0, bgH - 0.5); bgr.lineTo(stageW, bgH - 0.5);
-  group.addChild(bar);
-
-  // R77：数字背后的光晕。不是装饰 —— 24 号字在 375 宽里已经够大，
-  // 但它是「白色/浅金」且压在一块深色横条上，视觉上会被横条的两条边线抢走。
-  // 加一层同色的椭圆光晕，把眼睛先钉在中间那 3 个字符上。
-  var halo = new egret.Shape();
-  halo.graphics.beginFill(isBossWave ? 0xff5a4a : 0xffd166, 0.14);
-  halo.graphics.drawEllipse(-stageW * 0.30, -bgH * 0.34, stageW * 0.60, bgH * 0.68);
-  halo.graphics.endFill();
-  halo.x = stageW / 2; halo.y = bgH / 2;
-  halo.touchEnabled = false;
-  group.addChild(halo);
-
-  // R77：横扫光带。和「换波转场」的竖光带同源（都是从左往右），
-  // 因此读起来是同一件事的两个阶段：先扫场，再报数。
-  var sweep = new egret.Shape();
-  sweep.graphics.beginFill(0xffffff, 0.16);
-  sweep.graphics.drawRect(-24, 0, 48, bgH);
-  sweep.graphics.endFill();
-  sweep.x = -48; sweep.touchEnabled = false;
-  group.addChild(sweep);
-
-  var lb = new eui.Label();
-  lb.name = 'waveBannerText';
-  // R30：横幅顺带报本波主打色系 —— 玩家不用等看见怪才知道「这波是赤潮」。
-  var bannerChroma = this.getWaveChroma();
-  var hasChroma = !!(bannerChroma && bannerChroma.id !== 'none');
-  lb.text = isBossWave ? ('⚔ 第 ' + w + ' 波 · BOSS') : ('第 ' + w + ' 波' + (hasChroma ? (' · ' + bannerChroma.name) : ''));
-  lb.size = 20;
-  lb.bold = true;
-  lb.textColor = isBossWave ? 0xffd166 : (hasChroma ? bannerChroma.accent : 0xfff2cc);
-  // 深色描边：横条底色很暗，但色系后缀用的是亮色（赤焰是粉红），亮对亮的字
-  // 在强光下会糊成一片。描边让任何底色都立得住（与血量文字同一套做法）。
-  lb.strokeColor = 0x0a0618; lb.stroke = 3;
-  lb.width = stageW; lb.height = bgH - 13;
-  lb.textAlign = 'center'; lb.verticalAlign = 'middle';
-  lb.x = 0; lb.y = -1;
-  group.addChild(lb);
-  this._waveBannerText = lb;
-
-  // R27：波次清算。上一波到底赚了多少，改前完全没有交代 —— 金币数字一直在涨，
-  // 但玩家没法把「这一波」和「多少钱」对上，闯关就只剩"怪没了"。
-  // 这里在横幅右端补一条「上一波 +N 金」，和入场横幅同生同灭，高度不加、不挤正文。
-  var gained = Math.max(0, Math.round(Number(goldGain) || 0));
-  if (gained > 0) {
-    var gainLb = new eui.Label();
-    gainLb.name = 'waveBannerGain';
-    gainLb.text = '+' + this.fmt(gained) + ' 金';
-    gainLb.size = 12;
-    gainLb.bold = true;
-    gainLb.textColor = 0xffd36e;
-    // R77：字号从 16 涨到 22 之后，右端同行已经放不下「+1.2K 金」——
-    // 移到第二行贴底右角，两者都读得清（实拍里同行会被 24 号数字压住）。
-    gainLb.width = 92; gainLb.height = 14;
-    gainLb.textAlign = 'right'; gainLb.verticalAlign = 'middle';
-    gainLb.x = stageW - 100; gainLb.y = bgH - 15;
-    gainLb.touchEnabled = false;
-    group.addChild(gainLb);
+  // 宽度跟实际舞台宽走（微信端 band 表可能是 375，也可能被别的宿主改过）。
+  var bandW = Math.round(stageW);
+  if (g._title.width !== bandW) {
+    g._title.width = bandW; g._sub.width = bandW;
+    g._bg.graphics.clear();
+    g._bg.graphics.beginFill(0x0a0724, 0.97);
+    g._bg.graphics.drawRect(0, 0, bandW, WAVE_FLASH_H);
+    g._bg.graphics.endFill();
+    g._bg.graphics.lineStyle(1.4, THEME.strokeGold, 0.9);
+    g._bg.graphics.moveTo(0, 0.7); g._bg.graphics.lineTo(bandW, 0.7);
+    g._bg.graphics.moveTo(0, WAVE_FLASH_H - 0.7); g._bg.graphics.lineTo(bandW, WAVE_FLASH_H - 0.7);
+    g._bandW = bandW;
   }
+  g.width = bandW; g.height = WAVE_FLASH_H;
+  g.x = 0;
+  // 底边压在战斗区顶线下方 2px —— 于是整条正好盖住顶栏那排「签到 / 今日 / 设置」。
+  // 用 _topBottomY（= battleGroup.y）而不是写死 110，微信 band 表变了也跟着走。
+  g.y = Math.round((this._topBottomY || 110) + 2 - WAVE_FLASH_H);
 
-  group.alpha = 0;
-  group.scaleY = 0.92;
-  // 从上方 18px 处压下来 —— 「关卡提示」属于战场的一部分，不是飘在空中的气泡。
-  group.y = baseY - 18;
-  var removed = false;
-  var selfBanner = this;
-  var remove = function() {
-    if (removed) return;
-    removed = true;
-    try { egret.Tween.removeTweens(group); } catch (e) {}
-    if (group.parent) group.parent.removeChild(group);
-    if (selfBanner._waveBannerGroup === group) selfBanner._waveBannerGroup = null;
-  };
-  // R85：数字压下来的那一拍补一圈金光爆（轻量档），过关读起来是「过了一关」而不是换文字。
-  try { this._stageClearBurst(this.fxLayer || this.damageLayer, stageW / 2, baseY + bgH / 2, bannerTint, 1); } catch (eBurst) {}
+  var chroma = this.getWaveChroma();
+  var hasChroma = !!(chroma && chroma.id !== 'none');
+  g._title.text = '第 ' + w + ' 波';
+  var subParts = [];
+  if (hasChroma) subParts.push(chroma.name);
+  var gained = Math.max(0, Math.round(Number(goldGain) || 0));
+  if (gained > 0) subParts.push('+' + this.fmt(gained) + ' 金');
+  g._sub.text = subParts.join(' · ');
+  g._sub.visible = subParts.length > 0;
+  g._sub.textColor = hasChroma ? (chroma.accent || 0xcbb7ff) : 0xcbb7ff;
+
+  g._sweep.scaleX = 0.02;
+  g._sweep.alpha = 0.9;
+
+  var self = this;
+  var hide = function() { if (self._waveFlash) self._waveFlash.visible = false; };
+  try { egret.Tween.removeTweens(g); } catch (e0) {}
+  try { egret.Tween.removeTweens(g._sweep); } catch (e1) {}
+
+  g.visible = true;
+  g.alpha = 0;
   try {
-    // 光带在 340ms 内横穿整条横幅，正好盖住「数字弹出来」的那一下。
-    egret.Tween.get(sweep).to({ x: stageW + 48 }, 340, egret.Ease.sineInOut);
-    egret.Tween.get(halo)
-      .to({ alpha: 0.9 }, 180, egret.Ease.quadOut)
-      .to({ alpha: 0.55 }, 320, egret.Ease.sineInOut);
-    egret.Tween.get(group)
-      .to({ alpha: 1, scaleY: 1, y: baseY }, 190, egret.Ease.backOut)
-      .wait(isBossWave ? 720 : 520)
-      .to({ alpha: 0, y: baseY - 20 }, 220, egret.Ease.quadIn)
-      .call(remove);
-  } catch (e) { remove(); }
-  this.safeTimeout('wave-banner', remove, isBossWave ? 1600 : 1300);
-  this.damageLayer.addChild(group);
-  this._waveBannerGroup = group;
-  return group;
+    // R217：整条淡入 → 停 720ms → 淡出，合计约 1.10s（原 0.78s）。
+    // 扫光同步横掠一次（220ms），给「换了一波」一个方向感。
+    egret.Tween.get(g._sweep)
+      .to({ scaleX: bandW / 10 }, 220, egret.Ease.quadOut)
+      .to({ alpha: 0 }, 220, egret.Ease.quadIn);
+    egret.Tween.get(g)
+      .to({ alpha: 1 }, 140, egret.Ease.quadOut)
+      .wait(720)
+      .to({ alpha: 0 }, 240, egret.Ease.quadIn)
+      .call(hide);
+  } catch (e) { hide(); }
+  return g;
 };
 
 /**
@@ -4883,7 +5137,9 @@ Game.prototype.showBossWarning = function(bossType, goldGain) {
 
   var sub = new eui.Label();
   sub.name = 'bossWarningSub';
-  sub.text = (t.name || 'BOSS') + (weakest ? (' · 弱点 ' + weakest) : '');
+  // R228：BOSS 预警卡也要把免疫写出来 —— 玩家在它落地前就该知道该换谁上场。
+  sub.text = (t.name || 'BOSS') + (weakest ? (' · 弱点 ' + weakest) : '') +
+    (t.immune ? (' · ' + (t.immune === 'phys' ? '物理免疫' : '法术免疫')) : '');
   sub.size = 12; sub.bold = true;
   sub.textColor = 0xffc9c0;
   sub.width = cardW; sub.height = 18; sub.textAlign = 'center'; sub.verticalAlign = 'middle';
@@ -5985,7 +6241,7 @@ Game.prototype.ensureEquipment = function() {
 // 面值全表最高，但只在「手动输出」这一个场景兑现，不吃自动伤害。
 // 权重 9 而不是 6：权重 6 实测每百石 6.37%，越过经济门禁的 3.4~4.6% 区间 ——
 // 那等于「所有人都该先买它」，构筑就退化成唯一解。9 把它压回 4.25%，与其它四件同档。
-var EQUIP_STONE_WEIGHT = [5, 7, 9, 5, 9];
+var EQUIP_STONE_WEIGHT = [5, 7, 9, 5, 9, 24];
 Game.prototype.getEquipmentCost = function(idx) {
   this.ensureEquipment();
   var lv = this.equipmentLevels[idx] || 0;
@@ -6829,8 +7085,38 @@ Game.prototype._placeImageInBox = function(img, source, boxW, boxH, x, y, cover)
   return img;
 };
 
-Game.prototype.fitImageToBox = function(img, source, boxW, boxH, x, y) {
-  return this._placeImageInBox(img, source, boxW, boxH, x, y, false);
+Game.prototype.fitImageToBox = function(img, source, boxW, boxH, x, y) {  return this._placeImageInBox(img, source, boxW, boxH, x, y, false);
+};
+
+// ==================== R220：主角立绘「按可见区」统一落地 ====================
+// 26 套立绘的透明留边各不相同（多数贴边裁切、三张有 8~14% 留边），
+// 所以不能再用一套写死的盒子 —— 那会让不同皮肤人高不同、鞋底也不在同一条线上。
+// 这里按 HERO_ART_METRICS 量出来的 fh / fb / cx 现算：
+//   ① 可见高度统一成 HERO_TARGET_VISIBLE_H；
+//   ② 可见底边统一压在 HERO_FOOT_ANCHOR（= 脚下阴影椭圆中心）；
+//   ③ 可见区中心对齐组中线。
+Game.prototype.getHeroArtMetrics = function(source) {
+  var s = String(source || '');
+  // 去掉 assetUrl 拼上的 ?v=... 查询串，只留文件名
+  var base = s.split('?')[0].split('/').pop();
+  return HERO_ART_METRICS[base] || HERO_ART_FALLBACK;
+};
+
+Game.prototype.fitHeroSprite = function(img, source) {
+  if (!img) return null;
+  var m = this.getHeroArtMetrics(source);
+  var fh = m.fh > 0.2 ? m.fh : HERO_ART_FALLBACK.fh;
+  var box = Math.round(HERO_TARGET_VISIBLE_H / fh);
+  // 可见底边压到脚锚点；可见区水平中心对齐组中线。
+  var x = Math.round(HERO_GROUP_W / 2 - box * m.cx);
+  var y = Math.round(HERO_FOOT_ANCHOR - box * m.fb);
+  this.fitImageToBox(img, source, box, box, x, y);
+  // 记下这次用的盒子，供单测与诊断核对（不参与任何玩法逻辑）。
+  img._heroBox = box;
+  img._heroArtX = x;
+  img._heroArtY = y;
+  img._heroFootAt = Math.round(y + box * m.fb);
+  return img;
 };
 
 Game.prototype.coverImageInBox = function(img, source, boxW, boxH, x, y) {
@@ -7200,7 +7486,7 @@ Game.prototype.tryMonsterCharge = function (m, idx, now) {
 //      里被整对象重建，塞进去会变成「一进 BOSS 波，毒就自己好了」。
 var R160_STATUS_DEFS = {
   bleed:  { id: 'bleed',  name: '裂伤', color: 0xff5b6e, kind: 'dot',    time: 4,   healCut: 0 },
-  poison: { id: 'poison', name: '中毒', color: 0x9ee82f, kind: 'dot',    time: 6,   healCut: 0.25 },
+  poison: { id: 'poison', name: '腐化', color: 0x9ee82f, kind: 'dot',    time: 6,   healCut: 0.25 },
   burn:   { id: 'burn',   name: '灼烧', color: 0xff9f43, kind: 'energy', time: 4,   perTick: 2 },
   siphon: { id: 'siphon', name: '侵蚀', color: 0x7fb3ff, kind: 'mana',   time: 5 },
   weak:   { id: 'weak',   name: '虚弱', color: 0xc7b3ff, kind: 'debuff', time: 5 },
@@ -7453,6 +7739,13 @@ Game.prototype.refreshHeroStatusFx = function () {
 Game.prototype.getMonsterFlagText = function(m, short) {
   if (!m) return '';
   var parts = [];
+  // R228：免疫排在最前面 —— 它是「这一系完全打不动」，比阶段 / 狂暴 / 闪避都更该先被看到。
+  if (m.immune) {
+    var open = this.isImmuneBreakOpen();
+    parts.push(open ? (short ? '破绽' : '破绽 · 免疫解除')
+      : (short ? (m.immune === 'phys' ? '物免' : '法免')
+        : (m.immune === 'phys' ? '物理免疫' : '法术免疫')));
+  }
   if (m.isBoss) {
     var ph = this.getBossPhase(m);
     if (ph > 0) parts.push(short ? ('档' + ['', 'Ⅱ', 'Ⅲ'][ph]) : ('阶段 ' + ['一', '二', '三'][ph]));
@@ -7463,10 +7756,56 @@ Game.prototype.getMonsterFlagText = function(m, short) {
     var ep = ELITE_PROFILES[m.eliteKind];
     if (ep) parts.push(short ? ep.hint : (ep.label + ' · ' + ep.hint));
   }
+  // R230：相位免疫也要标出来，否则玩家只会觉得「这几下白打了」。
+  var phState = this.getImmunePhaseState(m);
+  if (phState && phState.up) parts.push(short ? ('免' + phState.remainSec + 's') : ('免疫 ' + phState.remainSec + ' 秒'));
   // 闪避只在物理面上存在，且是「打不到」的直接原因，必须写出来
   var ev = this.getMonsterEvadeProfile(m, 'phys');
   if (ev && ev.dodgePct > 0) parts.push(short ? ('闪' + Math.round(ev.dodgePct * 100) + '%') : ('闪避 ' + Math.round(ev.dodgePct * 100) + '%'));
   return parts.join(short ? ' ' : ' · ');
+};
+
+// R230：这一波属于哪一档免疫相位（第 3 章起；章 = ceil(波 / 50)）。
+Game.prototype.getImmunePhaseBand = function (wave) {
+  var w = Math.max(1, Math.floor(Number(wave) || 1));
+  var chapter = Math.ceil(w / 50);
+  if (chapter < IMMUNE_PHASE_MIN_CHAPTER) return null;
+  var band = null;
+  for (var i = 0; i < IMMUNE_PHASE_BANDS.length; i++) {
+    if (chapter >= IMMUNE_PHASE_BANDS[i].chapter) band = IMMUNE_PHASE_BANDS[i];
+  }
+  return band;
+};
+
+// R230：这只怪现在是不是在免疫相位里。纯函数（ts 可传假时钟），门禁直接验。
+Game.prototype.getImmunePhaseState = function (m, ts) {
+  var ph = m && m.immunePhase;
+  if (!ph) return null;
+  var now = (typeof ts === 'number') ? ts : Date.now();
+  var per = Math.max(1, Number(ph.periodSec) || 12);
+  var up = Math.max(1, Number(ph.upSec) || 2);
+  var tSec = ((now / 1000) + (Number(ph.offsetSec) || 0)) % per;
+  if (tSec < 0) tSec += per;
+  var isUp = tSec < up;
+  return { up: isUp, type: ph.type, remainSec: Math.max(1, Math.ceil(isUp ? (up - tSec) : (per - tSec))) };
+};
+
+// R229：现在是不是「破绽窗口」（免疫解除）。纯函数，按秒取相位，方便门禁用假时钟验。
+Game.prototype.isImmuneBreakOpen = function (ts) {
+  var now = (typeof ts === 'number') ? ts : Date.now();
+  var phase = Math.floor(now / 1000) % IMMUNE_BREAK_PERIOD_SEC;
+  return phase >= (IMMUNE_BREAK_PERIOD_SEC - IMMUNE_BREAK_SEC);
+};
+
+// R228：免疫提示（每只怪只响一次）。号主要「有免疫时要有标注」——
+// 光飘一个「免疫」不够，得当场说清「该换什么打」。
+Game.prototype.hintImmune = function (m, type) {
+  if (!m || m._immuneHinted) return;
+  m._immuneHinted = true;
+  var isPhys = (m.immune === 'phys');
+  var nm = isPhys ? '物理免疫' : '法术免疫';
+  var tip = isPhys ? '换法术或真伤（法师 / 星术师 / 骑士）' : '换物理（魔剑士 / 影刃）或普攻';
+  try { this.showToast('🛡 ' + (m.name || '它') + ' ' + nm + ' · ' + tip, 'battle'); } catch (eHint) {}
 };
 
 // R160-P2 ③：免疫 / 闪避 / 破罩 / 狂暴 的统一飘字出口。
@@ -8107,6 +8446,20 @@ Game.prototype.buildUI = function() {
   this.bindPressFeedback(nameLb);
   topBar.addChild(nameLb);
   this._nameLb = nameLb;
+
+  // R219（号主 2026-12-08）：「名字和金币中间背面有个文字是什么？怎么挤到那里了，要不要去掉」。
+  // 那是 R183 加的**称号行**（`hudTitleLine`）：x 76..188 / y 35..49，
+  // 而金币底板是 x 76..208 / y 39..63 —— 两者横坐标完全重合、纵向重叠 10px，
+  // 金币底板又是在它之后 addChild 的（盖在上面），所以只剩 y 35..39 那一条边露出来，
+  // 看着就是「名字和金币之间一道挤住的残字」。这不是设计意图，是几何算错。
+  //
+  // 顶栏里也确实没有第二个位置：第 1 行（名字 76..188 / 职业 193..273）已满，
+  // 第 2 行（金币 76..208 / 钻石 / 锻造石）已满，第 3 行是签到那排按钮，
+  // 右上角又是微信胶囊的保留区 —— 所以按号主的判断**去掉**。
+  // 称号本身没丢：成就页第 ① 块身份卡里就写着当前称号与星级，
+  // 入口（我的档案）改挂到成就页标题栏右上角，见 openPersonalRecords。
+  // refreshTitleLabel 已按「没有这一行就什么都不做」写，这里不删字段也不留死代码。
+  this._titleLb = null;
 
   var jobDef = this.getJobDef ? this.getJobDef(this.jobId) : JOB_DEFS[0];
   var jobGroup = new eui.Group();
@@ -8888,10 +9241,12 @@ Game.prototype.buildUI = function() {
 
   // 主角本体位图：从 image2 概念稿裁切，替代旧的矢量角色外观。
   var heroSprite = new eui.Image();
-  this.fitImageToBox(heroSprite, this.getHeroAsset(), HERO_SPRITE_BOX, HERO_SPRITE_BOX,
-    Math.floor((HERO_GROUP_W - HERO_SPRITE_BOX) / 2), 4);
+  // R220：按**这套素材自己的可见区**定尺寸与落地（见 HERO_ART_METRICS 注释）——
+  // 26 套立绘的留边不同，写死一套盒子必然有人高不同 / 鞋底浮空。
+  this.fitHeroSprite(heroSprite, this.getHeroAsset());
   heroGroup.addChild(heroSprite);
   this._heroSprite = heroSprite;
+  heroGroup.scaleX = 1; heroGroup.scaleY = 1;
 
   // 旧矢量主角保留为代码兜底，但在战斗页隐藏，避免和位图叠影。
   var heroShape = new egret.Shape();
@@ -9003,19 +9358,19 @@ Game.prototype.buildUI = function() {
   heroNameBg.ellipseWidth = 8; heroNameBg.ellipseHeight = 8;
   heroNameBg.fillColor = THEME.bgMid; heroNameBg.fillAlpha = 0.85;
   heroNameBg.strokeColor = THEME.strokeGold; heroNameBg.strokeWeight = 0.5;
-  heroNameBg.horizontalCenter = 0; heroNameBg.top = 130;
+  heroNameBg.horizontalCenter = 0; heroNameBg.top = 155;
   heroGroup.addChild(heroNameBg);
   this._heroNameBg = heroNameBg;
   var heroName = new eui.Label();
   heroName.text = (AVATAR_DEFS[this.avatarIdx || 0] || AVATAR_DEFS[0]).name;
   heroName.size = 12; heroName.bold = true;
-  heroName.textColor = THEME.accentSoft; heroName.horizontalCenter = 0; heroName.top = 131;
+  heroName.textColor = THEME.accentSoft; heroName.horizontalCenter = 0; heroName.top = 156;
   heroGroup.addChild(heroName);
   this._heroNameLabel = heroName;
   this.levelLabel = new eui.Label();
   this.levelLabel.text = 'Lv.' + this.mainLevel; this.levelLabel.size = 12;
   this.levelLabel.textColor = THEME.accent; this.levelLabel.bold = true;
-  this.levelLabel.horizontalCenter = 0; this.levelLabel.top = 118;
+  this.levelLabel.horizontalCenter = 0; this.levelLabel.top = 145;
   heroGroup.addChild(this.levelLabel);
   this.heroGroup = heroGroup;
   this.battleGroup.addChild(heroGroup);
@@ -9037,7 +9392,7 @@ Game.prototype.buildUI = function() {
   this.dpsLabel.size = 12; this.dpsLabel.textColor = THEME.textDim;
   this.dpsLabel.width = CENTER_W; this.dpsLabel.height = 14;
   this.dpsLabel.textAlign = 'center';
-  this.dpsLabel.x = CENTER_X; this.dpsLabel.y = heroGroup.y + 146;
+  this.dpsLabel.x = CENTER_X; this.dpsLabel.y = heroGroup.y + 173;
   this.battleGroup.addChild(this.dpsLabel);
 
   // ===== R131 · 状态区重排 =====
@@ -9185,8 +9540,13 @@ Game.prototype.buildUI = function() {
   buffPill.touchEnabled = false;
   buffTap.addChild(buffPill);
   this.buffLabel = new eui.Label();
-  this.buffLabel.text = this.renderBuffSummary();
-  this.buffLabel.size = 12; this.buffLabel.textColor = 0xfbbf24;
+  // R199：文字不再在这里写死 —— applyBuffSummary() 会「先量字再定宽」，
+  // 宽 88 塞不下就长到 148，再长就截断加「…」（完整明细在点开的面板里）。
+  this.buffLabel.text = '';
+  // R207（号主 2026-12-08）：「增益那几项几项的文字也可以小一号，小点能显示的字更多，
+  // 因为它比周围的一些字都要大」。降到 11 号（版式阶梯里最小的一档，第三处例外，门禁已放行）：
+  // 同样宽度下能多塞约 1 个字，且不再抢周围 12 号读数的注意力。
+  this.buffLabel.size = 11; this.buffLabel.textColor = 0xfbbf24;
   this.buffLabel.width = BUFF_W; this.buffLabel.height = 20;
   this.buffLabel.textAlign = 'right'; this.buffLabel.verticalAlign = 'middle';
   this.buffLabel.x = 0; this.buffLabel.y = 0;
@@ -9196,6 +9556,12 @@ Game.prototype.buildUI = function() {
   this.bindPressFeedback(buffTap);
   statusBar.addChild(buffTap);
   this._buffTap = buffTap;
+  // R199：右边缘钉死（状态面板右侧内缩 10），宽度与位置交给 applyBuffSummary 现算。
+  this.buffPill = buffPill;
+  this._buffHit = buffHit;
+  this._buffRight = STATUS_X + STATUS_W - 10;
+  this._buffSummaryText = '';
+  this.applyBuffSummary();
 
   // 伤害飘字层（不可触摸）
   this.damageLayer = new eui.Group();
@@ -9246,23 +9612,32 @@ Game.prototype.buildUI = function() {
   // 连击常驻读数：只在 3 连以上出现，带半透明胶囊底衬，避免糊在战斗背景上。
   // 不叠里程碑飘字（实拍会与伤害数字、怪物名条糊成一团），改用缩放弹跳 + 音效反馈。
   this.comboBg = new eui.Rect();
-  this.comboBg.width = 176; this.comboBg.height = 22;
+  this.comboBg.width = 112; this.comboBg.height = 38;
   this.comboBg.fillColor = 0x0a1024; this.comboBg.fillAlpha = 0.88;
   this.comboBg.strokeColor = 0xffd166; this.comboBg.strokeWeight = 1; this.comboBg.strokeAlpha = 0.55;
   this.comboBg.ellipseWidth = 12; this.comboBg.ellipseHeight = 12;
-  // 放战斗区底部留白：顶部居中是 showToast 的位置，实拍里 toast 会把连击读数整条盖住。
-  // 用 BATTLE_H 相对定位，窄屏 / 横屏换了战斗区高度也跟着走。
-  // 靠左下：居中会压住主角名牌，右下是 BOSS 悬浮按钮，左下是唯一稳定留白。
-  this.comboBg.x = 10; this.comboBg.y = BATTLE_H - 76;
+  // R193-C：号主在开发者工具里指着这条说「遮挡了，需要往下移动」。
+  // 原位置 BATTLE_H-76 落在主角腰部，右端 x=186 直接压到主角靴子（实拍主角从 x≈167 起）。
+  // 往下让到主角「星语法师 / DPS」那一行的左手边，但那条竖条只有约 140 宽（右边就是主角 167
+  // 与名牌 150），一句话 145px 的单行塞不进去 —— 所以拆两行：连击一行、手动输出一行。
+  //   · 纵向 BATTLE_H-52 高 38 → 底边离状态带 7px，与名牌同排
+  //   · 横向 x=8 宽 112 → 右端 120，离主角 47px、离名牌 30px，两边都不压
+  // 为什么不能更低：再往下就是名牌 / DPS；为什么不能靠右：右上是 BOSS 悬浮按钮。
+  this.comboBg.x = 8; this.comboBg.y = BATTLE_H - 52;
   this.comboBg.visible = false;
   this.damageLayer.addChild(this.comboBg);
   this.comboLabel = new eui.Label();
   this.comboLabel.text = '';
-  this.comboLabel.size = 14; this.comboLabel.bold = true;
+  this.comboLabel.size = 12; this.comboLabel.bold = true;
   this.comboLabel.textColor = 0xffd166;
-  this.comboLabel.width = 176; this.comboLabel.height = 22;
+  this.comboLabel.width = 112; this.comboLabel.height = 38;
+  this.comboLabel.multiline = true;
+  // R193-C 订正：原来写了 lineSpacing = -2，两行 12 号字只剩 15px 行高，
+  // 汉字上下沿直接叠在一起（号主截图「文字行距再优化一下，有些重叠了」）。
+  // 12 号的自然行高是 17（UI.LH[12]），两行 34 —— 胶囊给 38，留 4px 上下呼吸。
+  this.comboLabel.lineSpacing = 0;
   this.comboLabel.textAlign = 'center'; this.comboLabel.verticalAlign = 'middle';
-  this.comboLabel.x = this.comboBg.x; this.comboLabel.y = BATTLE_H - 76;
+  this.comboLabel.x = this.comboBg.x; this.comboLabel.y = BATTLE_H - 52;
   this.comboLabel.visible = false;
   this.damageLayer.addChild(this.comboLabel);
 
@@ -9281,14 +9656,16 @@ Game.prototype.buildUI = function() {
 
   // R50：号主「中心部弹窗太频繁，重要信息归个类展示」。
   // 战斗播报不再逐条抢屏幕中央，按类别聚到这条常驻战况读数（3 秒窗口）；
-  // 与连击读数共用左下留白、互斥显示。重大事件（首领 / 阵亡 / 珍宝）仍走居中气泡。
+  // 与连击读数互斥显示。重大事件（首领 / 阵亡 / 珍宝）仍走居中气泡。
+  // R193-B：位置/宽度不再写死在这里 —— refreshBattleNotice 每次都按消息带重新算，
+  // 这里的初值只是「第一次刷新前别出框」的兜底。
   this.noticeBg = new eui.Rect();
   this.noticeBg.width = 196; this.noticeBg.height = 22;
   this.noticeBg.fillColor = 0x0a1024; this.noticeBg.fillAlpha = 0.88;
   this.noticeBg.strokeColor = THEME.strokeSoft; this.noticeBg.strokeWeight = 1;
   this.noticeBg.strokeAlpha = 0.6;
   this.noticeBg.ellipseWidth = 12; this.noticeBg.ellipseHeight = 12;
-  this.noticeBg.x = 10; this.noticeBg.y = BATTLE_H - 76;
+  this.noticeBg.x = 12; this.noticeBg.y = 6;
   this.noticeBg.visible = false;
   this.noticeBg.touchEnabled = false;
   this.damageLayer.addChild(this.noticeBg);
@@ -9298,7 +9675,7 @@ Game.prototype.buildUI = function() {
   this.noticeLabel.textColor = THEME.textMain;
   this.noticeLabel.width = 188; this.noticeLabel.height = 22;
   this.noticeLabel.textAlign = 'left'; this.noticeLabel.verticalAlign = 'middle';
-  this.noticeLabel.x = 16; this.noticeLabel.y = BATTLE_H - 76;
+  this.noticeLabel.x = 20; this.noticeLabel.y = 7;
   this.noticeLabel.visible = false;
   this.noticeLabel.touchEnabled = false;
   this.damageLayer.addChild(this.noticeLabel);
@@ -9311,6 +9688,11 @@ Game.prototype.buildUI = function() {
   // 挂 main 只需保证 addChild 在 battleGroup 之后，z 序就在战斗画面上层。
   this.buildBossFloatBtn(stageW, BATTLE_Y, BATTLE_H);
   this.main.addChild(this._bossBtnGroup);
+
+  // R197：战斗画面左侧的「自动攻击 / 自动施法」两颗快捷开关。和 BOSS 悬浮键同一套理由挂 main
+  // （battleGroup 带 scrollRect，将来加位移动画会把按钮一起拖走），addChild 在 battleGroup 之后
+  // 保证 z 序在战斗画面之上；未解锁时整组 visible=false，画面上就是空的。
+  this.buildAutoQuickToggle(this.main, BATTLE_Y, BATTLE_H);
 
   this.main.addChild(statusBar);
 
@@ -9418,19 +9800,19 @@ Game.prototype.buildUI = function() {
     { text: '转生', icon: 'rebirth', fn: function() { self.openRebirth(); } },
     { text: '宝库', icon: 'vault', fn: function() { self.openVault(); } },
     { text: '图鉴', icon: 'codex', fn: function() { self.openMonsterCodex(); } },
-    // R21：好友榜是这个游戏的核心循环（用户原话：就是为了朋友之间的比拼）。
-    // 原名「成绩」看不出是跟谁比，改成「好友榜」直给。
-    { text: '好友榜', icon: 'ranking', fn: function() { self.openFriendRanking(); } }
+    // R180：号主决定走单机（不做隐私声明、不联网），原「好友榜」整条链路下线，
+    // 这一格改成「个人成就」——同样是「我走到哪了」，但数据全在本机。
+    { text: '成就', icon: 'ranking', fn: function() { self.openPersonalRecords(); } }
   ];
   for (var i = 0; i < navItems.length; i++) {
     var nb = this.createNavBtn(navItems[i].text, navItems[i].icon, navItems[i].fn);
     navBar.addChild(nb);
     // 转盘的可领次数现在挂在宝库入口上（宝库是第一层，转盘在它里面）
     if (navItems[i].icon === 'vault') this.attachBadge(nb, '星盘', 29, -5);
-    // R21：好友榜今天还没领过奖励 → 挂红点，把「看榜有收益」变成可感知的入口。
+    // R180：每天首次打开个人成就仍有金币 → 红点照着挂，入口信号不变。
     if (navItems[i].icon === 'ranking') {
       this._rankNavBtn = nb;
-      this.attachBadge(nb, '好友榜', 29, -5);
+      this.attachBadge(nb, '纪录', 29, -5);
     }
   }
   this.main.addChild(navBar);
@@ -10098,7 +10480,7 @@ Game.prototype.getBuffDetail = function() {
       push('debuff', '裂伤' + sec(ms.bleedTime) + 's', '裂伤', '每秒 -' + Math.max(1, Math.floor(ms.bleedPerSec || 0)) + ' 生命 · 剩余 ' + sec(ms.bleedTime) + ' 秒');
     }
     if ((Number(ms.poisonTime) || 0) > 0) {
-      push('debuff', '中毒' + sec(ms.poisonTime) + 's', '中毒', '每秒 -' + Math.max(1, Math.floor(ms.poisonPerSec || 0)) + ' 生命 · 治疗 -25% · 剩余 ' + sec(ms.poisonTime) + ' 秒');
+      push('debuff', '腐化' + sec(ms.poisonTime) + 's', '腐化', '每秒 -' + Math.max(1, Math.floor(ms.poisonPerSec || 0)) + ' 生命 · 治疗 -25% · 剩余 ' + sec(ms.poisonTime) + ' 秒');
     }
     if ((Number(ms.siphonTime) || 0) > 0) {
       push('debuff', '侵蚀' + sec(ms.siphonTime) + 's', '侵蚀', '每秒 -' + Math.max(1, Math.floor(ms.siphonPerSec || 0)) + ' 法力 · 剩余 ' + sec(ms.siphonTime) + ' 秒');
@@ -10131,10 +10513,10 @@ Game.prototype.renderBuffSummary = function() {
   // R160-P2 / R162：顶部这一行是**玩家唯一不用点开就能看到的自己状态**。
   // 改前只显示「增益 N 项 ›」，被挂毒 / 冰冻时只靠文字变红 —— 号主 2026-11-17：
   // 「主角和怪物 boss 这些都要有状态和文字体现出来」，所以这里直接把**最要紧的那一条**写出来。
-  // 优先级：控制（冰冻）> 持续伤（裂伤/中毒）> 时间类（虚弱/侵蚀/灼烧）> 增益计数。
+  // 优先级：控制（冰冻）> 持续伤（裂伤/腐化）> 时间类（虚弱/侵蚀/灼烧）> 增益计数。
   var d = this.getBuffDetail();
   var urgent = null;
-  var order = ['冰冻', '裂伤', '中毒', '虚弱', '侵蚀', '体力灼烧', '暴击降低', '冷却延长'];
+  var order = ['冰冻', '裂伤', '腐化', '虚弱', '侵蚀', '体力灼烧', '暴击降低', '冷却延长'];
   for (var oi = 0; oi < order.length && !urgent; oi++) {
     for (var di = 0; di < d.debuff.length; di++) {
       if (d.debuff[di].name === order[oi]) { urgent = d.debuff[di]; break; }
@@ -10155,6 +10537,80 @@ Game.prototype.renderBuffSummary = function() {
 
 Game.prototype.hasActiveDebuff = function() {
   return this.getBuffDetail().debuff.length > 0;
+};
+
+// ==================== R199 · 状态胶囊：先量字再定宽 ====================
+// 号主 2026-12-08：「首页这个增益按钮跟这个数字这一块有点超行了，当前的内容显示不全，
+// 看看它到底能放多少字，字多的时候怎么处理，这一块超出了整体界面」。
+//
+// 根因：胶囊宽度写死 88、文字右对齐且不折行。
+//   · 常态「增益 5 项 ›」≈73pt —— 正好塞得下，所以平时看不出问题；
+//   · 一挂上状态就变成「增益 3 项 · 冰冻1s ›」≈150pt —— 右对齐会让它**向左溢出胶囊**，
+//     长到一定程度就压到左边的「本局 N 只 · 金币 +M」上，也就是号主说的「超出整体界面」。
+//
+// 现在按「量出来多宽就多宽」处理，上限 148（再宽必然压到本局节奏读数）：
+//   88 ≤ 宽 ≤ 148 → 跟着字走，右边缘钉死在状态面板右侧内缩 10 的位置；
+//   量出来 > 148    → 按字截断 + 「…」，可点标记「 ›」永远保留（R141 契约）。
+// 完整明细本来就在点开的「当前状态」面板里（R141/R160-P2 那条文案契约一字未动）。
+var BUFF_MIN_W = 88;
+var BUFF_MAX_W = 148;
+
+// 量一段文字的像素宽。走 egret 的真实排版（H5 / 微信同一套），无头环境下退回
+// 「中文 1em / 其余 0.55em」的估算 —— 探针与单测都靠这条兜底跑得动。
+Game.prototype.measureLabelWidth = function(str, size) {
+  var s = String(str == null ? '' : str);
+  if (!s) return 0;
+  var px = size || 12;
+  try {
+    if (typeof egret !== 'undefined' && egret && egret.TextField) {
+      if (!this._measureField) {
+        this._measureField = new egret.TextField();
+        this._measureField.bold = true;
+      }
+      this._measureField.size = px;
+      this._measureField.text = s;
+      var w = this._measureField.textWidth;
+      if (w > 0) return w;
+    }
+  } catch (eMeasure) {}
+  var est = 0;
+  for (var i = 0; i < s.length; i++) {
+    est += (s.charCodeAt(i) > 0x2E80 ? 1 : 0.55) * px;
+  }
+  return est;
+};
+
+// 幂等：文字没变就不动显示列表（守 R36）。buildUI 与 updateUI 都走这里。
+Game.prototype.applyBuffSummary = function() {
+  var group = this._buffTap;
+  var label = this.buffLabel;
+  var pill = this.buffPill;
+  if (!group || !label || !pill) return;
+  var text = this.renderBuffSummary();
+  if (text === this._buffSummaryText) return;
+  this._buffSummaryText = text;
+
+  var size = label.size || 12;
+  var pad = 10;                       // 右内边距：留一点给圆角，别让「›」贴边
+  var need = Math.ceil(this.measureLabelWidth(text, size)) + pad;
+  var w = Math.max(BUFF_MIN_W, Math.min(BUFF_MAX_W, need));
+  var shown = text;
+  if (need > BUFF_MAX_W) {
+    // 截断时把「 ›」当不可拆的后缀保住，只砍正文。
+    var tail = ' ›';
+    var body = text.slice(0, Math.max(0, text.length - tail.length));
+    while (body.length > 1 &&
+      this.measureLabelWidth(body + '…' + tail, size) + pad > BUFF_MAX_W) {
+      body = body.slice(0, body.length - 1);
+    }
+    shown = body + '…' + tail;
+  }
+  label.text = shown;
+  label.width = Math.max(0, w - pad);
+  pill.width = w;
+  if (this._buffHit) this._buffHit.width = w;
+  group.width = w;
+  group.x = Math.max(0, (this._buffRight || 0) - w);
 };
 
 // 与键盘帮助 / 今日面板同骨架：标准遮罩 + 标题 + 滚动分组卡，右下返回由工厂统一提供。
@@ -10327,24 +10783,264 @@ Game.prototype.handleGoalTap = function() {
   }
 };
 
+// ==================== R197 · 战斗画面左侧「自动攻击 / 自动施法」快捷开关 ====================
+// 号主 2026-12-08：「主界面上不要，就是在那个画面战斗的那个位置，比如说左边那个位置放上去，
+// 不要和其他的技能挤在一起」+「解锁的话才出现，没解锁就空着，直到触发解锁条件」。
+//
+// 位置（战斗区左中，竖着两颗）：x = 72..118，底边贴战斗区底部往上 56。
+// 为什么是这里（四个邻居都数过，不压任何一个）：
+//   · 左边 3..71 是 4 个队友位（SUP_COL_W=68），所以从 72 起才不压队友；
+//   · 右边主角 x 从 124 起（CENTER_X 72 + (231-126)/2），所以 118 收手，留 6px；
+//   · 上面 56..151(0.27·BATTLE_H) 是怪物带，所以两颗整体压在怪物带下方；
+//   · 下面 BATTLE_H-52 起是连击读数胶囊（宽 112），所以底边停在 -56：两者相交不了；
+//   · 右下 96×92 是 BOSS 悬浮键、顶部 4..16 是 BOSS 血条、技能栏 7 格按 HOME_GRID 铺满 375 ——
+//     全都不在这块里。等于把「左侧那条一直空着的中段」用起来，不动任何既有控件与 band 表。
+// 热区 44 高、视觉 30 高居中：与「签到 / 今日 / 设置」同一口径（UI 规范 §8.1 下限 44）。
+//
+// 解锁口径：**完全复用** AUTO_RELICS / isAutoRelicUnlocked（attack = 第 100 波 / 10 BOSS；
+// skill = 第 250 波 / 转生 2 次），不新增第二套门槛、不新增存档字段。
+// 未解锁 = 整组 visible=false（号主要的「空着」）；解锁那一刻给一次 toast，告诉玩家入口在哪。
+// 生效口径：唯一写入口仍是 setAutoEnabled（R35 / R164），这里只负责「按一下」和「显示状态」。
+var AUTO_QUICK_DEFS = [
+  // R222：左边这颗从「自动攻击开关」改成**狂暴**（30 秒爆发 / 5 分钟冷却）。
+  // 普攻本身已经常开，这里不再有「关掉普攻」的语义。
+  { id: 'attack', icon: '⚡', label: '狂暴', name: '狂暴模式' },
+  { id: 'skill', icon: '✦', label: '自动施法', name: '自动施法' }
+];
+// R207（号主 2026-12-08）：「写上自动攻击，下边有个开启，然后时间倒计时；自动施法也一样，
+// 加个开启图标」「文字跟框没真正对齐、往上偏了，调到正中」「字可以小一点」。
+// 所以改成**三行**：名称（自动攻击 / 自动施法）· 状态（开启 / 基础 / 手动 / 关闭）· 倒计时。
+// 三行各 15 高 = 45，盒子 46 —— 上下正好各留 0.5，视觉是真正居中（旧的固定 17/16 偏移会偏上）。
+// R218（号主 2026-12-08）：「自动攻击和自动施法的文字和按钮都再小一些，太大了，在画面上也不好看」。
+// 上一版 52×48、三行各 12 号加粗，摆在 126 宽的主角旁边确实压秤。
+// 这一版整体收一档：
+//   · 盒子 52×48 → **48×41**（面积 -23%），两颗之间的缝 6 → 5；
+//   · 三行行高 15 → **13**，字号 12 → **11**（版式阶梯里最小的一档，
+//     本次是第 3 处 11 号，门禁已按「恰好 3 处」收紧，见 R218 注释）；
+//   · 热区仍守 UI 规范 §8.1 的 44 —— 视觉比热区小，点击手感不缩水。
+// 宽度不能再收：11 号下「自动攻击」四个汉字正好 44px，48 宽只剩 2px 边距，
+// 实拍放大一看字是贴着框的（r197-02）。所以宽度保留 52（44 + 4×2 呼吸），
+// 只压高度 —— 视觉变小主要来自「行高 15→13 + 字号 12→11 + 盒高 48→41」。
+var AUTO_QUICK_W = 52;
+var AUTO_QUICK_H = 41;          // 视觉高：1 + 13×3 + 1
+var AUTO_QUICK_HIT = 44;        // 热区仍是规范下限 44（视觉居中，上下各留 1.5）
+var AUTO_QUICK_GAP = 5;         // 两颗之间留一道 5px 缝，读起来是「两个按钮」而不是一长条
+var AUTO_QUICK_ROW_H = 13;
+var AUTO_QUICK_ROW_TOP = 1;     // 第一行距顶 1、末行距底 1 —— 三行合起来视觉居中
+var AUTO_QUICK_X = 72;          // 队友列 3..71 的右边；48 宽收到主角 124 之前还余 4px
+var AUTO_QUICK_BOTTOM_PAD = 56; // 底边离战斗区底部：连击胶囊顶边是 BATTLE_H-52，留 4px 让开
+
+// parent = main、battleY/battleH 用 buildUI 的同一组真值（与 BOSS 悬浮键同源），
+// 于是任何屏高下两颗都跟着战斗区走，不需要第二套坐标。
+Game.prototype.buildAutoQuickToggle = function(parent, battleY, battleH) {
+  if (!parent) return;
+  var self = this;
+  var stackH = AUTO_QUICK_DEFS.length * AUTO_QUICK_HIT +
+    (AUTO_QUICK_DEFS.length - 1) * AUTO_QUICK_GAP;
+  var top = Math.round(battleY + battleH - AUTO_QUICK_BOTTOM_PAD - stackH);
+  this._autoQuickTop = top;
+  this._autoQuick = [];
+  for (var i = 0; i < AUTO_QUICK_DEFS.length; i++) {
+    var d = AUTO_QUICK_DEFS[i];
+    var g = new eui.Group();
+    g.name = 'autoQuick_' + d.id;
+    g.width = AUTO_QUICK_W; g.height = AUTO_QUICK_HIT;
+    g.x = AUTO_QUICK_X;
+    g.y = top + i * (AUTO_QUICK_HIT + AUTO_QUICK_GAP);
+    g.touchEnabled = true;
+    g.visible = false;          // 未解锁 = 空着：不占视觉，EUI 也不会派发触摸
+    var bg = new eui.Rect();
+    bg.width = AUTO_QUICK_W; bg.height = AUTO_QUICK_H;
+    // 视觉比热区矮，居中放进 44 的热区里。
+    bg.y = Math.floor((AUTO_QUICK_HIT - AUTO_QUICK_H) / 2);
+    bg.ellipseWidth = 8; bg.ellipseHeight = 8;   // UI-SPEC 圆角 5 档里的 R_M=8
+    bg.fillColor = 0x1a1030; bg.fillAlpha = 0.9;
+    bg.strokeColor = 0x6b5a9a; bg.strokeWeight = 0.9; bg.strokeAlpha = 0.6;
+    bg.touchEnabled = false;
+    g.addChild(bg);
+    // R207：三行严格等分 —— 每行自己 verticalAlign=middle，
+    // 所以「名称 / 状态 / 倒计时」是真正居中，不会再像旧的固定 17/16 偏移那样整体偏上。
+    // R218：行高 15 → 13、字号 12 → 11（整体收一档，见文件顶部常量注释）。
+    var rowAt = function (text, row, color, bold) {
+      var y = bg.y + AUTO_QUICK_ROW_TOP + row * AUTO_QUICK_ROW_H;
+      var t = new eui.Label();
+      t.text = text;
+      t.size = 11; t.bold = !!bold;
+      t.textColor = color;
+      t.width = AUTO_QUICK_W; t.height = AUTO_QUICK_ROW_H;
+      t.x = 0; t.y = y;
+      t.textAlign = 'center'; t.verticalAlign = 'middle';
+      t.touchEnabled = false;
+      g.addChild(t);
+      return t;
+    };
+    var titleLb = rowAt(d.label, 0, 0xf1e9ff, true);    // 自动攻击 / 自动施法
+    var lb = rowAt('●开启中', 1, 0x7be8b7, true);       // 状态（第一帧覆盖）
+    var timeLb = rowAt('', 2, 0xcdb98a, false);         // 倒计时：开启中=剩余时长 / 冷却中=冷却剩余
+    (function(id) {
+      g.addEventListener(egret.TouchEvent.TOUCH_TAP, function() {
+        // visible=false 时 EUI 根本不派发触摸，所以这里天然只有「已解锁」才进得来；
+        // 未解锁那一侧仍由 setAutoEnabled 兜底（给精确条件文案），双保险。
+        self.onAutoQuickTap(id);
+      }, self);
+    })(d.id);
+    this.bindPressFeedback(g);
+    parent.addChild(g);
+    this._autoQuick.push({
+      id: d.id, icon: d.icon, name: d.name, labelTitle: d.label,
+      group: g, bg: bg, title: titleLb, label: lb, time: timeLb, seen: false
+    });
+  }
+  // first=true：老档一进来就持有珍宝时只上色、不刷「新入口」toast（玩家早就知道有这功能）。
+  this.updateAutoQuick(true);
+};
+
+// R221：未解锁时胶囊第三行要写的**短门槛**（48 宽 / 11 号字，最多 5 个字符宽）。
+// 从 AUTO_RELICS 读，改门槛只改那张表，这里不会漂。
+Game.prototype.getAutoUnlockShort = function(id) {
+  var d = this.findAutoRelic(id);
+  if (!d) return '';
+  if (d.wave > 0) return '第' + d.wave + '波';
+  if (d.rebirth > 0) return '转生' + d.rebirth + '次';
+  if (d.bossKills > 0) return 'BOSS' + d.bossKills;
+  return '';
+};
+
+// 幂等刷新：按「是否解锁 / 是否生效」给两颗胶囊上色。挂在 updateUI 的既有时钟上，零新增定时器。
+// 幂等刷新：按「是否解锁 / 现在哪一档」给两颗胶囊上色。挂在 updateUI 的既有时钟上，零新增定时器。
+Game.prototype.updateAutoQuick = function(first) {
+  var list = this._autoQuick;
+  if (!list || !list.length) return;
+  var fresh = [];
+  for (var i = 0; i < list.length; i++) {
+    var q = list[i];
+    var unlocked = this.isAutoRelicUnlocked(q.id);
+    var tier = this.getAutoTier(q.id);
+    // R208（号主）：「按钮上必须要有一个状态的图标 —— 开启中、关闭中、冷却中」，
+    // 并且「开启倒计时完了之后还会出现一个冷却倒计时」。
+    // R215 新增第四态「可开启」：冷却回满的那一段停在门口等玩家点，
+    // 不然挂机回来会看到「又在冷却」——时间被偷偷烧掉了。
+    //   开启中 → ●开启中 + 剩余时长（5:00 → 0:00）
+    //   冷却中 → ◐冷却中 + 冷却剩余（2:59:58 → 0:00）
+    //   可开启 → ◉可开启 + 待用的 5:00（点了才开始扣）
+    //   关闭中 → ○关闭中
+    var stateTxt, tone, timeTxt;
+    if (!unlocked) {
+      // R221（号主 2026-12-09：「昨天加的自动攻击 / 自动施法，推出去的版本里没有了」）：
+      // 真因不是没做，是 R197 定的「未解锁就空着」—— 存档被清成 0 级后整组 visible=false，
+      // 玩家（包括号主自己）看到的就是「功能没上」。
+      // 现在改成**未解锁也显示**：置灰 + 写明门槛 + **不吃点击**（touchEnabled=false，
+      // R197-A 的「不吞战斗点击」因此仍然成立），解锁那一刻照旧上色并给一次提示。
+      stateTxt = '🔒未解锁';
+      timeTxt = this.getAutoUnlockShort(q.id);
+      tone = 'locked';
+    } else if (tier === 'full') {
+      // R222：左边那颗已经是狂暴，状态行写「狂暴中」；右边施法仍是「开启中」。
+      stateTxt = q.id === 'attack' ? '●狂暴中' : '●开启中';
+      timeTxt = this.formatAutoTime(this.getAutoTime(q.id));
+      tone = 'full';
+    } else if (tier === 'cooling') {
+      stateTxt = '◐冷却中';
+      timeTxt = this.formatAutoCooldown(this.getAutoCooldownLeftMs(q.id));
+      tone = 'cooling';
+    } else if (tier === 'ready') {
+      stateTxt = '◉可开启';
+      timeTxt = this.formatAutoTime(this.getAutoTime(q.id));
+      tone = 'ready';
+    } else {
+      stateTxt = '○关闭中';
+      timeTxt = '';
+      tone = 'off';
+    }
+    // R221：可见性不再跟解锁绑死；吃不吃点击才跟解锁绑死。
+    setVisual(q.group, 'visible', true);
+    setVisual(q.group, 'touchEnabled', unlocked);
+    setVisual(q.title, 'text', q.labelTitle);
+    setVisual(q.label, 'text', stateTxt);
+    if (q.time) setVisual(q.time, 'text', timeTxt);
+    setVisual(q.title, 'textColor',
+      (tone === 'full' || tone === 'ready') ? 0xffe9a8
+        : (tone === 'locked' ? 0x6f6a86 : (tone === 'cooling' ? 0xd9d2f5 : 0x8f88a8)));
+    setVisual(q.label, 'textColor',
+      tone === 'full' ? 0x7be8b7
+        : (tone === 'ready' ? 0xffd36e
+          : (tone === 'cooling' ? 0xffb46e : (tone === 'locked' ? 0x6f6a86 : 0x8b83ad))));
+    setVisual(q.time, 'textColor',
+      tone === 'locked' ? 0x6f6a86 : (tone === 'cooling' ? 0xc9a06a : 0xcdb98a));
+    setVisual(q.bg, 'fillColor',
+      tone === 'full' ? 0x2a2410
+        : (tone === 'ready' ? 0x2a2410
+          : (tone === 'cooling' ? 0x241a10 : (tone === 'locked' ? 0x14101f : 0x1a1030))));
+    setVisual(q.bg, 'strokeColor',
+      (tone === 'full' || tone === 'ready') ? THEME.accent
+        : (tone === 'cooling' ? 0xc9853a : (tone === 'locked' ? 0x4a4270 : 0x6b5a9a)));
+    setVisual(q.bg, 'strokeAlpha', tone === 'off' || tone === 'locked' ? 0.6 : 0.9);
+    if (unlocked && !q.seen && first !== true) fresh.push(q.name);
+    if (unlocked) q.seen = true;
+  }
+  // 新入口提示：每帧只在「这一次刷新里刚变可见」时说话，且合并成一条（两颗前后脚到手也只响一次）。
+  // 面板开着时静默 —— 玩家正在读升级 / 离线收益，底下来的 HUD 上新提示只会打断阅读。
+  if (fresh.length && !this._panelOverlay) {
+    this.showToast('🔓 左侧新增：' + fresh.join(' / '));
+  }
+};
+
 Game.prototype.toggleAutoAttack = function(e) {
   if (e && e.stopPropagation) e.stopPropagation();
-  // R33：宝物没到手就是「尚未解锁」，不是「玩家把开关关了」，不能靠设置页绕过。
-  // R35：条件文案改为从 findAutoRelic 读，门槛调整后不会出现「文案说 3 BOSS、实际要 10」的漂移。
-  if (!this.isAutoRelicUnlocked('attack')) {
-    var d = this.findAutoRelic('attack');
-    this.showToast('🔒 未获得「永动发条」· ' + (d ? d.cond : '') + ' 后开启', 'battle');
+  // R222：这个名字保留（键盘 A / 老调用点 / 门禁都按它找），语义改成「按一下狂暴」。
+  return this.activateBerserk();
+};
+
+// R208：胶囊点按的唯一分发口 —— 按当前档位决定「关 / 开 / 续时长 / 开始用这一段」。
+Game.prototype.onAutoQuickTap = function(id) {
+  // R222：狂暴只有「按一下开」这一种操作，走自己的入口。
+  if (id === 'attack') return this.activateBerserk();
+  var tier = this.getAutoTier(id);
+  if (tier === 'locked') {
+    // R221：未解锁的胶囊现在看得见但 touchEnabled=false，正常点不到；
+    // 这里留一条兜底（键盘 / 探针直调时给精确条件），不再是静默返回。
+    var d = this.findAutoRelic(id);
+    if (d) this.showToast('🔒 未获得「' + d.name + '」· ' + d.cond + ' 后开启', 'battle');
     return;
   }
-  this.autoAttackEnabled = !this.autoAttackEnabled;
-  this.updateAutoBtn();
-  this.saveGame();
-  // R142：关掉后主角与队友真的停手，toast 必须把这件事说清楚，别再让玩家以为「关了没用」。
-  this.showToast(this.autoAttackEnabled ? '↻ 自动战斗已开启'
-    : '↻ 手动模式：主角与队友已停手，连点数次可叠连击');
+  if (tier === 'cooling') { this.tryAutoTimeAd(id); return; }
+  // R215：冷却回满的那一段停在「可开启」，点一下才开始扣时间。
+  if (tier === 'ready') {
+    this.armAutoTime(id);
+    var nm = id === 'attack' ? '狂暴' : '自动施法';
+    var left = this.getAutoTime(id);
+    this.showToast('▶ ' + nm + '已开启 · 这一段 ' + this.formatAutoTime(left) + '，用完进冷却');
+    try { this.updateAutoQuick(); } catch (e) {}
+    return;
+  }
+  this.setAutoEnabled(id, tier !== 'full');            // full → 关；off → 开
+};
+
+// R208：冷却中点胶囊 = 想马上再开一段。
+// 流量主开通后这里直接弹激励视频（看完 +5 分钟）；没开通 / 没配额时如实说还要等多久。
+Game.prototype.tryAutoTimeAd = function(id) {
+  var key = id === 'skill' ? 'skill' : 'attack';
+  var pool = AUTO_POOLS[key];
+  var name = pool.label;
+  var left = this.getAutoCooldownLeftMs(id);
+  var segTxt = pool.segSec >= 60 ? (pool.segSec / 60) + ' 分钟' : pool.segSec + ' 秒';
+  if (this.hasRewardAdEntry && this.hasRewardAdEntry('autotime') &&
+    typeof this.playRewardAd === 'function') {
+    var self = this;
+    this.playRewardAd('autotime', function() {
+      self.grantAutoTime(id, pool.segSec);
+      self.showToast('▶ ' + name + ' +' + segTxt + ' · 冷却已跳过');
+      self.updateAutoQuick();
+    });
+    return;
+  }
+  this.showToast('⏳ ' + name + '冷却中 · ' + this.formatAutoRegen(left) + '后可再开 ' + segTxt);
 };
 
 Game.prototype.updateAutoBtn = function() {
+  // R197：主界面两颗快捷开关（自动攻击 / 自动施法）挂在这条既有刷新链上 ——
+  // setAutoEnabled / toggleAutoAttack / 键盘 A·Q 都按这个名字回调，所以不必新增调用点。
+  this.updateAutoQuick();
   var active = this.isAutoActive('attack');
   var held = this.isAutoRelicUnlocked('attack');
   if (this.autoBtnBg) {
@@ -10386,14 +11082,14 @@ Game.prototype.bindEvents = function() {
 var KEYBOARD_BINDINGS = [
   { code: 'Space',   key: ' ',       label: '空格',   group: '战斗', desc: '手动击打（与点击战场同一入口）', scope: 'battle', action: 'attack' },
   { code: 'Digit1',  key: '1',       label: '1 – 7',  group: '战斗', desc: '释放第 N 个技能（含小键盘）', scope: 'battle', action: 'skill' },
-  { code: 'KeyA',    key: 'a',       label: 'A',      group: '战斗', desc: '自动战斗 开 / 关', scope: 'battle', action: 'autoAttack' },
+  { code: 'KeyA',    key: 'a',       label: 'A',      group: '战斗', desc: '狂暴：按一下开 30 秒', scope: 'battle', action: 'autoAttack' },
   { code: 'KeyQ',    key: 'q',       label: 'Q',      group: '战斗', desc: '自动施法 开 / 关（未解锁时给提示）', scope: 'battle', action: 'autoCast' },
   { code: 'KeyU',    key: 'u',       label: 'U',      group: '导航', desc: '升级', scope: 'battle', method: 'openUpgrade' },
   { code: 'KeyR',    key: 'r',       label: 'R',      group: '导航', desc: '招募', scope: 'battle', method: 'openRecruit' },
   { code: 'KeyC',    key: 'c',       label: 'C',      group: '导航', desc: '图鉴', scope: 'battle', method: 'openMonsterCodex' },
   { code: 'KeyT',    key: 't',       label: 'T',      group: '导航', desc: '转生', scope: 'battle', method: 'openRebirth' },
   { code: 'KeyV',    key: 'v',       label: 'V',      group: '导航', desc: '宝库', scope: 'battle', method: 'openVault' },
-  { code: 'KeyF',    key: 'f',       label: 'F',      group: '导航', desc: '好友榜', scope: 'battle', method: 'openFriendRanking' },
+  { code: 'KeyF',    key: 'f',       label: 'F',      group: '导航', desc: '成就', scope: 'battle', method: 'openPersonalRecords' },
   { code: 'KeyS',    key: 's',       label: 'S',      group: '常用', desc: '设置', scope: 'battle', method: 'openSettingsPanel' },
   { code: 'KeyK',    key: 'k',       label: 'K',      group: '常用', desc: '签到', scope: 'battle', method: 'openCheckin' },
   { code: 'KeyD',    key: 'd',       label: 'D',      group: '常用', desc: '每日任务', scope: 'battle', method: 'openDailyTasks' },
@@ -10406,7 +11102,7 @@ Game.prototype.bindKeyboard = function() {
   var self = this;
   var bound = false;
   var norm = function(v) { return String(v || '').toLowerCase(); };
-  // H5 的输入框 / 输入法组词态一律让行；小游戏那条链是 showKeyboard 文本输入，不走这里。
+  // 输入法组词态一律让行（R188 起产品内已无任何文本输入，这里保留是给浏览器原生输入兜底）。
   var isEditable = function(t) {
     if (!t) return false;
     var tag = String(t.tagName || '').toUpperCase();
@@ -10598,7 +11294,8 @@ Game.prototype.refreshComboLabel = function() {
   // R35：号主口径是「按点击频率享受手动加成」，实现走的是单次手动输出乘区
   // （点击本身就是攻速，再叠攻速乘区会与自动攻击 1 秒 1 次的基准重复计算）。
   // 文案按实现如实写「手动输出」，不把伤害加成冒充成攻速加成。
-  if (on) this.comboLabel.text = '连击 ×' + c + '  手动输出 +' +
+  // R193-C：拆两行 —— 单行 145px 塞不进主角左侧那条 112 的留白（见 buildUI 里的注释）。
+  if (on) this.comboLabel.text = '连击 ×' + c + '\n手动输出 +' +
     Math.round((CONFIG.comboDamageMult(c) - 1) * 100) + '%';
 };
 
@@ -10624,7 +11321,9 @@ Game.prototype.pulseComboLabel = function() {  var lb = this.comboLabel;
   if (!lb) return;
   try {
     egret.Tween.removeTweens(lb);
-    lb.scaleX = 1.35; lb.scaleY = 1.35;
+    // R193-C：连击读数收窄到 112 之后，1.35 倍峰值会到 151px，摸到名牌（x≈150）。
+    // 1.18 峰值 = 132px，仍能看出「弹了一下」，又不会越界。
+    lb.scaleX = 1.18; lb.scaleY = 1.18;
     lb.textColor = 0xffffff;
     egret.Tween.get(lb).to({ scaleX: 1, scaleY: 1 }, 240).call(function() {
       lb.textColor = 0xffd166;
@@ -10682,6 +11381,34 @@ Game.prototype.nextManualRoll = function() {
   return seed / 0x7fffffff;
 };
 
+// R224：从存活怪里随机挑 n 只（魔剑 2 / 星术 4）。用同一条独立 LCG，不动全局随机序列。
+Game.prototype.pickAutoTargets = function (list, n) {
+  var pool = (list || []).slice();
+  var out = [];
+  var want = Math.max(1, Math.min(Math.floor(Number(n) || 1), pool.length));
+  while (out.length < want && pool.length > 0) {
+    var k = Math.floor(this.nextManualRoll() * pool.length);
+    if (k < 0) k = 0;
+    if (k >= pool.length) k = pool.length - 1;
+    out.push(pool.splice(k, 1)[0]);
+  }
+  return out.length ? out : (list && list.length ? [list[0]] : []);
+};
+
+// R224：晶甲骑士的「全体眩晕」。挂在怪物身上（会话态，不进存档），
+// 由 processMonsterAttacks 的 stunUntil 判定「这一拍不出手」。
+Game.prototype.stunMonsters = function (ms) {
+  var until = Date.now() + Math.max(200, Number(ms) || 2000);
+  var n = 0;
+  for (var i = 0; i < this.monsters.length; i++) {
+    var m = this.monsters[i];
+    if (!m || m.hp <= 0) continue;
+    m.stunUntil = Math.max(Number(m.stunUntil) || 0, until);
+    n++;
+  }
+  return n;
+};
+
 Game.prototype.getManualCostAt = function(man, recent) {
   // 法师的老节奏逐位保住：rampEvery=3、costMult=1 → 1/1/1/2/2/2。
   var ramp = man.rampEvery > 0 ? Math.floor(recent / man.rampEvery) : 0;
@@ -10719,7 +11446,9 @@ Game.prototype.commitManualClick = function(cost) {
   this.pruneManualClicks(now).push(now);
   this._manualLastAt = now;
   this.energy = Math.max(0, this.energy - cost);
-  if (this.energy <= 0) this._manualCooldownUntil = now + CONFIG.manualExhaustCooldownMs;
+  // R223：cost=0 的是狂暴（无视体力），不许它顺手把「手动点击的力竭冷却」续上 ——
+  // 否则狂暴一结束，玩家的手动连点还要再等 1.2 秒，等于替一个不耗体力的动作付了体力账。
+  if (cost > 0 && this.energy <= 0) this._manualCooldownUntil = now + CONFIG.manualExhaustCooldownMs;
 };
 
 // 高频点击下不能每次都弹 toast；同一句 1 秒最多一次，showToast 自己还会合并。
@@ -10750,17 +11479,114 @@ Game.prototype._tapRejectFx = function() {
   }, 300, 'r86-tap-reject');
 };
 
+// ==================== R203 · 「点太快了」的主角疲倦提示 ====================
+// 号主 2026-12-08：「手动点的时候，每个职业点击节奏不一样，点快了它有自己节奏；
+// 达到上限时我还在点屏幕，这时候应该给个提示，比如说显示『主角疲倦』之类的，
+// 让用户起码知道这是我点快了之后没用，而不是觉得『我点完之后这游戏怎么不打呀』。」
+//
+// 改前：撞上限只有 _tapRejectFx 的灰色涟漪 + 一声低音；文字提示被 R193 压成
+// 「60 秒只说一次」+ 左下「回路×N」计数 —— 连点十分钟也读不到原因。
+// 现在：**主角头顶一条随点随亮的小提示**（连点期间常亮，松手 1 秒自动收），
+// 按原因给两句话：
+//   · capped（撞每秒伤害预算）→「💤 主角疲倦 · 手速到顶，松手就好」
+//   · tempo （职业节奏还没到）→「💤 <职业名>节奏未到 · 慢一点，每下更重」
+// 卡片懒建复用（visible 控制显隐），连点器刷不出对象堆积（同 R198 波次卡片的做法）。
+// 文案一律「说方向」不「说不行」（R59 口径）：先告诉他为什么，再告诉他松手就好。
+Game.prototype.ensureFatigueChip = function() {
+  var chip = this._fatigueChip;
+  if (!chip) {
+    chip = new eui.Group();
+    chip.name = 'fatigueHint';
+    chip.width = 160; chip.height = 26;
+    chip.touchEnabled = false; chip.touchChildren = false;
+
+    var bg = new eui.Rect();
+    bg.name = 'fatigueHintBg';
+    bg.width = 160; bg.height = 26;
+    bg.ellipseWidth = 8; bg.ellipseHeight = 8;
+    bg.fillColor = 0x1a1030; bg.fillAlpha = 0.9;
+    bg.strokeColor = 0xffd166; bg.strokeWeight = 1; bg.strokeAlpha = 0.55;
+    bg.touchEnabled = false;
+    chip.addChild(bg);
+
+    var lb = new eui.Label();
+    lb.name = 'fatigueHintText';
+    lb.text = '';
+    lb.size = 12; lb.bold = true; lb.textColor = 0xffe9a8;
+    lb.width = 160; lb.height = 26;
+    lb.textAlign = 'center'; lb.verticalAlign = 'middle';
+    lb.touchEnabled = false;
+    chip.addChild(lb);
+
+    chip._bg = bg; chip._label = lb;
+    chip.visible = false;
+    this._fatigueChip = chip;
+  }
+  var host = this.damageLayer;
+  if (host && chip.parent !== host) host.addChild(chip);
+  return chip;
+};
+
+Game.prototype.showFatigueHint = function(text) {
+  if (!this.damageLayer || this._skillFxOff === true) return null;
+  var s = String(text || '');
+  if (!s) return null;
+  var chip = this.ensureFatigueChip();
+  var size = 12;
+  // 连点期间会被调很多次：文案没变就只重置消失计时，不重排文字与宽度。
+  if (chip._label.text !== s || !chip.visible) {
+    var w = Math.max(132, Math.min(190, Math.ceil(this.measureLabelWidth(s, size)) + 20));
+    chip.width = w;
+    chip._bg.width = w;
+    chip._label.width = w;
+    chip._label.text = s;
+    chip.x = Math.max(4, Math.round(((this._stageW || 375) - w) / 2));
+    // 贴在主角头顶：那是点击时的视线落点，也是战斗区里少数常年空着的横带
+    // （上面是怪物带、下面是名牌与 DPS，左右是队友列与 BOSS 键）。
+    var heroY = this.heroGroup ? Number(this.heroGroup.y) : Math.round((this._battleH || 500) * 0.5);
+    chip.y = Math.max(28, Math.round(heroY - 36));
+  }
+  chip.visible = true;
+  chip.alpha = 1;
+  // 每被拦一次就重置消失计时：连点期间一直亮，松手 1 秒才收。
+  var self = this;
+  try { if (this._fatigueHideTimer) clearTimeout(this._fatigueHideTimer); } catch (eClear) {}
+  this._fatigueHideTimer = setTimeout(function() {
+    self._fatigueHideTimer = null;
+    if (self._fatigueChip) self._fatigueChip.visible = false;
+  }, 1000);
+  return chip;
+};
+
 Game.prototype.reportManualBlocked = function(reason) {
   var now = Date.now();
+  // R203：主角头顶那条「疲倦」提示**不吃下面这条 toast 节流** —— 它本身就是状态指示，
+  // 连点期间要一直亮、换原因要立刻换文案。这里先按原因把它点亮（重复同文案只重置计时）。
+  if (reason === 'capped') this.showFatigueHint('💤 主角疲倦 · 松手就好');
+  else if (reason === 'tempo') {
+    this.showFatigueHint('💤 ' + this.getJobName() + ' · 节奏未到');
+  }
   if (now - (this._manualBlockToastAt || 0) < 1000) return;
   this._manualBlockToastAt = now;
+  // R193：「撞秒伤预算」是上限，不是玩家做错了事。它原来每秒占一次画面正中
+  // （softCap 6 次/秒 × 1s 节流 × 1.96s 生命周期 ≈ 98% 占空比，手一停不停地按就等于常驻，
+  // 群友反馈「很频繁」即指这条）。改成：
+  //   ① 60s 内只在第一次说一句方向（新手仍然拿得到那条线索）；
+  //   ② 其余全部累加到左下「战况 · 回路×N」读数，不占屏中央。
+  // 「这一下没打出去」这件事仍由 _tapRejectFx 的灰色涟漪 + 低音负责，不靠文字重复喊。
+  if (reason === 'capped') {
+    if (!this._capHintAt || now - this._capHintAt > 60000) {
+      this._capHintAt = now;
+      this.showToast('⚡ 主角疲倦 · 已到点击上限，松手一秒就恢复');
+    }
+    this.routeBattleNotice('疲倦', '手速到顶');
+    return;
+  }
   if (reason === 'cooldown') this.showToast('⚡ 能量耗尽 · 提升回能可缩短空窗');
-  else if (reason === 'capped') this.showToast('⚡ 输出到当前回路极限 · 提升回能可突破');
   // R160-P2：冰冻。必须说清「自动输出还在打」，否则玩家会以为游戏卡了。
   else if (reason === 'frozen') this.showToast('❄ 被冻住了 · 自动输出还在打');
   // R60：慢节奏职业的专属提示。它不是「不行」，是「这一下还在蓄」。
   else if (reason === 'tempo') {
-    var man = this.getJobManual();
     this.showToast('⚡ ' + this.getJobName() + '节奏未到 · 慢一点，每下更重');
   }
   else this.showToast('⚡ 能量不足 · 稍候或提升回能');
@@ -10782,9 +11608,13 @@ Game.prototype.getManualContextMult = function(m) {
   return CONFIG.manualContextTrash;
 };
 
-Game.prototype.applyManualHit = function(m, idx, cost) {
+Game.prototype.applyManualHit = function(m, idx, cost, opts) {
   var now = Date.now();
   var man = this.getJobManual();
+  // R223：狂暴走的就是这条路径（「手动最快点击」），但**无视体力、也不吃秒伤预算**：
+  //   force=true → 不判 left<=0 的拒绝，也不把 use 钳到剩余预算（否则会算出负伤害）。
+  // 预算是给「人手 / 连点器」设的墙，狂暴是一段明码标价的爆发，按 30 秒算账。
+  var force = !!(opts && opts.force);
   if (now - (this._manualDmgSecAt || 0) >= CONFIG.manualClickWindowMs) {
     this._manualDmgSecAt = now;
     this._manualDmgInSec = 0;
@@ -10792,7 +11622,7 @@ Game.prototype.applyManualHit = function(m, idx, cost) {
   var comboNext = CONFIG.comboDamageMult((this.combo || 0) + 1, man.comboGain);
   var capNow = this.getManualDamageCap();
   var left = capNow - (this._manualDmgInSec || 0);
-  if (left <= 0.001) {
+  if (!force && left <= 0.001) {
     // R59：撞预算 = 这次输出没有发生，但能量**照样扣**。
     // 这是「以能量为闸门」最关键的一处：连点器每秒几十次白点，每秒扣几十点能量，
     // 两三秒就把池子打空进 exhaust 冷却；而人手正常节奏根本撞不到这条线。
@@ -10845,7 +11675,7 @@ Game.prototype.applyManualHit = function(m, idx, cost) {
   }
 
   var use = perHit * hits * shotMult;
-  if (use > left) use = left;
+  if (!force && use > left) use = left;
 
   // 自带暴击：剑士恒定 12%，影刃随连击递增（每 5 连 +4%，封顶 +20%）。
   // 爆发击（星陨 / 盾击）不再叠暴击 —— 它们本身就是那个「惊喜」。
@@ -10939,6 +11769,24 @@ Game.prototype.doDamage = function(m, dmg, idx, isCrit, damageType) {
   // R71：冻结期间主角也不许继续挂机输出（否则关面板回来发现怪已被清空、金币白涨）。
   if (this.isCombatFrozen()) return;
   damageType = damageType || 'phys';
+  // R228（号主 2026-12-09）：「怪物再后期的关卡，包括 BOSS 里，需要有一种抗性免疫，
+  // 比如物理免疫或法术免疫」。
+  // 免疫是**硬 0**，不是高抗 —— 高抗最多压到 0.54×，免疫是这一系完全打不动。
+  // 只对 phys / magic 生效；**真伤永不被免疫**（它是「谁都打得动」的那条保底）。
+  // 放这里而不是 getResistanceMultiplier 里：乘区只该管「打多少」，免疫是「能不能打」。
+  if (m && m.immune && m.immune === damageType && !this.isImmuneBreakOpen()) {
+    try { this.showCombatFlagText('immune', idx); } catch (eImm) {}
+    try { this.showDamageText('免疫', false, idx); } catch (eImm2) {}
+    this.hintImmune(m, damageType);
+    return;
+  }
+  // R230：章节免疫相位 —— 短时（2~3 秒）免疫某一系，按位次错开。
+  // 与 R228 的静态免疫分开判：静态是「这只怪一直打不动」，相位是「这几秒打不动」。
+  var phaseState = this.getImmunePhaseState(m);
+  if (phaseState && phaseState.up && (phaseState.type === 'all' || phaseState.type === damageType)) {
+    try { this.showCombatFlagText('immune', idx); } catch (ePh) {}
+    return;
+  }
   if (isCrit === undefined) isCrit = false;
   var buffs = this.getBuffs();
   dmg = Math.floor(dmg * buffs.attackMult);
@@ -10946,6 +11794,8 @@ Game.prototype.doDamage = function(m, dmg, idx, isCrit, damageType) {
   var canCrit = damageType !== 'true' && m.trait !== 'antiCrit';
   if (!isCrit && canCrit && Math.random() < buffs.critChance) { dmg *= 2; isCrit = true; }
   var resistMult = this.getResistanceMultiplier(m, damageType, isCrit);
+  // R229：破绽窗口里打这只免疫怪，额外 ×1.3 —— 奖励「抓窗口」这件事本身。
+  if (m && m.immune && this.isImmuneBreakOpen()) resistMult *= IMMUNE_BREAK_DMG_MULT;
   // R109 ③：闪避从硬编码 0.12 升级为物种字段。判定短路顺序与改前逐字一致：
   // 先判 pct>0 与 phys，才调用随机 —— 一次随机调用都不新增。
   var spAx = this.getSpeciesAxes(m);
@@ -14467,11 +15317,265 @@ Game.prototype.isAutoRelicUnlocked = function(id) {
 };
 
 Game.prototype.isAutoActive = function(id) {
+  // R222：普攻**常开** —— 号主「每个角色默认就不会停止攻击，都有自己的攻击节奏」。
+  // 所以「自动攻击」不再是一个可以被关掉的开关，isAutoActive('attack') 恒为 true。
+  if (id === 'attack') return true;
   if (!this.isAutoRelicUnlocked(id)) return false;
-  if (id === 'attack') return this.autoAttackEnabled !== false;
   if (id === 'skill') return this.autoSkillEnabled !== false;
   // R101：'upgrade' 已不存在，未知 id 一律 false（不再默认回落到任何开关）。
   return false;
+};
+
+// ==================== R204 → R208 · 自动时长制（一次 5 分钟 → 冷却 → 再 5 分钟） ====================
+// 号主 2026-12-08 三次口径，最终定为：
+//   ①「免费额度按 5 分钟一段发行，用完回基础档：攻击按职业默认攻速自动打，技能不自动释放、要手动；
+//      有全自动时长的时候，才是系统自动放技能。」
+//   ②「现在没开通流量主，就先按冷却时间：用完之后不让用，隔几个小时才能再用。」
+//   ③ R208「我一打开就开始倒计时 15 分钟了，你不是分阶段的吗？我觉得每次 5 分钟就行，
+//      用完就手动，想继续用就有冷却时间。状态要看得到：开启中、冷却中、关闭中。」
+//
+// 所以池子**就是一段 5 分钟**，用完立刻进入冷却（默认 3 小时），冷却到点再给 5 分钟。
+//
+// R215（号主 2026-12-08）：「自动施法冷却后……需要等玩家自己手动开启，
+// 不然玩家挂机后，下次来到，发现又在冷却时间。」
+// 这是一条硬要求：**冷却回满的那一段不许自动开跑**。
+// 否则玩家挂机离开 → 3 小时后到点自动续上 → 5 分钟又被烧掉 → 玩家回来看到「冷却中」，
+// 等于白等一轮，而且永远见不到"可用"那一刻。
+// 所以每个池子多一个 armed 标记：
+//   armed = true  这一段是玩家亲手开的（或开局赠送的），会真的跑、会真的扣
+//   armed = false 这一段是冷却回满送的，**停在「可开启」等玩家点一下**，不扣时间
+//
+// 四态（两件珍宝各自独立）：
+//   full    （开启中）→ 攻击 1 秒/刀、技能 0.5 秒扫描 + 智能选技；第三行显示剩余秒数
+//   cooling （冷却中）→ 攻击回职业默认攻速、技能手动；第三行显示冷却剩余
+//   ready   （可开启）→ 时长已回满但没开跑（玩家还没点）；攻击走基础攻速、技能手动
+//   off     （关闭中）→ 玩家自己关掉，连基础档也不打（R142）
+//   locked  （珍宝没到手）→ 攻击基础档、技能手动（R126 红线：静置不许零输出）
+// 离线 / 开面板 / 后台**都不消耗**；计时独立存一个 key，不进主存档（换机不迁移）。
+var AUTO_TIME_KEY = 'gujiyouxi_egret_auto_time';
+// R222（号主 2026-12-09）三句话拆成三件事：
+//   ① 「自动攻击功能需要默认一直开启，每个角色都有自己的攻击节奏」
+//      → 普攻**常开**，不再是要解锁的开关，也不再有「关掉就停手」这个状态；
+//   ② 「现在这个自动攻击可以变为狂暴模式，只能持续 30 秒，冷却 5 分钟一次，
+//       冷却到达后默认是关闭的……等待再次释放」
+//      → 原「自动攻击」胶囊改成**狂暴**：30 秒（1 秒 1 刀），冷却 5 分钟，
+//        回满停在「可开启」，玩家点一下才开；
+//   ③ 「自动施法就按现在的逻辑，5 分钟时长，冷却 1 小时」
+//      → 施法只改冷却（3 小时 → 1 小时），其余一字不动。
+var AUTO_POOLS = {
+  attack: { segSec: 30,  capSec: 30,  regenMs: 5 * 60 * 1000,  label: '狂暴' },
+  skill:  { segSec: 300, capSec: 300, regenMs: 60 * 60 * 1000, label: '自动施法' }
+};
+
+function autoTimeLoadRaw() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      var raw = localStorage.getItem(AUTO_TIME_KEY);
+      if (raw) return JSON.parse(raw);
+    }
+  } catch (e) {}
+  return null;
+}
+
+Game.prototype.readAutoTime = function() {
+  var now = Date.now();
+  var data = this._autoTimeCache;
+  if (!data) {
+    var raw = autoTimeLoadRaw();
+    if (!raw || typeof raw !== 'object') raw = this._autoTimeFallback || null;
+    // 首次（没有任何记录）直接给满一段，但**都停在「可开启」**：
+    // R223（号主 2026-12-09）：「默认进入游戏后，自动攻击和自动施法都是默认待使用的状态，
+    // 需要用户手动点击才能开始」。所以两个池子开局都是 armed=false，玩家自己点第一下。
+    if (!raw) raw = { attack: AUTO_POOLS.attack.capSec, skill: AUTO_POOLS.skill.capSec, attackArmed: false, skillArmed: false };
+    data = {
+      attack: Number(raw.attack) || 0,
+      skill: Number(raw.skill) || 0,
+      attackAt: Number(raw.attackAt) || now,
+      skillAt: Number(raw.skillAt) || now,
+      // 老档（R214 及以前）没有 armed 字段：有时长说明当时正在跑 → 视为已开；
+      // 没时长说明正在冷却 → 冷却回满后照样要等玩家点。
+      attackArmed: raw.attackArmed !== undefined ? !!raw.attackArmed : (Number(raw.attack) > 0),
+      skillArmed: raw.skillArmed !== undefined ? !!raw.skillArmed : (Number(raw.skill) > 0)
+    };
+    this._autoTimeCache = data;
+  }
+  var changed = false;
+  // R215：armed 缺失就按「有时长=正在跑、没时长=在冷却」补齐。
+  // 老档 / 夹具注入的 cache 都不会带这个字段，统一在这里归一化，免得出现 undefined 档位。
+  if (data.attackArmed === undefined) { data.attackArmed = (Number(data.attack) || 0) > 0; changed = true; }
+  if (data.skillArmed === undefined) { data.skillArmed = (Number(data.skill) || 0) > 0; changed = true; }
+  var kinds = [['attack', 'attackAt', 'attackArmed'], ['skill', 'skillAt', 'skillArmed']];
+  for (var i = 0; i < kinds.length; i++) {
+    var k = kinds[i][0], atKey = kinds[i][1], armKey = kinds[i][2];
+    var pool = AUTO_POOLS[k];
+    // R222：池子上限按件走（狂暴 30 秒 / 施法 300 秒）。老缓存里 attack 可能是 300，
+    // 这里直接钳到 30 —— 旧档不会因此多送一段，也不会出现「30 秒池子里躺着 5 分钟」。
+    var left = Math.max(0, Math.min(pool.capSec, Math.floor(Number(data[k]) || 0)));
+    var at = Number(data[atKey]) || now;
+    // 只剩「冷却中」需要推进时间：到点回满一段。
+    // R215：回满之后**故意不 armed** —— 这一段停在「可开启」，等玩家亲手点。
+    if (left <= 0 && now - at >= pool.regenMs) {
+      left = pool.capSec;
+      at = now;
+      data[armKey] = false;
+      changed = true;
+    }
+    data[k] = left;
+    data[atKey] = at;
+  }
+  if (changed) this.writeAutoTime(data);
+  return data;
+};
+
+// R215：这一段是不是玩家亲手开的（只有 armed 才会真的跑、真的扣时间）
+Game.prototype.isAutoArmed = function(kind) {
+  var key = kind === 'skill' ? 'skillArmed' : 'attackArmed';
+  var d = this.readAutoTime();
+  return d[key] === true;
+};
+
+// R215：玩家点了一下「可开启」→ 把这一段正式开跑（时间从此刻开始扣）。
+Game.prototype.armAutoTime = function(kind) {
+  var armKey = kind === 'skill' ? 'skillArmed' : 'attackArmed';
+  var d = this.readAutoTime();
+  if (d[armKey] === true) return false;
+  d[armKey] = true;
+  d[kind === 'skill' ? 'skillAt' : 'attackAt'] = Date.now();
+  this.writeAutoTime(d);
+  this.flushAutoTime();
+  return true;
+};
+
+Game.prototype.flushAutoTime = function() {
+  if (!this._autoTimeDirty || !this._autoTimeCache) return;
+  this._autoTimeFallback = this._autoTimeCache;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(AUTO_TIME_KEY, JSON.stringify(this._autoTimeCache));
+    }
+  } catch (e) { /* 隐私模式 / quota 满：退化为进程内计时，不拖累战斗 */ }
+  this._autoTimeDirty = false;
+  this._autoTimeFlushAt = Date.now();
+};
+
+Game.prototype.writeAutoTime = function(data) {
+  this._autoTimeCache = data;
+  this._autoTimeDirty = true;
+  // 每秒都在扣，但不必每秒写盘：10 秒落一次，见底 / 回补时立刻落。
+  var now = Date.now();
+  if (now - (this._autoTimeFlushAt || 0) > 10000) this.flushAutoTime();
+};
+
+Game.prototype.getAutoTime = function(kind) {
+  var d = this.readAutoTime();
+  return d[kind === 'skill' ? 'skill' : 'attack'] || 0;
+};
+
+// 冷却剩余（毫秒）；不在冷却就返回 0
+Game.prototype.getAutoCooldownLeftMs = function(kind) {
+  var key = kind === 'skill' ? 'skill' : 'attack';
+  var d = this.readAutoTime();
+  if ((d[key] || 0) > 0) return 0;
+  var at = Number(d[key + 'At']) || Date.now();
+  return Math.max(0, at + AUTO_POOLS[key].regenMs - Date.now());
+};
+
+// 冷却文案：「2 小时 58 分」；不足 1 分钟写成「不到 1 分」
+Game.prototype.formatAutoRegen = function(ms) {
+  if ((Number(ms) || 0) <= 0) return '可以再开';
+  var total = Math.max(0, Math.ceil((Number(ms) || 0) / 60000));
+  if (total < 1) return '不到 1 分';
+  var h = Math.floor(total / 60), m = total % 60;
+  if (h <= 0) return m + ' 分';
+  return h + ' 小时' + (m > 0 ? (' ' + m + ' 分') : '');
+};
+
+// 倒计时数字：剩余时长用 M:SS；冷却用 H:MM:SS（跨小时也读得清）
+Game.prototype.formatAutoTime = function(sec) {
+  var s = Math.max(0, Math.floor(Number(sec) || 0));
+  var m = Math.floor(s / 60), r = s % 60;
+  return m + ':' + (r < 10 ? '0' : '') + r;
+};
+Game.prototype.formatAutoCooldown = function(ms) {
+  var s = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+  var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  if (h > 0) return h + ':' + pad(m) + ':' + pad(r);
+  return m + ':' + pad(r);
+};
+
+// 返回**扣完之后**剩余秒数（0 = 刚用完，冷却从现在起算）
+Game.prototype.spendAutoTime = function(kind, sec) {
+  var key = kind === 'skill' ? 'skill' : 'attack';
+  var d = this.readAutoTime();
+  var cur = Math.max(0, Number(d[key]) || 0);
+  if (cur <= 0) return 0;
+  d[key] = Math.max(0, cur - Math.max(0, Number(sec) || 0));
+  if (d[key] <= 0) {
+    d[key] = 0;
+    d[key + 'At'] = Date.now();     // 用光的这一刻就是冷却起点
+    // R215：这一段烧完就「解除武装」—— 冷却回满后必须等玩家亲手再点一次，
+    // 不许挂机期间自动续上再烧一段。
+    d[key === 'skill' ? 'skillArmed' : 'attackArmed'] = false;
+    this.writeAutoTime(d);
+    this.flushAutoTime();
+    return 0;
+  }
+  this.writeAutoTime(d);
+  return d[key];
+};
+
+// 发放（广告 / 每日任务用）：给的是「再一段」，直接结束冷却，并且**立刻开跑**
+// （R215：花钱/看广告换来的时间当然要马上生效，不能还停在「可开启」等一次点击）
+Game.prototype.grantAutoTime = function(kind, sec) {
+  var key = kind === 'skill' ? 'skill' : 'attack';
+  var d = this.readAutoTime();
+  d[key] = Math.min(AUTO_POOLS[key].capSec, Math.max(0, Number(d[key]) || 0) + Math.max(0, Math.floor(Number(sec) || 0)));
+  d[key + 'At'] = Date.now();
+  d[key === 'skill' ? 'skillArmed' : 'attackArmed'] = true;
+  this.writeAutoTime(d);
+  this.flushAutoTime();
+  return d[key];
+};
+
+// 唯一档位判定：locked / off / cooling / ready / full
+// R222：'attack' 已经是**狂暴**（技能式爆发），没有「玩家关掉」这一态 —— 它要么在冷却、
+// 要么等着你按、要么正在烧；普攻本身常开，跟这个档位无关。
+Game.prototype.getAutoTier = function(kind) {
+  if (!this.isAutoRelicUnlocked(kind)) return 'locked';
+  if (kind === 'skill' && this.autoSkillEnabled === false) return 'off';
+  if (this.getAutoTime(kind) <= 0) return 'cooling';
+  // R215：有时长但没「开跑」（冷却刚回满那一段）→ 可开启，不许自动消耗。
+  return this.isAutoArmed(kind) ? 'full' : 'ready';
+};
+
+// 满档（= 花时长的档）是否生效。两处输出循环与 UI 都只认这一个判据。
+Game.prototype.isAutoFullSpeed = function(kind) {
+  return this.getAutoTier(kind) === 'full';
+};
+
+// 每秒被 heroAttack 定时器调一次：只扣「真的在打」的那一秒。
+Game.prototype.tickAutoTime = function() {
+  if (this._panelOverlay) return;                      // 看面板不算在打
+  if (typeof document !== 'undefined' && document && document.hidden) return;  // 后台不算
+  if (this.playerHp <= 0) return;                       // 阵亡不算
+  var kinds = ['attack', 'skill'];
+  for (var i = 0; i < kinds.length; i++) {
+    var kind = kinds[i];
+    if (!this.isAutoFullSpeed(kind)) continue;
+    var left = this.spendAutoTime(kind, 1);
+    if (left <= 0) {
+      // R208：这一段 5 分钟用完了 —— 说清楚「进入冷却、多久后能再开」。
+      // R215：还要说清「到点不会自动开，得你点一下」—— 否则玩家会以为回来就能用，
+      // 结果发现又进冷却（时间被挂机偷偷烧掉了）。
+      this.flushAutoTime();
+      var cool = this.formatAutoRegen(AUTO_POOLS[kind].regenMs);
+      this.showToast(kind === 'attack'
+        ? ('⏳ 狂暴结束 · 冷却 ' + cool + '，回满后要你点一下才开')
+        : ('⏳ 自动施法这一段用完了 · 冷却 ' + cool + '，技能先手动放'));
+      try { this.updateAutoQuick(); } catch (eQuick) {}
+    }
+  }
 };
 
 // R35：三个自动开关的**唯一写入口**。号主 13:47 反馈「设置界面里还是可以轻松开启和关闭」——
@@ -14479,6 +15583,12 @@ Game.prototype.isAutoActive = function(id) {
 // 现在设置面板、HUD 快捷入口、toggle* 全部走这里，未持有宝物一律拒绝并给出精确条件。
 Game.prototype.setAutoEnabled = function(id, value) {
   var v = value !== false;
+  // R222：'attack' 不再是「开关」，而是**狂暴**这个爆发技能的触发口。
+  // 传 true = 按一下（可开启 → 开 30 秒）；传 false = 没有「关掉普攻」这件事，直接 no-op。
+  if (id === 'attack') {
+    if (!v) return true;
+    return this.activateBerserk();
+  }
   if (!this.isAutoRelicUnlocked(id)) {
     // R164 订正（号主 2026-11-17：「上来就自动释放技能，设置里也关不了」）：
     // 未持有珍宝时，玩家**仍然有权关掉基础档**（4 秒低频自动施法）。
@@ -14505,23 +15615,57 @@ Game.prototype.setAutoEnabled = function(id, value) {
     this.showToast('🔒 未获得「' + (d ? d.name : '珍宝') + '」· ' + (d ? d.cond : ''), 'battle');
     return false;
   }
-  if (id === 'attack') {
-    if (this.autoAttackEnabled !== v) this.toggleAutoAttack();
-  } else if (id === 'skill') {
+  if (id === 'skill') {
     this.autoSkillEnabled = v;
     this.showToast(v ? '✦ 自动施法已开启' : '✦ 自动施法已关闭，技能改为手动释放');
   } else return false;
+  // R215：玩家亲手把开关打开时，如果那一段还在「可开启」门口等着，就顺手开跑 ——
+  // 他明确表达了「我要用」，不该还要再点第二次。
+  if (v) this.armAutoTime(id);
   this.saveGame();
   this.updateAutoBtn();
   this.updateUI();
   return true;
 };
 
+// R222：狂暴的唯一入口（点胶囊 / 键盘 A / setAutoEnabled('attack', true) 都走这里）。
+// 技能式手感：冷却中点了只说还要等多久；可开启点了就开 30 秒；正在狂暴只报剩余。
+Game.prototype.activateBerserk = function() {
+  if (!this.isAutoRelicUnlocked('attack')) {
+    var d = this.findAutoRelic('attack');
+    this.showToast('🔒 未获得「' + (d ? d.name : '珍宝') + '」· ' + (d ? d.cond : '') + ' 后开启', 'battle');
+    return false;
+  }
+  var tier = this.getAutoTier('attack');
+  if (tier === 'cooling') { this.tryAutoTimeAd('attack'); return false; }
+  if (tier === 'full') {
+    this.showToast('⚡ 狂暴进行中 · 还剩 ' + this.formatAutoTime(this.getAutoTime('attack')));
+    return false;
+  }
+  if (tier !== 'ready') return false;
+  this.armAutoTime('attack');
+  this.showToast('⚡ 狂暴开启 · ' + this.formatAutoTime(this.getAutoTime('attack')) + ' 内 1 秒 1 刀');
+  try { this.updateAutoQuick(); } catch (eQuick) {}
+  return true;
+};
+
+// R222：宝库 / 今日页共用的「现在什么状态」一行字。狂暴按档位说，施法保持原口径。
+Game.prototype.getAutoStateText = function(id) {
+  if (id === 'attack') {
+    var tier = this.getAutoTier('attack');
+    if (tier === 'locked') return '未获得';
+    if (tier === 'full') return '狂暴中 ' + this.formatAutoTime(this.getAutoTime('attack'));
+    if (tier === 'ready') return '可开启 ' + this.formatAutoTime(this.getAutoTime('attack'));
+    return '冷却 ' + this.formatAutoRegen(this.getAutoCooldownLeftMs('attack'));
+  }
+  return this.isAutoActive(id) ? '生效中' : '已手动关闭';
+};
+
 Game.prototype.getAutoRelicStatusLine = function(id) {
   var d = this.findAutoRelic(id);
   if (!d) return '';
   if (this.isAutoRelicUnlocked(id)) {
-    return '已持有 · ' + (this.isAutoActive(id) ? '生效中' : '已在设置里手动关闭');
+    return '已持有 · ' + this.getAutoStateText(id);
   }
   // R35：设置面板 desc 行只有约 17 字宽，这里一律用紧凑格式，别把条件撑出裁切。
   // R92：改走 getAutoRelicProgress，和宝库陈列区同源 —— 三条路里哪条最近就说哪条，
@@ -14539,7 +15683,7 @@ Game.prototype.getAutoRelicPanelLines = function() {
     var d = AUTO_RELICS[i];
     var held = this.isAutoRelicUnlocked(d.id);
     var tail;
-    if (held) tail = this.isAutoActive(d.id) ? '生效中' : '已手动关闭';
+    if (held) tail = this.getAutoStateText(d.id);
     else {
       // R92：三条路取最近的一条，与设置页 / 宝库陈列区同源。
       var p = this.getAutoRelicProgress(d.id);
@@ -14620,7 +15764,7 @@ Game.prototype.renderAutoRelicShowcase = function(parent, panel, y) {
   parent.addChild(title);
 
   var sub = new eui.Label();
-  sub.text = '按里程碑逐件到手 · 按固定进度 · 到手后可在设置里开关';
+  sub.text = '按里程碑逐件到手 · 到手后在主界面左侧点按';
   sub.size = 12; sub.textColor = THEME.textDim;
   sub.x = x + 12; sub.y = y + 27; sub.width = w - 24; sub.height = 14;
   parent.addChild(sub);
@@ -14670,9 +15814,16 @@ Game.prototype.renderAutoRelicShowcase = function(parent, panel, y) {
     parent.addChild(rarityLb);
 
     var stateLb = new eui.Label();
-    stateLb.text = held ? (active ? '✅ 生效中' : '已到手 · 已关闭') : '🔒 未获得';
+    // R208：状态词与胶囊完全一致 —— 开启中 / 冷却中 / 关闭中（外加未获得）。
+    // R215：多一档「可开启」—— 冷却回满但玩家还没点。
+    var tierNow = this.getAutoTier(d.id);
+    stateLb.text = held
+      ? (tierNow === 'full' ? '● 开启中'
+        : (tierNow === 'ready' ? '◉ 可开启'
+          : (tierNow === 'off' ? '○ 关闭中' : '◐ 冷却中')))
+      : '🔒 未获得';
     stateLb.size = 12; stateLb.textAlign = 'right';
-    stateLb.textColor = held ? (active ? THEME.mint : THEME.textDim) : 0x8b83ad;
+    stateLb.textColor = held ? (tierNow === 'full' ? THEME.mint : THEME.textDim) : 0x8b83ad;
     stateLb.x = x + w - 16 - 112; stateLb.y = ry + 8;
     stateLb.width = 100; stateLb.height = 14;
     parent.addChild(stateLb);
@@ -14680,8 +15831,25 @@ Game.prototype.renderAutoRelicShowcase = function(parent, panel, y) {
     var condLb = new eui.Label();
     // R92：已持有时原写「主角每秒自动攻击 · 已达成」——「已达成」和右上角「✅ 生效中」
     // 是同一句话；未持有时写清是「四条路里最近的那条」，不是唯一条件。
-    condLb.text = held ? d.desc : ('最近：' + p.label + ' ' + p.fmtCur + '/' + p.fmtNeed);
-    condLb.size = 12; condLb.textColor = THEME.textDim;
+    // R197：未持有也必须写「现在跑的是哪一档」—— 号主就是在这里看到「🔒 未获得」
+    // 却发现技能在自动放。两件珍宝是升档，不是开关，基础档一直开着。
+    // R204：已持有也要写清「还剩多少时长 / 时长用完回到哪一档」。
+    // R208：三段状态写清楚 —— 开启中（剩余）· 冷却中（还有多久）· 关闭中。
+    var tierTxt = d.id === 'attack' ? '2秒/刀' : '4秒/次';
+    var coolTxt = this.formatAutoRegen(this.getAutoCooldownLeftMs(d.id));
+    condLb.text = held
+      ? (tierNow === 'full'
+        ? ('开启中 · 1 段 5 分钟 · 剩余 ' + this.formatAutoTime(this.getAutoTime(d.id)))
+          + (d.id === 'skill' ? '（技能自动放）' : '')
+        : (tierNow === 'ready'
+          ? ('可开启 · 已回满 ' + this.formatAutoTime(this.getAutoTime(d.id)) +
+            ' · 点一下才开始扣')
+          : (tierNow === 'off'
+            ? (d.id === 'attack' ? '关闭中 · 主角只手动打' : '关闭中 · 技能只能手动放')
+            : ((d.id === 'attack' ? '冷却中 · 职业默认攻速 · ' : '冷却中 · 技能手动 · ')
+              + coolTxt + '后回满，到时要点一下'))))
+      : ('基础档 ' + tierTxt + ' 正在跑 · ' + p.label + ' ' + p.fmtCur + '/' + p.fmtNeed + ' 升满档');
+    condLb.size = 12; condLb.textColor = held ? THEME.textDim : 0x9a93bb;
     condLb.x = x + 60; condLb.y = ry + 25; condLb.width = barW; condLb.height = 14;
     parent.addChild(condLb);
 
@@ -14985,8 +16153,8 @@ var GUIDE_TIPS = [
     hint: '次数用完才会出现结算面板' },
   { id: 'rebirth',       text: '转生把这一轮进度换成钻石\n钻石带进下一轮',
     hint: '钻石是长线货币，别急着花光' },
-  { id: 'ranking',       text: '每天第一次看榜能领金币\n比的是这一轮推进到哪一波',
-    hint: '好友榜在底部导航最后一格' },
+  { id: 'ranking',       text: '每天第一次打开能领金币\n这里记你推到了第几波',
+    hint: '成就在底部导航最后一格' },
   // R160/R161 新增机制的三条首次提示（走 R125 同一层，零新增存档字段 —— _guideTipsSeen 已有）
   { id: 'monster_charge', text: '有的怪会冲过来打你一下\n比普通出手重得多',
     hint: '出手前名牌会亮一下，那就是预告' },
@@ -15171,6 +16339,8 @@ Game.prototype.openGuideIndex = function() {
   var w = list.width || (panel.width - 32);
   var y = 8;
   var seen = this._guideTipsSeen || {};
+  // R186：原来 hint 行用 10 号，而 R129 的类型阶梯只有 11/12/13/14/16/20 五档 —— 10 号是漏网。
+  // 统一到 12 号，层级改用颜色区分（正文白 / 提示灰紫），信息密度不降、观感统一。
   function line(txt, size, color, bold, h) {
     var lb = new eui.Label();
     lb.text = txt; lb.size = size; lb.textColor = color; lb.bold = !!bold;
@@ -15184,27 +16354,105 @@ Game.prototype.openGuideIndex = function() {
   for (i = 0; i < GUIDE_STEPS.length; i++) {
     s = GUIDE_STEPS[i];
     line(s.text.replace('\n', ' · '), 12, 0xffffff, false, 20);
-    if (s.hint) line(s.hint, 10, 0x8f8aa8, false, 18);
+    if (s.hint) line(s.hint, 12, 0x8f8aa8, false, 20);
     y += 4;
   }
   line('第一次遇到这些时刻', 13, THEME.textGold, true, 22);
   for (i = 0; i < GUIDE_TIPS.length; i++) {
     s = GUIDE_TIPS[i];
     line(s.text.replace('\n', ' · ') + (seen[s.id] ? '  ✓ 已读' : ''), 12, 0xffffff, false, 20);
-    if (s.hint) line(s.hint, 10, 0x8f8aa8, false, 18);
+    if (s.hint) line(s.hint, 12, 0x8f8aa8, false, 20);
     y += 2;
   }
-  line('本页只读：不重置进度，也不会重新弹出气泡。', 10, 0x8f8aa8, false, 20);
+  line('本页只读：不重置进度，也不会重新弹出气泡。', 12, 0x8f8aa8, false, 20);
   list.height = y + 12;
   this.track('guide_index', {});
 };
 
 // R70：省电模式。30fps 把 canvas 光栅化负载直接减半（R54 实测瓶颈在光栅化而非 JS），
 // 同时关掉震屏 / 金币飞行等非必要演出。伤害数字 / 技能演出保留——核心反馈不能省。
+//
+// R194（iOS 温控评估的落地）：原来这里**只**改 egret 的 tick 门槛，平台毫无所觉 ——
+// `wx.setPreferredFramesPerSecond` 全项目只在引擎启动时同步过一次 60（egret.wxgame.js:1757），
+// 之后切 30fps 时系统仍按 60Hz 唤醒渲染管线，省电收益被吃掉一大块。
+// 现在两边一起改：引擎少画、平台也少调度。这才是真正的「降档」。
 Game.prototype.applyPowerSave = function() {
+  var fps = this.powerSaveMode ? 30 : 60;
   try {
-    if (this.main && this.main.stage) this.main.stage.frameRate = this.powerSaveMode ? 30 : 60;
+    if (this.main && this.main.stage) this.main.stage.frameRate = fps;
   } catch (e) {}
+  try {
+    if (typeof wx !== 'undefined' && wx && typeof wx.setPreferredFramesPerSecond === 'function') {
+      wx.setPreferredFramesPerSecond(fps);
+    }
+  } catch (e2) {}
+};
+
+// R194：统一的省电开关入口。手动与自动都走这里，差别只记在 source 上。
+//   source = 'manual' → 玩家亲手改：从此自动逻辑不再插手（_powerSaveManual 永久为真，进存档）
+//   source = 'auto'   → 自动降档：可被自动回弹撤销，但一局只回弹一次
+Game.prototype.setPowerSave = function(on, source) {
+  on = !!on;
+  var manual = source === 'manual';
+  if (manual) this._powerSaveManual = true;
+  if (this.powerSaveMode === on) {
+    if (manual) { try { this.saveGame(); } catch (eS) {} }
+    return;
+  }
+  this.powerSaveMode = on;
+  this._powerSaveAuto = !manual && on;
+  this.applyPowerSave();
+  if (manual) {
+    // 手动切换：玩家就在设置页看着这一行，不需要再弹一条提示。
+    this._fpsLowSince = 0; this._fpsHighSince = 0;
+    try { this.saveGame(); } catch (eSave) {}
+    return;
+  }
+  // 自动降档必须说一句，否则玩家只会觉得「画面莫名其妙变卡了」。
+  try {
+    if (on) this.showToast('🔋 有点卡 · 已自动进入省电模式（设置页可改回）');
+    else this.showToast('🔋 已恢复流畅模式');
+  } catch (eToast) {}
+};
+
+// R194：帧率采样。挂在引擎既有的 ENTER_FRAME 上 —— **不新增任何定时器**（守 R36/R159 口径）。
+// 只在「页面可见 + 没有面板 + 过了启动热身期」时计数，否则后台节流和面板轻负载会把读数带偏。
+Game.prototype.onFrameSample = function() {
+  var now = (typeof egret !== 'undefined' && egret.getTimer) ? egret.getTimer() : Date.now();
+  if (this._appHidden || this._panelOverlay) {
+    this._fpsWinStart = 0; this._fpsWinFrames = 0;
+    return;
+  }
+  if (!this._fpsWarmUntil) this._fpsWarmUntil = now + 5000;   // 启动后 5 秒不采样
+  if (now < this._fpsWarmUntil) return;
+  if (!this._fpsWinStart) { this._fpsWinStart = now; this._fpsWinFrames = 0; return; }
+  this._fpsWinFrames++;
+  var dt = now - this._fpsWinStart;
+  if (dt < 3000) return;                                      // 每 3 秒结算一次窗口
+  var fps = this._fpsWinFrames * 1000 / dt;
+  this._fpsWinStart = now; this._fpsWinFrames = 0;
+  this.evaluateFrameRate(fps, now);
+};
+
+// R194：降档判定。阈值刻意保守 —— 宁可不降，也不要让「偶尔一次加载卡顿」把整局打成 30fps。
+Game.prototype.evaluateFrameRate = function(fps, now) {
+  var LOW_FPS = 45, HIGH_FPS = 57, LOW_MS = 10000, HIGH_MS = 60000;
+  this._lastFps = Math.round(fps);
+  if (fps < LOW_FPS) { if (!this._fpsLowSince) this._fpsLowSince = now; }
+  else { this._fpsLowSince = 0; }
+  if (fps >= HIGH_FPS) { if (!this._fpsHighSince) this._fpsHighSince = now; }
+  else { this._fpsHighSince = 0; }
+  if (this._powerSaveManual) return;                          // 玩家手动定过，自动逻辑不插手
+  if (!this.powerSaveMode && this._fpsLowSince && now - this._fpsLowSince >= LOW_MS) {
+    this.setPowerSave(true, 'auto');
+    this._fpsHighSince = 0;
+    return;
+  }
+  if (this.powerSaveMode && this._powerSaveAuto && !this._powerSaveReverted &&
+      this._fpsHighSince && now - this._fpsHighSince >= HIGH_MS) {
+    this._powerSaveReverted = true;
+    this.setPowerSave(false, 'auto');
+  }
 };
 
 // R70：低资源变色 + 危血脉冲（纯展示，不改任何数值）。战斗中三条槽是最该盯的读数，
@@ -15522,6 +16770,9 @@ Game.prototype.processMonsterAttacks = function(now) {
     // 隐藏怪 / 旧测试替身没有这个字段，恒为 ready，行为与改前逐字相同。
     var paced = !!(m.type && Number(m.type.atkEvery) > 0);
     var ready = !paced || !m._nextAtkAt || t >= m._nextAtkAt;
+    // R224：晶甲骑士的「全体眩晕」—— 被晕的这只这一拍不出手。
+    // 只压出手，不 continue：循环末尾还有 burn / web / meltArmor 的「在场即生效」记账。
+    if ((Number(m.stunUntil) || 0) > t) ready = false;
     // R160-P1：冲锋。放在普攻之前判定 —— 冲锋命中后会把 `_nextAtkAt` 推到 now + cd，
     // 等价于「吃掉 3 个普攻位」。这里用标志位而不是 continue：
     // 循环末尾还有 burn / web / meltArmor 的「在场即生效」记账，跳过那一拍会漏掉一次灼烧。
@@ -15830,6 +17081,13 @@ Game.prototype.getOfflineAnchorWave = function() {
   return Math.max(1, top - gap);
 };
 
+// R225（号主 2026-12-09）：「离开后，挂机都是 1 秒 1 刀，进入算是防御攻击状态，是可以的」。
+// 所以离线 / 守夜一律按**固定 1 刀/秒**结算，**不跟本职业在线攻速**（法师 1.5s / 骑士 0.6s）
+// 走。这是一条刻意的保守口径：离开时是「防御姿态」，产能统一，不奖励「挂机时选个快职业」。
+Game.prototype.getOfflineAttackRate = function () {
+  return 1;   // 次/秒
+};
+
 Game.prototype.getOfflineRatePerSec = function(eta, atWave) {
   var e = Number(eta);
   if (!isFinite(e) || e < 0) e = Number(CONFIG.offlineEta) || 0.5;
@@ -15843,7 +17101,10 @@ Game.prototype.getOfflineRatePerSec = function(eta, atWave) {
   var perHp = Math.max(1, CONFIG.monsterHp(anchor));
   var perGold = Math.max(1, CONFIG.goldReward(anchor, false, anchor)) / count;
   var dps = Math.max(1, this.totalDps());
-  var killsPerSec = (dps / perHp) * e;
+  // totalDps() 是「单刀口径」（mainDmg × attackMult + 队友），乘上固定的出手频率才是秒伤。
+  // R225：频率恒为 1 次/秒（防御攻击状态），与本职业在线攻速无关。
+  var rate = Math.max(0.01, Number(this.getOfflineAttackRate()) || 1);
+  var killsPerSec = (dps * rate / perHp) * e;
   return Math.max(0, killsPerSec * perGold);
 };
 
@@ -16850,7 +18111,7 @@ Game.prototype.getEliteLabel = function(kind) {
   return (p && p.label) ? p.label : '狂怒';
 };
 Game.prototype.getEliteShortLabel = function(kind) {
-  var map = { fero: '攻', bulwark: '甲', warden: '法', phantom: '闪', venom: '毒', tyrant: '君' };
+  var map = { fero: '攻', bulwark: '甲', warden: '法', phantom: '闪', venom: '蚀', tyrant: '君' };
   return map[kind] || '攻';
 };
 
@@ -16965,6 +18226,23 @@ Game.prototype.spawnWave = function() {
     // R161-S3：精英词缀画像先取出来 —— 血量 / 攻击 / 两轴防御全部读它自己的字段。
     // fero(1.80/1.55) 与 bulwark(2.50/1.08) 与 CONFIG.elite*Mult **数值逐字相同**，所以零漂移；
     // 新增四个词缀（warden/phantom/venom/tyrant）不必再往 CONFIG 里塞常量。
+    // R230：章节免疫相位。只给「精英 / BOSS」，且精英按位次抽样（(w+i)%3==0），
+    // 全程不取随机数 —— spawnWave 的随机序列一位不动，曲线零漂移。
+    var chapterNow = Math.ceil((this.wave || 1) / 50);
+    // 精英抽样按章节加密：3-6 章 1/3、7-8 章 1/2、9 章起全给（号主「设置的太少了」）。
+    var elitePhaseMod = chapterNow >= 9 ? 1 : (chapterNow >= 7 ? 2 : 3);
+    var phaseBand = null;
+    if (isBoss) phaseBand = this.getImmunePhaseBand(this.wave);
+    else if (isElite && ((this.wave + i) % elitePhaseMod === 0)) phaseBand = this.getImmunePhaseBand(this.wave);
+    var phaseOffset = phaseBand ? (((i * 3) + (this.wave % 7)) % Math.max(1, phaseBand.periodSec)) : 0;
+    // R231（号主 2026-12-09）：「静态免疫也不能就一个，10 章以后逐步增加」。
+    // 物种表自带的（星界凤凰·物理）优先；否则第 10 章起 BOSS、12 章起精英按 1/2 抽样也带静态免疫，
+    // 类型按位次交替（物理/法术），不会「永远同一种」。静态免疫一律走破绽窗口放行。
+    var staticImmune = (mType && mType.immune) ? mType.immune : null;
+    if (!staticImmune && chapterNow >= 10) {
+      var immEligible = isBoss || (isElite && chapterNow >= 12 && ((this.wave + i) % 2 === 0));
+      if (immEligible) staticImmune = ((this.wave + i) % 2 === 0) ? 'phys' : 'magic';
+    }
     var eliteProfile = isElite ? (ELITE_PROFILES[eliteKind] || ELITE_PROFILES.fero) : null;
     if (isElite && eliteProfile) {
       hpMult *= (Number(eliteProfile.hpMult) || (eliteKind === 'bulwark' ? CONFIG.eliteHpMultBulwark : CONFIG.eliteHpMult));
@@ -16986,6 +18264,11 @@ Game.prototype.spawnWave = function() {
       _spawnIdx: i,
       isElite: isElite,
       eliteKind: eliteKind,
+      // R230：章节免疫相位（第 3 章起，只落在精英 / BOSS 上）
+      immunePhase: phaseBand ? { type: phaseBand.type, upSec: phaseBand.upSec,
+        periodSec: phaseBand.periodSec, offsetSec: phaseOffset } : null,
+      // R231 修漏：R228 只在物种表加了 immune，实例没拷贝 → 星界凤凰其实一直没真免疫过。
+      immune: staticImmune,
       type: mType,
       chroma: chroma,
       displayName: displayName,
@@ -18322,13 +19605,18 @@ Game.prototype.addSupportCard = function(list, x, y, w, idx, bestIdx) {
       var recruitMeta = this.getSupportRoleText(idx, s, true);
       if (price.currency === 'diamond') recruitMeta += ' · 转生保留';
       if (supLock) recruitMeta += ' · 招募价 ' + price.label + ' · ' + supLock.wave + '波起';
+      // R202（号主 2026-12-08）：「队友在没招募之前……头像要隐藏起来，做一个隐藏款的感觉，
+      // 让用户很期待到底这个形象长什么样；招募了才能看得到，没招募就看不到」。
+      // 所以**未招募一律只给隐藏款剪影**（UI_ASSETS.supportHidden，与战斗区左右队友位
+      // createMysterySupportSprite 同一张图，双端同源）；真名 / 价位 / 波次照旧，
+      // 藏起来的只有「长什么样」。
       this.addUpgradeCard(list, x, y, w, s.name.slice(0, 2), 0x7a5a1f,
         '招募 · ' + s.name,
         recruitMeta,
         recruitLabel, BTN.primary,
         (function(si) { return function() { self.recruitSupport(si); }; })(idx),
         (!price.enough || !!supLock),
-        SUPPORT_ART[idx] || UPGRADE_ICON_ASSETS.support,
+        UI_ASSETS.supportHidden,
         false,
         price.enough ? 0 : Math.max(0, price.amount -
           (price.currency === 'diamond' ? self.rebirthGems : self.gold)),
@@ -18349,7 +19637,8 @@ Game.prototype.addSupportCard = function(list, x, y, w, idx, bestIdx) {
         '主角Lv.' + SUPPORTS_DEF[idx].recruitLv + ' 解锁 · 第 ' + (idx + 1) + '/8 位\n' + laterLabel +
           (this.getCalendarUnit(CALENDAR_SUPPORT_IDS[idx]) ? (' · 第 ' + this.getCalendarUnit(CALENDAR_SUPPORT_IDS[idx]).wave + ' 波起') : ''),
         '', 0x555555, function() {}, true,
-        SUPPORT_ART[idx] || UPGRADE_ICON_ASSETS.support);
+        // R202：同样只露隐藏款剪影（理由见上面「招募」态）。
+        UI_ASSETS.supportHidden);
     }
     return;
   }
@@ -18706,10 +19995,8 @@ Game.prototype.nextWave = function() {
   // 成功推进一步即重置连续战败计数与引导标记，避免长期挂机后把偶发战败误判成卡关。
   this._defeatStreak = 0;
   this._defeatHintShown = false;
-  if (this.wave > this.maxWaveReached) {
-    this.maxWaveReached = this.wave;
-    this.syncWxFriendRankScore(false);
-  }
+  // R180：只记本机最高纪录，不再同步微信云端（单机、不联网、不读个人信息）。
+  if (this.wave > this.maxWaveReached) this.maxWaveReached = this.wave;
   // R83：本轮峰值与史高分家。史高不清零，本轮峰值转生时归零，
   // 面板才能如实说「这一轮你推了多远」，而不是永远显示一个不动的历史数字。
   if (this.wave > (this.runPeakWave || 0)) this.runPeakWave = this.wave;
@@ -18741,7 +20028,7 @@ Game.prototype.nextWave = function() {
     // R8：普通波次切换原来完全没有提示（只有 BOSS 波有 toast），玩家常不知道自己推进到哪。
     // 每 5 波给一次轻提示，避开 BOSS 波（10 的倍数）与场景切换文案。
     // R25：这条里程碑原来只说「第 25 波」，没有章节坐标 —— 而波次本身不是成就感的单位，
-    // 「第几章、第几个 BOSS」才是（也是好友榜 wave_rank 在比的量）。
+    // 「第几章、第几个 BOSS」才是（也是个人成就里记的量）。
     // 补上本章 BOSS 进度，让每一次播报都推进关卡叙事。
     var p5 = this.getProgressInfoForWave(this.wave);
     this.routeBattleNotice('进度', '第 ' + this.wave + ' 波' + ' · 第' + p5.chapter + '章 BOSS ' + p5.chapterBoss + '/' + BOSSES_PER_CHAPTER);
@@ -18888,7 +20175,7 @@ Game.prototype.checkLevelUp = function() {
     this.mainLevel++;
     this.playerHp = Math.min(this.getMaxPlayerHp(), this.playerHp + Math.floor(this.getMaxPlayerHp() * 0.25));
     this.sfxLevelUp();
-    this.showToast('⬆️ 主角升级！Lv.' + this.mainLevel + ' 伤害: ' + this.fmt(CONFIG.mainDmg(this.mainLevel, this.rebirthGems)));
+    this.showToast('↑ 主角升级！Lv.' + this.mainLevel + ' 伤害: ' + this.fmt(CONFIG.mainDmg(this.mainLevel, this.rebirthGems)));
     this.grantLevelMails();
     this.checkAchievements();
     for (var i = 0; i < SKILLS.length; i++) {
@@ -18928,7 +20215,7 @@ Game.prototype.upgradeSupport = function(idx) {
   this.gold -= cost;
   s.level++;
   this.trackOnce('first_upgrade', { level: s.level, path: 'support' });
-  this.showToast('⬆️ ' + s.name + '升级！Lv.' + s.level + ' DPS: ' + this.fmt(this.getSupportDps(idx)));
+  this.showToast('↑ ' + s.name + '升级！Lv.' + s.level + ' DPS: ' + this.fmt(this.getSupportDps(idx)));
   this.saveGame();
   this.updateUI();
   this.refreshUpgradePanel('supports');
@@ -19326,22 +20613,11 @@ Game.prototype.applySkillHeal = function(s, idx, say) {
 // 每 0.5 秒最多放一个：7 个技能同一帧全交，屏幕会同时炸 7 套特效，
 // 而且 BOSS 出现的瞬间全部冷却，等于把爆发期白白让出去。
 Game.prototype.tickAutoSkill = function() {
-  // R126 长期挂机基线：未持有「星轨罗盘」时不再完全停手，改为 4 秒一次低频自动施法。
-  // 满速档（珍宝 + 开关）仍是 0.5 秒扫描 + 智能选技，R35 后期解锁口径一字不动；
-  // 基础档照样吃 CD / 法力过滤（见下方 cands），不是白送输出。
-  // 红线：把 idleAutoCastMs 设成 0 才会回到「完全手动」，那是给测试夹具用的逃生口，
-  // 不要在正式配置里关掉它，否则无尽挂机会退化成点击器。
-  var fullCast = this.isAutoActive('skill');
-  if (!fullCast) {
-    // 玩家显式把「自动施法」关掉时必须完全停手，基础档不许偷偷续上
-    // （设置页对未解锁玩家画的是锁，但老档 / 导入档可能带 false）。
-    if (this.autoSkillEnabled === false) return -1;
-    var idleMs = Number(CONFIG.idleAutoCastMs) || 0;
-    if (idleMs <= 0) return -1;
-    var nowCast = Date.now();
-    if (nowCast - (this._lastIdleAutoCastAt || 0) < idleMs) return -1;
-    this._lastIdleAutoCastAt = nowCast;
-  }
+  // R204（号主 2026-12-08 拍板）：「技能的话，就是不自动释放了，需要他手动释放；
+  // 全自动的那个技能释放（系统自动放技能）只在有自动时长的时候才有。」
+  // 所以这里**删掉** R126 的 4 秒基础档：没有满档时长就完全交给玩家手动。
+  // 玩家自己关掉开关（autoSkillEnabled=false）同样一条都不放。
+  if (!this.isAutoFullSpeed('skill')) return -1;
   if (!this.monsters || this.monsters.length === 0) return -1;
   if (this.playerHp <= 0) return -1;
   if (!this.skillUnlocked || !this.skillCD) return -1;
@@ -19457,9 +20733,27 @@ Game.prototype.getBadgeCounts = function() {
   // 否则签到红点会随着入口改名一起消失，玩家再也不知道今天还没领。
   out['今日'] = taskN + (out['签到'] || 0);
   out['星盘'] = (this.freeSpins || 0) + (this.spinTickets || 0);
-  // R21：好友榜每日首看有金币，没领过就亮红点 —— 这是它成为核心循环的入口信号。
-  out['好友榜'] = this.hasRankRewardToday() ? 1 : 0;
+  // R180：个人成就里仍有「每天首次打开 +金币」，没领过就亮红点。
+  out['纪录'] = this.hasRankRewardToday() ? 1 : 0;
+  // R210：更新日志有没看过的新条目就亮红点。
+  out['更新日志'] = this.hasUnreadAnnouncement() ? 1 : 0;
   return out;
+};
+
+// R210：更新日志的「未读」判定。
+// 只认「比上次读到的条数更多」——不按版本号比对，因为日志是本地静态数组，
+// 玩家跨好几个版本没点开时也应该只亮一颗红点，而不是每次启动都亮。
+Game.prototype.hasUnreadAnnouncement = function() {
+  var seen = Math.max(0, Math.floor(Number(this.annSeenCount) || 0));
+  return ANNOUNCEMENTS.length > seen;
+};
+
+Game.prototype.markAnnouncementRead = function() {
+  var n = ANNOUNCEMENTS.length;
+  if ((Number(this.annSeenCount) || 0) === n) return;
+  this.annSeenCount = n;
+  this.saveGame();
+  this.refreshBadges();
 };
 
 Game.prototype.refreshBadges = function() {
@@ -19482,6 +20776,8 @@ Game.prototype.refreshBadges = function() {
 };
 
 Game.prototype.updateUI = function() {
+  // R183：称号升级检测（幂等 + 便宜：只有越过档位时才做事）。
+  try { this.syncTitleLevel(); } catch (eTitleSync) {}
   // 一次 updateUI 内 getBuffs / getStageBonuses / getCombatPower 会被反复调用
   // （后期档实测 getBuffs 23 次、getStageBonuses 39 次、getCombatPower 2 次），
   // 而这三个函数只读状态、内部无状态变更，所以在本次作用域内记忆化就够。
@@ -19501,6 +20797,13 @@ Game.prototype.updateUI = function() {
       this._panelOverlay._rebirthRefresh();
     }
   } catch (eRebirthRefresh) {}
+  // R195：面板标题栏的金币 / 钻石读数跟着 updateUI 走 —— 花完钱立刻变，
+  // 不用等重开面板。关面板后 _panelOverlay 置空，钩子自然失效。
+  try {
+    if (this._panelOverlay && this._panelOverlay._walletRefresh) {
+      this._panelOverlay._walletRefresh();
+    }
+  } catch (eWalletRefresh) {}
   // 波次推进到 11 波 / 解锁新技能后自动放开首局收起的入口（方法内有状态缓存，不会每帧遍历）。
   try { this.applyFirstSessionGating(); } catch (eGate) {}
   // R36：HUD 每次刷新都给十几个显示对象赋「和上次一样」的值。Egret 只对 text 自带
@@ -19521,6 +20824,9 @@ Game.prototype.updateUI = function() {
   try { this.syncShiguangView(); } catch (eContractView) {}
   // R33：自动化宝物 / 招募常驻栏 / 锻造石读数，三处都幂等，异常不许打断主 HUD。
   try { this.syncAutoRelics(); } catch (eRelic) {}
+  // R197：主界面两颗自动开关的显隐 / 配色。和 syncAutoRelics 同一节拍，内部 setVisual 去重，
+  // 状态没变时不写显示列表（守 R36：HUD 刷新不许每帧标脏整棵树）。
+  try { this.updateAutoQuick(); } catch (eAutoQuick) {}
   if (this.stoneLabel) setVisual(this.stoneLabel, 'text', this.fmt(this.forgeStones || 0));
   if (this.paceLabel) setVisual(this.paceLabel, 'text', this.getPaceText());
   if (this.goalLabel) {
@@ -19547,7 +20853,8 @@ Game.prototype.updateUI = function() {
   setVisual(this.playerHpLabel, 'text', this.formatVitalText('hp'));
   try { this.syncResourceEmphasis(); } catch (eResEm) {}
   if (this.buffLabel) {
-    setVisual(this.buffLabel, 'text', this.renderBuffSummary());
+    // R199：文字与胶囊宽度一起由 applyBuffSummary 现算（内部按字数幂等，没变就不写显示列表）。
+    try { this.applyBuffSummary(); } catch (eBuffSum) {}
     // R141：首领削弱生效时把常驻读数转红，玩家不点开也能察觉「现在不全是加成」。
     setVisual(this.buffLabel, 'textColor', this.hasActiveDebuff() ? 0xff8a80 : 0xfbbf24);
   }
@@ -20710,9 +22017,35 @@ Game.prototype.updateSkillBtns = function() {
     var lvTxt = btn._lvTxt || btn.getChildByName('lvTxt');
     if (lvChip) setVisual(lvChip, 'visible', unlocked);
     if (lvTxt) {
+      // R200（号主 2026-12-08：「技能升到 23 级，角标前面显示还是个 2，后面的数字显示不出来」）：
+      // 根因是角标宽度写死 30，而「Lv.23」在 12 号粗体下要 31~34pt —— 第二位数字被裁掉。
+      // 技能等级没有上限，三位数（Lv.100）更要命。
+      // 现在改成**量字定宽**：30 起步、最多 44（技能格 45 的可用宽）；
+      // 连 44 都放不下（Lv.1000 这种）就退回纯数字（不要 'Lv.' 前缀），保证永远读得全。
+      // 用等级字符串当 key：只有真升级才重新量一次，HUD 刷新不排版（守 R36）。
+      var lvStr = 'Lv.' + skillLv;
+      if (btn._lvKey !== lvStr) {
+        btn._lvKey = lvStr;
+        var lvNeed = Math.ceil(this.measureLabelWidth(lvStr, 12)) + 6;
+        var lvW = Math.max(30, Math.min(44, lvNeed));
+        if (lvNeed > 44) {
+          lvStr = String(skillLv);
+          lvNeed = Math.ceil(this.measureLabelWidth(lvStr, 12)) + 8;
+          lvW = Math.max(24, Math.min(44, lvNeed));
+        }
+        lvTxt.text = lvStr;
+        lvTxt.width = lvW;
+        if (lvChip) lvChip.width = lvW;
+        btn._lvW = lvW;
+      }
       setVisual(lvTxt, 'visible', unlocked);
-      setVisual(lvTxt, 'text', 'Lv.' + skillLv);
     }
+    // R200：宽角标（两位数以上）会一直顶到右上角的「克」角标上（克在 28..46）。
+    // 两个都留着读得全：等级在左上、克字下移到图标右下角；克制的高亮描边不受影响，
+    // 所以就算这一格没画「克」，玩家仍看得出「这波被这招克制」。
+    var chipY = (btn._lvW > 26 && isCounter) ? 17 : 0;
+    if (chip) setVisual(chip, 'y', chipY);
+    if (chipTxt) setVisual(chipTxt, 'y', chipY);
     if (lb) {
       // R64：技能名从两个多到四个字（奥术飞弹 / 寒霜壁 / 饮血刻印），43px 的标签
       // 再带「 Lv.1」就会被裁成半截 —— 等级本来就在升级页里，战斗栏只留名字。
@@ -20896,8 +22229,6 @@ Game.prototype.closePanel = function() {
   // R55：面板销毁后不再持有升级栏头像引用，避免刷新到已废弃的显示对象。
   this._upgradeHeroImage = null;
   this._upgradeScroller = null;
-  // 排行面板关掉后就停止向开放数据域推送：开放域每次收到消息都会重新拉好友数据。
-  this._rankPanelOpen = false;
   this.setBuildTagVisible(true);
   // R86 / R125：面板关掉后把暂停中的气泡放回来，步数由 advanceGuide 独占，绝不在这里推进。
   // L2 提示层共用同一道口；老档 / 已跳过时 showGuide 会自行 return，不会凭空冒气泡。
@@ -20996,6 +22327,80 @@ var PANEL_BACK_DOCK = 56;
 // （03-upgrade 的「164.6K金」实测）。这两个数必须由同一组常量推导，别再各写一个字面量。
 var PANEL_DOCK_INSET = 12;
 var PANEL_DOCK_GAP = 8;
+
+// R195：面板内的资源条。
+// 号主反馈：「升级、招募等等需要花钱的界面，看不到现有金币和钻石」，随后又补「缺少一个石头的数值」。
+// 位置选标题栏右侧 —— 返回在左（12~96）、标题居中、右侧一直空着，
+// 塞在这里**不占内容高度、不动任何面板的绝对坐标**，一处改动全部面板生效。
+// 三列排不进 118 宽的单行（金币 57 + 钻石 52 已经占满），所以拆两行：
+//   第一行 🪙金币 | 💎钻石    第二行 🪨锻造石
+// 数值刷新复用 updateUI 节拍（同 _rebirthRefresh 的路子），零新增定时器。
+Game.prototype.buildPanelWallet = function(overlay, panel) {
+  if (!overlay || !panel) return;
+  var W = 118, H = 38;
+  var g = new eui.Group();
+  g.width = W; g.height = H;
+  g.x = panel.width - 12 - W; g.y = 6;
+  g.touchEnabled = false;
+  var bg = new eui.Rect();
+  bg.width = W; bg.height = H;
+  bg.ellipseWidth = 12; bg.ellipseHeight = 12;
+  bg.fillColor = 0x0b0820; bg.fillAlpha = 0.92;
+  bg.strokeColor = THEME.strokeGold; bg.strokeWeight = 1; bg.strokeAlpha = 0.45;
+  g.addChild(bg);
+  // 两行之间的细分隔线
+  var rowSep = new eui.Rect();
+  rowSep.width = W - 12; rowSep.height = 1; rowSep.x = 6; rowSep.y = 19;
+  rowSep.fillColor = THEME.strokeGold; rowSep.fillAlpha = 0.22;
+  g.addChild(rowSep);
+  var sep = new eui.Rect();
+  sep.width = 1; sep.height = 13; sep.x = 61; sep.y = 3;
+  sep.fillColor = THEME.strokeGold; sep.fillAlpha = 0.3;
+  g.addChild(sep);
+  // R195 订正：图标换成首页顶部栏同一套美术资源（UI_ASSETS.topHudGold / Diamond / Stone）。
+  // 原来用的是 🪙💎🪨 三个 emoji —— 样式和首页对不上，石头尤其明显（首页是金色徽记、emoji 是灰石头）。
+  // 现在两处同源，玩家一眼能把「同一个东西」对上。
+  var ICON = 15;
+  var iconGold = new eui.Image();
+  this.fitImageToBox(iconGold, UI_ASSETS.topHudGold, ICON, ICON, 2, 2);
+  iconGold.touchEnabled = false;
+  g.addChild(iconGold);
+  var iconGem = new eui.Image();
+  this.fitImageToBox(iconGem, UI_ASSETS.topHudDiamond, ICON, ICON, 62, 2);
+  iconGem.touchEnabled = false;
+  g.addChild(iconGem);
+  var iconStone = new eui.Image();
+  this.fitImageToBox(iconStone, UI_ASSETS.topHudStone, ICON, ICON, 2, 21);
+  iconStone.touchEnabled = false;
+  g.addChild(iconStone);
+  // R195 订正：图标 15px（13 太小 —— 金币袋和锻造石袋同属「小袋子」系列，缩到 13 细节糊成一样）。
+  // 分栏：金币 42 / 钻石 38，都在 118 宽内。
+  var goldLb = new eui.Label();
+  goldLb.size = 12; goldLb.bold = true; goldLb.textColor = 0xffd36e;
+  goldLb.width = 42; goldLb.height = 18; goldLb.x = 18; goldLb.y = 1;
+  goldLb.textAlign = 'left'; goldLb.verticalAlign = 'middle';
+  g.addChild(goldLb);
+  var gemLb = new eui.Label();
+  gemLb.size = 12; gemLb.bold = true; gemLb.textColor = 0x7fd7ff;
+  gemLb.width = 38; gemLb.height = 18; gemLb.x = 78; gemLb.y = 1;
+  gemLb.textAlign = 'left'; gemLb.verticalAlign = 'middle';
+  g.addChild(gemLb);
+  var stoneLb = new eui.Label();
+  stoneLb.size = 12; stoneLb.bold = true; stoneLb.textColor = 0xc9c2e8;
+  stoneLb.width = 96; stoneLb.height = 18; stoneLb.x = 20; stoneLb.y = 20;
+  stoneLb.textAlign = 'left'; stoneLb.verticalAlign = 'middle';
+  g.addChild(stoneLb);
+  panel.addChild(g);
+  panel._walletGroup = g;
+  var self = this;
+  // 图标已经是首页同款美术图，读数只放数字；压缩规则同 fmtTiny（见其注释）。
+  overlay._walletRefresh = function() {
+    setVisual(goldLb, 'text', self.fmtTiny(self.gold));
+    setVisual(gemLb, 'text', self.fmtTiny(self.rebirthGems || 0));
+    setVisual(stoneLb, 'text', self.fmtTiny(self.forgeStones || 0));
+  };
+  overlay._walletRefresh();
+};
 
 Game.prototype.addPanelContent = function(overlay, options) {
   options = options || {};
@@ -21101,6 +22506,10 @@ Game.prototype.addPanelContent = function(overlay, options) {
   // R47：记下返回按钮在层级里的位置。extendPanelHeader() 那条「标题栏延长底色」
   // 必须插到它下面，否则会盖住按钮下沿（见该方法注释）。
   panel._headerLayerIndex = panel.numChildren - 1;
+
+  // R195：标题栏右侧的金币 / 钻石读数。需要花钱的面板一律有；
+  // 纯对话框（确认重开、结算、失败）标题长且不涉及消费，传 wallet:false 让开。
+  if (options.wallet !== false) this.buildPanelWallet(overlay, panel);
 
   // R38 / UI-SPEC §23：主返回入口挪到右下拇指区。左上角那枚保留作视觉提示（仍可点），
   // 这里新增 fixed 悬浮入口 —— 不随内容滚动，热区 56×56，24 个面板一处改全局生效。
@@ -21532,7 +22941,12 @@ Game.prototype.getUpgradeSecondsGain = function(kind, idx) {
     // 主角升一级，平A、全部技能、手动三条路是**同比**放大的 —— 技能伤害的 base 就是 mainDmg。
     // 只算平A（老写法）会漏掉占挂机产出八成的技能那一块，把主角低估一个量级；
     // 这也是「主角升级看着永远不划算」的真正来源。队友不吃主角等级，所以不计入这里。
-    var autoDps = now * (Number(CONFIG.autoAttackScale) > 0 ? Number(CONFIG.autoAttackScale) : 1) * atk;
+    // R224：平A 的秒伤要跟着本职业攻速走（1.5s 起、0.6s 最快）。
+    // 单位沿用旧口径（以 2 秒一刀为基准的「每 2 秒等效伤害」），只乘一条速度倍率，
+    // 这样面板数字不会因为换单位而跳变，但快职业确实显示得更高。
+    var autoSpecDps = getJobAutoSpec(this.jobId);
+    var speedMul = 2000 / (Number(autoSpecDps.idleMs) || 2000);
+    var autoDps = now * (Number(CONFIG.autoAttackScale) > 0 ? Number(CONFIG.autoAttackScale) : 1) * atk * speedMul;
     var skillDps = this.getSkillBurstEstimate(false);
     var hit = ratio * (autoDps + (isFinite(skillDps) && skillDps > 0 ? skillDps : 0));
     // 注意：主角升级同时抬生命上限（playerHp 与 hpMult），这部分不进秒伤口径。
@@ -21639,7 +23053,7 @@ Game.prototype.upgradeMainBatch = function(limit) {
   this.sfxLevelUp();
   var dmgAfter = CONFIG.mainDmg(this.mainLevel, this.rebirthGems);
   var gainPct = dmgBefore > 0 ? Math.round((dmgAfter / dmgBefore - 1) * 100) : 0;
-  this.showToast('⬆️ 连升' + bought + '级 Lv.' + this.mainLevel + ' · 伤害 ' +
+  this.showToast('↑ 连升' + bought + '级 Lv.' + this.mainLevel + ' · 伤害 ' +
     this.fmt(dmgBefore) + '→' + this.fmt(dmgAfter) + ' (+' + gainPct + '%)');
   this.haptic('heavy');
   this.checkLevelUpSkills();
@@ -21676,7 +23090,8 @@ Game.prototype.openUpgrade = function(tabName) {
   var restoreScroll = this._upgradeScrollV || 0;
 
   var title = new eui.Label();
-  title.text = '⬆️ 升级'; title.size = 20; title.textColor = 0xffffff;
+  // R195：号主「顶部中间的文字不要有图标」—— 标题栏保持纯文字，图标留给资源条和卡片。
+  title.text = '升级'; title.size = 20; title.textColor = 0xffffff;
   title.horizontalCenter = 0; title.top = 14;
   panel.addChild(title);
 
@@ -22213,7 +23628,9 @@ Game.prototype.openDiamondInfo = function() {
 
   var useY = 34 + srcLines.length * 18 + 14;
   var useLines = [
-    '转职：魔剑士 30 / 星术师 45 / 灵卫者 60 / 影刃 80 / 晶甲骑士 100',
+    // R186：原串 44 字 est≈363px > 页脚卡 327，拆成两行（分隔符保持「 / 」，与单测口径一致）。
+    '转职钻石：魔剑士 30 / 星术师 45 / 灵卫者 60',
+    '影刃 80 / 晶甲骑士 100',
     '招募买断：部分队友只能用钻石直接买断',
     '皮肤：按阶段开放，外观零战力；秘宝 60 钻改机制',
     '超商食材：钻石换永久加成',
@@ -22224,7 +23641,7 @@ Game.prototype.openDiamondInfo = function() {
   var tipY = useY + 34 + useLines.length * 18 + 14;
   var tipLines = [
     '最划算的第一笔是转职：30 钻的魔剑士比任何秘宝都更直接。',
-    '攒钻靠「推进新关」而不是重复刷旧图，卡关时先提升战力再转生。',
+    '攒钻靠推进新关，别重复刷旧图；卡关先提战力再转生。',
     '点顶部 HUD 的「钻石」可随时回到这一页。'
   ];
   this.addPanelFooterCard(list, tipY, '📌 怎么花更划算', tipLines, THEME.textDim);
@@ -22244,9 +23661,8 @@ Game.prototype.openVault = function() {
   title.text = '宝库'; title.size = 20; title.textColor = 0xffffff;
   title.horizontalCenter = 0; title.top = 14;
   panel.addChild(title);
-  var vaultTitleIcon = new eui.Image();
-  this.fitImageToBox(vaultTitleIcon, MODULE_ICON_ASSETS.vaultChest, 30, 30, Math.floor(panel.width / 2) - 54, 10);
-  panel.addChild(vaultTitleIcon);
+  // R195：标题栏去图标（号主「顶部中间的文字不要有图标」）—— 原来这里挂的是 vaultChest 图标，
+  // 现在标题只留纯文字，图标只出现在标题栏右侧的资源条里。
 
   // R14：4 张概览卡 + 3 张入口卡 + 收口卡排到 y≈592，真机面板约 529，
   // 页尾「钻石怎么花」原来直接被切掉。与设置页同一套滚动容器，头部保持固定。
@@ -22345,7 +23761,10 @@ Game.prototype.openVault = function() {
     '幸运星盘',
     '免费 ' + todayFree + '/' + FREE_SPINS_PER_DAY + ' · 幸运券 ' + ticketHeld + ' 张\n' +
       '进度 ' + (this.spinPity || 0) + '/' + SPIN_PITY_LIMIT,
-    canSpin ? '去开启' : '查看', canSpin ? 0x27ae60 : 0x3498db,
+    // R197（号主「别说抽奖了……摇奖 / 奖励类似的」）：R190 的合规禁词表里
+    // 抽奖 / 抽卡 / 转盘 / 摇奖 / 开奖 全都在列（提审被驳回后加的硬护栏，字面量零命中），
+    // 所以只能换成「星盘」这个名字动作 —— 既不碰禁词，玩家也知道点进去是什么。
+    canSpin ? '开启星盘' : '查看', canSpin ? 0x27ae60 : 0x3498db,
     function() { self.closePanel(); self.openSpinWheel(); },
     false,
     MODULE_ICON_ASSETS.spinWheel
@@ -22386,12 +23805,12 @@ Game.prototype.openSupermarket = function(options) {
   });
 
   var title = new eui.Label();
-  title.text = '宝库 · 秘宝阁'; title.size = 20; title.textColor = 0xffffff;
+  // R195：标题从「宝库 · 秘宝阁」收成「秘宝阁」—— 标题栏右侧要放金币/钻石读数，
+  // 7 个字（约 155px）会顶到那个胶囊上；四个字（100px）刚好留出 40px 呼吸。
+  title.text = '秘宝阁'; title.size = 20; title.textColor = 0xffffff;
   title.horizontalCenter = 0; title.top = 14;
   panel.addChild(title);
-  var relicTitleIcon = new eui.Image();
-  this.fitImageToBox(relicTitleIcon, MODULE_ICON_ASSETS.vaultRelic, 30, 30, Math.floor(panel.width / 2) - 86, 10);
-  panel.addChild(relicTitleIcon);
+  // R195：标题栏去图标（同上）。
 
   this.ensureRelics();
   var buffs = this.getBuffs();
@@ -22676,7 +24095,7 @@ Game.prototype.createSpinMachineSlot = function(parent, x, y, w, h, titleText, a
   this.fitImageToBox(icon, asset || MODULE_ICON_ASSETS.spinGift, 52, 52, Math.floor((w - 52) / 2), 16);
   slot.addChild(icon);
   var lb = new eui.Label();
-  lb.text = titleText || '待开奖';
+  lb.text = titleText || '待揭晓';
   lb.size = 12; lb.bold = true; lb.textColor = THEME.textMain;
   lb.width = w; lb.height = 16; lb.x = 0; lb.y = h - 20;
   lb.textAlign = 'center';
@@ -22686,6 +24105,17 @@ Game.prototype.createSpinMachineSlot = function(parent, x, y, w, h, titleText, a
   slot._label = lb;
   parent.addChild(slot);
   return slot;
+};
+
+// R197：「跳过摇奖动画」的唯一写入口。设置页那一行（经 persistSettings）与星盘页的快捷开关
+// 都走这里，保证两个入口永远同值、都落盘、都立刻生效 —— 不做第二个真值。
+Game.prototype.setSpinFast = function(v) {
+  var on = v !== false;
+  if (this.spinFast === on) return on;
+  this.spinFast = on;
+  this.persistSettings();
+  this.showToast(on ? '⏩ 跳过动画：点完直接出结果' : '⏩ 已恢复滚动过场');
+  return on;
 };
 
 Game.prototype.openSpinWheel = function() {
@@ -22704,9 +24134,7 @@ Game.prototype.openSpinWheel = function() {
   title.text = '星盘'; title.size = 20; title.textColor = 0xffffff;
   title.horizontalCenter = 0; title.top = 14;
   panel.addChild(title);
-  var titleIcon = new eui.Image();
-  this.fitImageToBox(titleIcon, MODULE_ICON_ASSETS.spinWheel, 30, 30, Math.floor(panel.width / 2) - 58, 10);
-  panel.addChild(titleIcon);
+  // R195：标题栏去图标（同上）。
 
   // R15：几何体检实测本页内容底 676 > 真机面板 540，奖池预览整个尾部被裁 136px。
   // 拉杆 / 摇奖机留在 body 顶部（不滚动也够得着），下半屏历史 + 奖池随内容滑。
@@ -22799,7 +24227,7 @@ Game.prototype.openSpinWheel = function() {
   var slotW = Math.floor((machine.width - leverW - 48 - slotGap * 2) / 3);
   var slotH = 88;
   var slotA = this.createSpinMachineSlot(machine, 14, slotY, slotW, slotH, '预热', MODULE_ICON_ASSETS.spinGift);
-  var slotB = this.createSpinMachineSlot(machine, 14 + slotW + slotGap, slotY, slotW, slotH, '开奖', MODULE_ICON_ASSETS.spinWheel);
+  var slotB = this.createSpinMachineSlot(machine, 14 + slotW + slotGap, slotY, slotW, slotH, '揭晓', MODULE_ICON_ASSETS.spinWheel);
   var slotC = this.createSpinMachineSlot(machine, 14 + (slotW + slotGap) * 2, slotY, slotW, slotH, '结算', MODULE_ICON_ASSETS.spinJackpot);
   machine._slots = [slotA, slotB, slotC];
   machine._originX = machine.x;
@@ -22859,8 +24287,44 @@ Game.prototype.openSpinWheel = function() {
   remainLabel.text = '剩余：免费 ' + this.freeSpins + '/' + FREE_SPINS_PER_DAY + ' · 幸运券 ' + (this.spinTickets || 0);
   remainLabel.size = 12; remainLabel.textColor = THEME.textDim;
   remainLabel.x = panel._contentX; remainLabel.top = machineTop + machineH + 31;
-  remainLabel.width = panel._contentW; remainLabel.textAlign = 'center';
+  // R197：右端留给「跳过动画」快捷开关，所以这行改成左对齐（原来居中，会和开关叠）。
+  remainLabel.width = panel._contentW - 112; remainLabel.textAlign = 'left';
   body.addChild(remainLabel);
+
+  // R197（号主 2026-12-08）：「进去完之后，旁边最好有个快捷方式开启的地方，就是说跳过动画，
+  // 直接在这里就不让它转了，不用在设置里面专门放一个」。
+  // 与设置页那行是**同一个存档字段 spinFast**（唯一真值），这里只是第二个入口 +
+  // 立刻可见的状态，改完不用退出去再去设置里找。
+  var skipW = 104, skipH = 30;
+  var skipQuick = new eui.Group();
+  skipQuick.name = 'spinSkipQuick';
+  skipQuick.width = skipW; skipQuick.height = skipH;
+  skipQuick.x = panel._contentX + panel._contentW - skipW;
+  skipQuick.y = machineTop + machineH + 24;
+  skipQuick.touchEnabled = true;
+  var skipQuickBg = new eui.Rect();
+  skipQuickBg.width = skipW; skipQuickBg.height = skipH;
+  skipQuickBg.ellipseWidth = 8; skipQuickBg.ellipseHeight = 8;
+  skipQuickBg.fillColor = 0x1a1030; skipQuickBg.fillAlpha = 0.94;
+  skipQuickBg.strokeColor = THEME.strokeGold; skipQuickBg.strokeWeight = 0.9; skipQuickBg.strokeAlpha = 0.5;
+  skipQuickBg.touchEnabled = false;
+  skipQuick.addChild(skipQuickBg);
+  var skipQuickLb = new eui.Label();
+  skipQuickLb.text = '⏩ 跳过动画 ' + (this.spinFast ? '开' : '关');
+  skipQuickLb.size = 12; skipQuickLb.bold = true;
+  skipQuickLb.textColor = this.spinFast ? 0xffe9a8 : 0x9a90b8;
+  skipQuickLb.width = skipW; skipQuickLb.height = skipH;
+  skipQuickLb.textAlign = 'center'; skipQuickLb.verticalAlign = 'middle';
+  skipQuickLb.touchEnabled = false;
+  skipQuick.addChild(skipQuickLb);
+  skipQuick.addEventListener(egret.TouchEvent.TOUCH_TAP, function() {
+    var on = self.setSpinFast(self.spinFast !== true);
+    skipQuickLb.text = '⏩ 跳过动画 ' + (on ? '开' : '关');
+    skipQuickLb.textColor = on ? 0xffe9a8 : 0x9a90b8;
+    skipQuickBg.strokeAlpha = on ? 0.85 : 0.5;
+  }, this);
+  this.bindPressFeedback(skipQuick);
+  body.addChild(skipQuick);
 
   var historyGroup = new eui.Group();
   historyGroup.x = panel._contentX;
@@ -23145,7 +24609,7 @@ Game.prototype.spin = function(machine, resultLabel, trigger, infoLabel, metrics
       slot._bg.strokeAlpha = 0.48;
     }
     if (slot._label) {
-      slot._label.text = i === 1 ? '开奖中' : '滚动中';
+      slot._label.text = i === 1 ? '揭晓中' : '滚动中';
       slot._label.textColor = THEME.textMain;
     }
     if (slot._icon) {
@@ -23184,9 +24648,9 @@ Game.prototype.spin = function(machine, resultLabel, trigger, infoLabel, metrics
       .wait(Math.max(120, SPIN_ANIM_MS - 260 - 380))
       .to({ y: 0 }, 380, egret.Ease.backOut);
   }
-  if (lever && lever._label) lever._label.text = '开奖';
+  if (lever && lever._label) lever._label.text = '揭晓';
   if (resultLabel) resultLabel.text = '结算中...';
-  if (metrics && metrics.remain) metrics.remain.text = '开奖中：免费 ' + this.freeSpins + '/' + FREE_SPINS_PER_DAY + ' · 幸运券 ' + (this.spinTickets || 0);
+  if (metrics && metrics.remain) metrics.remain.text = '揭晓中：免费 ' + this.freeSpins + '/' + FREE_SPINS_PER_DAY + ' · 幸运券 ' + (this.spinTickets || 0);
   if (skipLb) skipLb.visible = true;
 
   egret.Tween.get(machine || trigger).wait(SPIN_ANIM_MS).call(settle);
@@ -23199,92 +24663,280 @@ Game.prototype.openLeaderboard = function(options) {
   var overlay = this.createPanelOverlay();
   var self = this;
   var panel = this.addPanelContent(overlay, {
-    backText: options.returnTo === 'upgrade' ? '升级' : '返回',
+    backText: options.returnTo === 'upgrade' ? '升级'
+      : (options.returnTo === 'records' ? '成就' : '返回'),
     onBack: options.returnTo === 'upgrade' ? function() {
       self.openUpgrade(options.tab || self.upgradePanelTab || 'skills');
-    } : null
+    } : (options.returnTo === 'records' ? function() {
+      // R219：从成就页进来的，返回键就回成就页 —— 别把玩家丢回主界面。
+      self.openPersonalRecords();
+    } : null)
   });
-  this.setPanelContentHeight(panel, Math.min(500, (overlay.height || 667) - 74));
 
+  // ==================== R184：「我的档案」—— 顶部做成一块完整的身份汇总 ====================
+  // 号主口径：「顶部那一块要做满，把各个维度都摘出来，不要在下边一条条翻；
+  //             要有头像、有皮肤，做得漂亮一点。」
+  // 所以：英雄卡（立绘 + 称号 + 星级 + 坐标 + 称号进度）+ 六格维度摘要，全部放在最上面，
+  // 一进页面不用滚就能看全；下面才是细项（战力来源 / 战绩 / 成就）与分享。
+  var info = this.getTitleInfo();
   var title = new eui.Label();
-  title.text = '主角档案'; title.size = 20; title.textColor = 0xffffff;
+  title.text = '我的档案'; title.size = 20; title.textColor = THEME.textMain;
   title.horizontalCenter = 0; title.top = 14;
   panel.addChild(title);
 
-  // 战报入口放标题栏右侧：档案页是唯一「看数据」的地方，战报也是看数据，
-  // 两者同屏最省一次跳转；不放进滚动列表 —— 列表要滚到底才看得见，等于没有入口。
   var reportBtn = this.createButton('本局战报', BTN.action, 82, 30, function() {
     self.closePanel();
     self.openSessionReportPanel();
   }, this);
   reportBtn.x = panel._contentX + panel._contentW - 82;
-  reportBtn.y = 10;
+  reportBtn.y = 8;
   panel.addChild(reportBtn);
 
-  var list = this.createPanelScrollContent(panel, 52, 14);
-  list._contentX = 0;
-  list._contentW = panel._contentW;
-
+  var list = this.createPanelScrollContent(panel, 58, 14);
+  var body = new eui.Group();
+  body._contentX = 0;              // 相对滚动内容，不能再加 12（口径见 openUpgrade R43 注释）
+  body._contentW = panel._contentW;
+  list.addChild(body);
+  var listW = panel._contentW;
   var y = 0;
-  function header(text, color) {
-    var lb = new eui.Label();
-    lb.text = text; lb.size = 12; lb.bold = true; lb.textColor = color || THEME.accentSoft;
-    lb.x = 0; lb.y = y; lb.width = list._contentW;
-    list.addChild(lb);
-    y += 20;
+
+  // ---- ① 英雄卡 ----
+  var HERO_H = 176;
+  var heroCard = new eui.Rect();
+  heroCard.name = 'profileHeroCard';
+  heroCard.width = listW; heroCard.height = HERO_H;
+  heroCard.ellipseWidth = 12; heroCard.ellipseHeight = 12;
+  heroCard.fillColor = 0x161036; heroCard.fillAlpha = 0.96;
+  heroCard.strokeColor = info.color; heroCard.strokeWeight = 1; heroCard.strokeAlpha = 0.5;
+  heroCard.x = 0; heroCard.y = y;
+  body.addChild(heroCard);
+
+  // 顶部一条段位色：二十个段位七种颜色，这一条就是「我现在在哪一层」的第一眼信息。
+  var accent = new eui.Rect();
+  accent.width = listW - 24; accent.height = 3;
+  accent.ellipseWidth = 4; accent.ellipseHeight = 4;
+  accent.fillColor = info.color; accent.fillAlpha = 0.9;
+  accent.x = 12; accent.y = y + 7;
+  body.addChild(accent);
+
+  // 立绘：外圈深底 + 金色描边，比原来 72 更大
+  var artX = 12, artY = y + 20, artS = 84;
+  var artBg = new eui.Rect();
+  artBg.width = artS; artBg.height = artS;
+  artBg.ellipseWidth = 12; artBg.ellipseHeight = 12;
+  artBg.fillColor = 0x0d0926; artBg.fillAlpha = 1;
+  artBg.strokeColor = THEME.strokeGold; artBg.strokeWeight = 1; artBg.strokeAlpha = 0.55;
+  artBg.x = artX; artBg.y = artY;
+  body.addChild(artBg);
+
+  var heroImg = new eui.Image();
+  heroImg.name = 'profileHeroArt';
+  var skin = null;
+  try { skin = this.getActiveSkin(); } catch (eSk) {}
+  var skinAsset = (skin && (skin.avatar || skin.icon)) ||
+    ((AVATAR_DEFS[this.avatarIdx || 0] || AVATAR_DEFS[0]).asset);
+  try { this.fitImageToBox(heroImg, skinAsset, artS - 8, artS - 8, artX + 4, artY + 4); } catch (eFit) {}
+  body.addChild(heroImg);
+
+  var txtX = artX + artS + 12;
+  var txtW = listW - txtX - 12;
+
+  var nameLb = new eui.Label();
+  nameLb.name = 'profilePlayerName';
+  nameLb.text = this.playerName || '我';
+  nameLb.size = 13; nameLb.bold = true; nameLb.textColor = THEME.textDim;
+  nameLb.x = txtX; nameLb.y = artY + 2;
+  nameLb.width = txtW; nameLb.height = 16;
+  body.addChild(nameLb);
+
+  var titleLb = new eui.Label();
+  titleLb.name = 'profileTitleName';
+  titleLb.text = info.name;
+  // R129 字号阶梯只有 11/12/13/14/16/20 五档 + 11 号例外，所以称号用 20 号（阶梯最大档）。
+  titleLb.size = 20; titleLb.bold = true; titleLb.textColor = info.color;
+  titleLb.x = txtX; titleLb.y = artY + 22;
+  titleLb.width = txtW; titleLb.height = 26;
+  body.addChild(titleLb);
+
+  var starLb = new eui.Label();
+  starLb.name = 'profileTitleStars';
+  starLb.text = this.getStarText(info.stars);
+  starLb.size = 13; starLb.bold = true; starLb.textColor = THEME.textGold;
+  starLb.x = txtX; starLb.y = artY + 50;
+  starLb.width = txtW; starLb.height = 18;
+  body.addChild(starLb);
+
+  var tierLb = new eui.Label();
+  tierLb.name = 'profileTierLine';
+  tierLb.text = info.tierName + '段 · 称号 Lv.' + info.level + '/' + info.total;
+  tierLb.size = 12; tierLb.textColor = info.color;
+  tierLb.x = txtX; tierLb.y = artY + 68;
+  tierLb.width = txtW; tierLb.height = 16;
+  body.addChild(tierLb);
+
+  var chapter = 1;
+  try { chapter = this.getProgressInfoForWave(this.getRecordWave()).chapter; } catch (eCh) {}
+  var coordLb = new eui.Label();
+  coordLb.name = 'profileCoord';
+  coordLb.text = '第 ' + this.fmtThousands(this.getRecordWave()) + ' 波 · 第 ' + this.fmtThousands(chapter) + ' 章';
+  coordLb.size = 12; coordLb.textColor = THEME.textDim;
+  coordLb.x = txtX; coordLb.y = artY + 86;
+  coordLb.width = txtW; coordLb.height = 16;
+  body.addChild(coordLb);
+
+  // 分隔线
+  var divider = new eui.Rect();
+  divider.width = listW - 24; divider.height = 1;
+  divider.fillColor = THEME.strokeGold; divider.fillAlpha = 0.18;
+  divider.x = 12; divider.y = artY + artS + 10;
+  body.addChild(divider);
+
+  var progLb = new eui.Label();
+  progLb.name = 'profileNextTitle';
+  progLb.text = info.isMax
+    ? '已达最高称号 · 共 ' + info.total + ' 级全部达成'
+    : '下一级：' + info.nextName + '（第 ' + this.fmtThousands(info.nextWave) + ' 波 · 还差 ' + this.fmtThousands(info.remain) + ' 波）';
+  progLb.size = 12; progLb.textColor = info.isMax ? THEME.mint : THEME.textGold;
+  progLb.x = 12; progLb.y = artY + artS + 20;
+  progLb.width = listW - 24; progLb.height = 16;
+  body.addChild(progLb);
+
+  var barY = artY + artS + 40;
+  var barW = listW - 24;
+  var barBg = new eui.Rect();
+  barBg.width = barW; barBg.height = 8;
+  barBg.ellipseWidth = 4; barBg.ellipseHeight = 4;
+  barBg.fillColor = 0x0a0620; barBg.fillAlpha = 1;
+  barBg.strokeColor = THEME.strokeSoft; barBg.strokeWeight = 1; barBg.strokeAlpha = 0.35;
+  barBg.x = 12; barBg.y = barY;
+  body.addChild(barBg);
+
+  var barFill = new eui.Rect();
+  barFill.name = 'profileTitleBar';
+  barFill.width = Math.max(2, Math.round(barW * Math.max(0, Math.min(100, info.pct)) / 100));
+  barFill.height = 8;
+  barFill.ellipseWidth = 4; barFill.ellipseHeight = 4;
+  barFill.fillColor = info.color;
+  barFill.x = 12; barFill.y = barY;
+  body.addChild(barFill);
+
+  var pctLb = new eui.Label();
+  pctLb.name = 'profileTitlePct';
+  pctLb.text = info.pct + '%';
+  pctLb.size = 12; pctLb.bold = true; pctLb.textColor = info.color; pctLb.textAlign = 'right';
+  pctLb.x = 12; pctLb.y = barY - 1;
+  pctLb.width = barW - 4; pctLb.height = 14;
+  body.addChild(pctLb);
+
+  y += HERO_H + 12;
+
+  // ---- ② 六格维度摘要（号主要「各个维度都摘出来，单独摆」）----
+  var gap = 8;
+  var cw = Math.floor((listW - gap * 2) / 3);
+  var stats = this.stats || {};
+  var chips = [
+    ['历史最高', '第 ' + this.fmtThousands(this.getRecordWave()) + ' 波', THEME.textGold],
+    ['本轮最高', '第 ' + this.fmtThousands(this.getRunPeakWave()) + ' 波', THEME.sky],
+    ['累计转生', this.fmtThousands(this.rebirthCount || 0) + ' 次', THEME.accentSoft],
+    ['主角等级', 'Lv.' + this.fmtThousands(this.mainLevel || 1), THEME.mint],
+    ['累计击败', this.fmt(stats.totalKills || 0) + ' 只', 0xff9f7f],
+    ['击败首领', this.fmtThousands(stats.bossKills || 0) + ' 个', THEME.danger]
+  ];
+  for (var ci = 0; ci < chips.length; ci++) {
+    var col = ci % 3, row = Math.floor(ci / 3);
+    this.addPageMetricCard(body, col * (cw + gap), y + row * 52, cw, 44,
+      chips[ci][0], chips[ci][1], chips[ci][2]);
   }
-  function row(icon, label, value, color) {
-    y = self.addPanelRow(list, y, icon, color || 0x3498db, label + '\n' + value, '', 0, function() {}, false);
+  y += 52 * 2 + 6;
+
+  // 下一个 BOSS 的打法：原档案页就有这一行，是玩家真会用到的信息，重做时保留。
+  var bossStrategy = '';
+  try {
+    var nextBoss = this.getNextBossType(this.wave + 1);
+    if (nextBoss) bossStrategy = this.getBossStrategy(nextBoss);
+  } catch (eBoss) {}
+  if (bossStrategy) {
+    var bossLb = new eui.Label();
+    bossLb.name = 'profileBossStrategy';
+    bossLb.text = 'BOSS打法：' + bossStrategy;
+    bossLb.size = 12; bossLb.textColor = THEME.textDim;
+    bossLb.x = 0; bossLb.y = y; bossLb.width = listW;
+    bossLb.lineSpacing = 2; bossLb.wordWrap = true;
+    body.addChild(bossLb);
+    var bossH = Number(bossLb.textHeight);
+    if (!(bossH > 0)) bossH = 32;
+    y += Math.max(18, Math.round(bossH)) + 12;
   }
 
-  var s = this.stats;
-  var playH = Math.floor(s.playTime / 3600);
-  var playM = Math.floor((s.playTime % 3600) / 60);
-  var bossInfo = this.getBossPowerInfo(this.getNextBossWave());
-  var progress = this.getProgressInfoForWave(this.wave);
-  var plan = this.getRebirthPlan();
-  var bonuses = this.getStageBonuses();
+  // ---- ③ 战力来源（复用现成计算函数，不碰任何乘区 / 公式）----
+  var bnow = {};
+  try { bnow = this.getBuffs() || {}; } catch (eBuff) {}
+  var mainDps = 0, supDps = 0, burstPow = 0;
+  try { mainDps = CONFIG.mainDmg(this.mainLevel, this.rebirthGems); } catch (e1) {}
+  try { supDps = this.getSupportDpsEstimate(); } catch (e2) {}
+  try { burstPow = this.getSkillBurstEstimate(true); } catch (e3) {}
+  this.addPanelFooterCard(body, y, '◇ 战力来源', [
+    '主角基础 ' + this.fmt(mainDps) + ' DPS　队友预估 ' + this.fmt(supDps) + ' DPS',
+    '技能爆发 ' + this.fmt(burstPow) + ' 战力',
+    '当前增益 攻击×' + Number(bnow.attackMult || 1).toFixed(2) +
+      '　攻速×' + Number(bnow.speedMult || 1).toFixed(2) +
+      '　暴击+' + Math.round(Number(bnow.critChance || 0) * 100) + '%'
+  ], 0xc7a7ff);
+  y += 34 + 3 * 18 + 14;
 
-  header('战力', THEME.sky);
-  row('战', '当前战力', this.fmt(bossInfo.current) + ' / 推荐BOSS ' + this.fmt(bossInfo.recommended), 0x3498db);
-  row('主', '主角等级', 'Lv.' + this.mainLevel + '  DPS ' + this.fmt(this.totalDps()), 0x8e44ad);
-  row('防', '生存能力', '生命 ' + this.fmt(this.playerHp) + '/' + this.fmt(this.getMaxPlayerHp()) + '  防御 ' + this.getPlayerDefense(), 0xef4444);
-  row('技', '技能成长', '已解锁 ' + this.skillUnlocked.filter(function(v){ return v; }).length + '/' + SKILLS.length + '  强化等级总和 ' + this.skillLevels.reduce(function(a,b){ return a + b; }, 0), 0x27ae60);
+  // ---- ④ 战绩汇总 ----
+  var codexCount = this.monsterCodex ? Object.keys(this.monsterCodex).length : 0;
+  var skillN = 0;
+  var skillArr = this.skillUnlocked || [];
+  for (var si = 0; si < skillArr.length; si++) if (skillArr[si]) skillN++;
+  var jobsN = (this.unlockedJobs && this.unlockedJobs.length) || 1;
+  var hours = Math.floor((stats.playTime || 0) / 3600);
+  this.addPanelFooterCard(body, y, '⚔ 战绩汇总', [
+    '累计击败 ' + this.fmtThousands(stats.totalKills || 0) + '　击败首领 ' + this.fmtThousands(stats.bossKills || 0),
+    '累计挂机 ' + this.fmtThousands(hours) + ' 小时　金币峰值 ' + this.fmt(stats.totalGold || 0),
+    '职业 ' + jobsN + '/' + JOB_DEFS.length + '　技能 ' + skillN + '/' + SKILLS.length +
+      '　图鉴 ' + codexCount + '/' + this.getCodexTotal()
+  ], THEME.sky);
+  y += 34 + 3 * 18 + 14;
 
-  // 战力来源拆解：纯展示，复用现成计算函数，不触碰任何乘区 / 公式。
-  // 玩家能直接看出「下一步该升主角、队友还是技能」，不必只面对一个总战力数字。
-  var buffsNow = this.getBuffs();
-  header('战力来源', 0xc7a7ff);
-  row('基', '主角基础', this.fmt(CONFIG.mainDmg(this.mainLevel, this.rebirthGems)) + ' DPS', 0x8e44ad);
-  row('队', '队友预估', this.fmt(this.getSupportDpsEstimate()) + ' DPS', 0x2ecc71);
-  row('技', '技能爆发', this.fmt(this.getSkillBurstEstimate(true)) + ' 战力', 0x27ae60);
-  row('乘', '当前增益', '攻击×' + (buffsNow.attackMult || 1).toFixed(2) + ' · 攻速×' + (buffsNow.speedMult || 1).toFixed(2) + ' · 暴击+' + Math.round((buffsNow.critChance || 0) * 100) + '%', 0xf39c12);
-  // R61：反伤是唯一一条「不在 DPS 表里」的输出线（它由挨打频率决定，不由攻速决定）。
-  // 不给它一行，玩家就没有任何办法验证「这条属性到底有没有在起作用」。
-  var manNow = this.getJobManual();
-  if (Number(manNow.thornsBase) > 0) {
-    row('反', '反伤被动', '满甲 ×' + Math.round(this.getJobThornsMult(3) * 100) + '% 平A · 本局累计 ' +
-      this.fmt(this._thornsTotal || 0), 0x5ec8ff);
+  // ---- ⑤ 成就汇总（分组达成数，逐条看请进「成就」页）----
+  var sum = this.getAchievementGroupSummary();
+  var sumLines = [];
+  var buf = [];
+  for (var gi = 0; gi < sum.groups.length; gi++) {
+    buf.push(sum.groups[gi].label + ' ' + sum.groups[gi].done + '/' + sum.groups[gi].total);
+    if (buf.length === 3 || gi === sum.groups.length - 1) { sumLines.push(buf.join(' · ')); buf = []; }
   }
+  this.addPanelFooterCard(body, y, '🏆 成就汇总  ' + sum.done + ' / ' + sum.total, sumLines, THEME.textGold);
+  y += 34 + sumLines.length * 18 + 14;
 
-  header('探索', THEME.accentSoft);
-  row('章', '当前章节', '第' + progress.chapter + '章 · BOSS ' + progress.chapterBoss + '/' + BOSSES_PER_CHAPTER + ' · 第' + this.wave + '波', 0xf39c12);
-  row('峰', '历史最高', '第 ' + this.maxWaveReached + ' 波，击败首领 ' + this.fmt(s.bossKills), 0xe74c3c);
-  row('转', '转生规划', plan.progressText + '（新 ' + plan.newBossStages + ' / 重打 ' + plan.repeatBossKills + '），预计获得💎' + plan.gemsGain + (plan.canRebirth ? ' · 可转生' : ''), 0xc7a7ff);
+  // ---- ⑥ 两条分享 ----
+  var shareW = Math.floor((listW - 10) / 2);
+  var shareScoreBtn = this.createButton('分享战绩', 0x2f6f5e, shareW, 34, function() {
+    self.shareRecord();
+  }, this);
+  shareScoreBtn.name = 'profileShareScore';
+  shareScoreBtn.x = 0; shareScoreBtn.y = y;
+  body.addChild(shareScoreBtn);
 
-  header('收藏', THEME.mint);
-  row('图', '图鉴/成就', '图鉴 ' + Object.keys(this.monsterCodex || {}).length + '  成就 ' + this.achievements.length + '/' + ACHIEVEMENTS.length, 0x2ecc71);
-  row('奖', '资源记录', '最高金币 ' + this.fmt(s.totalGold) + '  星盘 ' + this.fmt(this.totalSpins || 0) + ' 次', 0xfbbf24);
-  row('时', '游戏时间', playH + 'h ' + playM + 'm  阶段金币+' + Math.round(bonuses.gold * 100) + '%', 0x5ec8ff);
+  var shareGameBtn = this.createButton('分享游戏', 0x3a3358, shareW, 34, function() {
+    self.shareGame();
+  }, this);
+  shareGameBtn.name = 'profileShareGame';
+  shareGameBtn.x = shareW + 10; shareGameBtn.y = y;
+  body.addChild(shareGameBtn);
+  y += 44;
 
-  header('下一步建议', THEME.textGold);
-  row('目', '推荐行动', this.getNextGoal().text.replace('目标：', ''), 0xffd700);
-  row('建', 'BOSS建议', this.getBossPowerAdvice(bossInfo), 0xff9f43);
-  // getBossStrategy() 写好了 5 种 BOSS 的弱点 / 打断 / 斩杀策略，此前从未接线。
-  // 挂在可滚动的档案页里，玩家不必打到失败才知道该带什么技能。
-  row('策', 'BOSS打法', this.getBossStrategy(this.getNextBossType(bossInfo.wave)), 0xc7a7ff);
+  var footLb = new eui.Label();
+  footLb.text = '称号与星级由本机存档推导 · 不联网、不上传';
+  footLb.size = 12; footLb.textColor = THEME.textDim; footLb.textAlign = 'center';
+  footLb.x = 0; footLb.y = y; footLb.width = listW; footLb.height = 16;
+  body.addChild(footLb);
+  y += 24;
 
-  list.height = y + 4;
+  body.height = y;
+  list.height = y;
+  this.setPanelContentHeight(panel, y + 58);
 };
 
 // ==================== 本局战报 ====================
@@ -23465,15 +25117,17 @@ Game.prototype.getSessionBlocker = function(report, sessionOverride) {
   // R126：基础自动档常驻后，「未解锁 = 零输出」不再成立，静置卡点诊断同步收敛。
   // 只有玩家自己把「已解锁的满速档」关掉才需要提醒；未持有珍宝只是「还没提速」，
   // 不是卡点，更不能把玩家指向一个他打不开的开关。
-  if (this.isAutoRelicUnlocked('attack') && !this.isAutoActive('attack') && (r.idleSeconds || 0) >= 60) {
+  // R222：普攻常开，「自动战斗关着」这个卡点诊断不再成立 ——
+  // 现在只有「狂暴攒着没用」这一种提示价值（冷却已回满却没按），其余情况不打扰。
+  if (this.getAutoTier('attack') === 'ready' && (r.idleSeconds || 0) >= 60) {
     return {
       kind: 'manual',
       color: THEME.warn,
-      title: '自动战斗是关着的',
+      title: '狂暴攒着没用',
       lines: [
         '第 ' + wave + ' 波已经 ' + this.formatSessionDuration(r.idleSeconds) + '没推进了。',
-        '自动战斗已关闭，主角与队友都停手了。',
-        '设置 → 自动战斗 打开，或直接点击战斗区推进。'
+        '狂暴已回满（30 秒 1 秒 1 刀），点左侧「狂暴」就能开。',
+        '普攻本身是常开的，卡住多半是战力不够，可以先去升级。'
       ]
     };
   }
@@ -23667,12 +25321,6 @@ Game.prototype.openSessionReportPanel = function(viewMode) {
   panel.addChild(btn);
 };
 
-// ==================== 微信好友排行 ====================
-
-Game.prototype.getFriendRankScore = function() {
-  return Math.max(this.maxWaveReached || 0, this.wave || 1);
-};
-
 // ==================== R23：本机留存闭环（不依赖服务端 / 不依赖真机榜单） ====================
 // S1 真机前置没过之前，窗口榜一律冻结。这一层只做三件能在本机闭环验证的事：
 //   ① 每天归零的可追目标（R22-08）——不发金币、不改任何产出公式；
@@ -23758,7 +25406,7 @@ Game.prototype.toggleDailyTarget = function() {
   return t;
 };
 
-// 好友榜面板「稳 20 / 冲 60」按钮的统一入口。抽出来是为了让产物冒烟能直调，
+// 原好友榜「稳 20 / 冲 60」按钮的统一入口（R180 起该按钮已撤，函数保留供冒烟直调），
 // 与 R22 的 _friendRankBadgeTap 保持同一种「可验证绑定」写法。
 Game.prototype.onDailyTargetTap = function(panel) {
   this.toggleDailyTarget();
@@ -23930,21 +25578,7 @@ Game.prototype.onBootReady = function() {
   } catch (e6) {}
 };
 
-// ==================== R22：好友榜「眼前化」 ====================
-// 用户第一手定位：「这游戏就是为了朋友之间的比拼榜单」。
-// R21 把奖励接上了，但榜单仍藏在导航第 5 格，首页状态条零曝光。
-// 这一层只做两件事：① 状态条常驻名次/差距；② 名次上升时给一次回执。
-// 硬约束：名次、差距、「超过了谁」**只由真实好友分数驱动**，
-// 无数据 / 未授权 / 超时一律走诚实降级文案，绝不填占位名次、绝不编好友名。
-// 缓存只在内存里，不进存档、不进 RANK_REWARD 的发奖判定、不改经济公式。
-
-// ==================== R24：日窗口榜口径（R22-07） ====================
-// 终身最高波次永不回退，30 分钟能推 260 波 → 先玩者锁名次、新人永远垫底。
-// 修法不是替换指标（那会动核心循环与发奖），而是**并列加一个每天归零的窗口**：
-// gain = 今日推进波次，与 R23 每日目标 progress 同源（都取 maxWaveReached − 当日 base），
-// 保证界面上两个数字永远一致，不会出现「目标说 12 波、榜单说 9 波」。
-// 硬约束：只有真实拿到好友 KV 才排名次；老客户端 / 未授权 / 超时一律 null。
-
+// R180：保留「今日推进波次」——它是纯本机统计（今日目标进度），与好友无关。
 Game.prototype.getDailyWaveGain = function() {
   var t = this.ensureDailyTarget();
   var g = Number(t.progress) || 0;
@@ -23952,821 +25586,594 @@ Game.prototype.getDailyWaveGain = function() {
   return Math.min(RANK_WAVE_CAP, Math.floor(g));
 };
 
-// 写进 wx.setUserCloudStorage 的第三个 KV。值是紧凑 JSON：
-// { d: 本地日期, g: 今日推进波次, w: 历史最高波次 } —— w 只给真机排查用，不参与排序。
-Game.prototype.buildDailyRankKV = function() {
-  return JSON.stringify({
-    d: this.getLocalDateKey(),
-    g: this.getDailyWaveGain(),
-    w: Math.min(RANK_WAVE_CAP, this.getFriendRankScore())
-  });
+// ==================== R180：个人成就（单机版，替代原「微信好友榜」） ====================
+// 号主决定：网络类型保持「单机」—— 不做隐私声明、不联网、不读取任何用户个人信息。
+// 因此原好友榜整条链路全部下线：
+//   · wx.setUserCloudStorage / wx.getFriendCloudStorage（微信朋友关系）
+//   · openDataContext 开放数据域（它存在的唯一目的就是画好友榜）
+//   · wx.getPrivacySetting / wx.openPrivacyContract / wx.requirePrivacyAuthorize（隐私授权）
+// 换成「个人成就」：所有数据来自本机存档，一个字节都不上传。
+// 唯一保留的是「每天首次打开 +金币」—— 它本来就不依赖好友数据，砍掉只会白丢留存。
+
+// 里程碑节点（按历史最高波次）。刻意取整数节点，玩家一眼知道下一个目标。
+var RECORD_MILESTONES = [10, 25, 50, 100, 150, 200, 300, 500, 800, 1200, 2000];
+
+// 本机历史最高波次（脏存档钳制，绝不让 NaN / 负数进面板）。
+Game.prototype.getRecordWave = function() {
+  var n = parseInt(this.maxWaveReached || 0, 10);
+  if (!isFinite(n) || n < 0) n = 0;
+  return n;
 };
 
-// 主域与开放数据域各自的解析口径必须一致（两处代码互不共享，改动要同步）。
-// 日期不是今天、脏 JSON、负数、超大值一律按「今天没推进」处理，绝不拿旧成绩冒充今日。
-Game.prototype.parseDailyRankKV = function(raw, today) {
-  if (!raw) return 0;
-  try {
-    var o = JSON.parse(String(raw));
-    if (!o || typeof o !== 'object') return 0;
-    if (o.d !== (today || this.getLocalDateKey())) return 0;
-    var g = Number(o.g);
-    if (!isFinite(g) || g < 0) return 0;
-    return Math.min(RANK_WAVE_CAP, Math.floor(g));
-  } catch (e) { return 0; }
+// 本轮最高波次（转生后归零，用于「这轮推到哪」）。
+Game.prototype.getRunPeakWave = function() {
+  var n = parseInt(this.runPeakWave || 0, 10);
+  if (!isFinite(n) || n < 0) n = 0;
+  return n;
 };
 
-// 今日榜摘要。与 getFriendRankSummary 同构（并列保守计位），但只比当天的 gain。
-// 好友全是老客户端（gain 全 0）时返回 null：那时「我第 1」是虚的，宁可不显示。
-Game.prototype.getDailyRankSummary = function() {
-  var c = this._friendRankCache;
-  if (!c || c.state !== 'ok' || !c.scores || !c.scores.length) return null;
-  var gains = this._friendDailyGains || [];
-  if (!gains.length) return null;
-  var any = false;
-  for (var j = 0; j < gains.length; j++) { if (gains[j] > 0) { any = true; break; } }
-  if (!any) return null;
-  var my = this.getDailyWaveGain();
-  var higher = 0, nearest = 0, beaten = 0;
-  for (var i = 0; i < gains.length; i++) {
-    var v = Number(gains[i]) || 0;
-    if (v > my) {
-      higher++;
-      if (!nearest || v < nearest) nearest = v;
-    } else if (my > v) {
-      beaten++;
-    }
-  }
-  return {
-    rank: higher + 1,
-    total: gains.length + 1,
-    gap: higher ? Math.max(0, nearest - my) : 0,
-    beaten: beaten,
-    gain: my
-  };
-};
+// 旧名保留：导航 / 快捷键 / 诊断里还按这个名字调用。
+Game.prototype.getFriendRankScore = function() { return this.getRecordWave(); };
 
-// 标题栏切换按钮的统一入口。抽成命名方法是为了让产物冒烟能直调，验「绑定 →
-// 状态迁移 → 文案回填 → 重绘消息」，与 R22 徽标 / R23 目标按钮同一套路。
-Game.prototype.onRankModeTap = function(panel) {
-  this._rankMode = (this._rankMode === 'daily') ? 'total' : 'daily';
-  var p = panel || this._activePanel;
-  if (p) {
-    if (p._rankModeButton && p._rankModeButton.getChildAt) {
-      var lb = p._rankModeButton.getChildAt(1);
-      if (lb && lb.text !== undefined) lb.text = this.getRankModeButtonText();
-    }
-    if (p._rankHint) p._rankHint.text = this.getRankModeHintText();
-  }
-  // 重新推一次开放数据域：它会按 rankMode 重排并重绘。只有真打开面板时才推，
-  // 避免挂机时每切一次就多一次网络请求。
-  try {
-    if (this._rankPanelOpen && typeof wx !== 'undefined' && wx && wx.getOpenDataContext) {
-      wx.getOpenDataContext().postMessage(this.getRankPostMessage(
-        'showFriendWaveRank', this.getFriendRankScore(), p && p._rankBoardW, p && p._rankBoardH));
-    }
-  } catch (e) {}
-  return this._rankMode;
-};
-
-Game.prototype.getRankModeButtonText = function() {
-  return this._rankMode === 'daily' ? '看总榜' : '看今日榜';
-};
-
+// R24 护栏直调它，保留为零副作用兼容函数（内容改成单机口径）。
 Game.prototype.getRankModeHintText = function() {
-  var isWxEnv = false, openData = false;
-  try {
-    isWxEnv = (typeof wx !== 'undefined' && !!wx);
-    openData = !!(isWxEnv && wx.getOpenDataContext);
-  } catch (e) { isWxEnv = false; }
-  var gain = this.getDailyWaveGain();
-  if (this._rankMode === 'daily') {
-    var s = this.getDailyRankSummary();
-    if (s) {
-      return '今日推进 +' + gain + ' 波 · 今日第 ' + s.rank + ' 名' +
-        (s.gap ? ' · 距上一名 ' + s.gap + ' 波' : ' · 暂列第一') + ' · 每天 0 点归零';
-    }
-    return '今日推进 +' + gain + ' 波 · 每天 0 点归零 · ' +
-      (isWxEnv ? '暂无好友今日数据' : '本机口径，不联网比较');
-  }
-  // 微信环境但开放数据域没就绪 ≠ 浏览器版，这句降级文案不能丢（R2 源码护栏）。
-  if (!openData) {
-    return isWxEnv ? '当前为我的成绩 · 好友榜待授权后显示'
-                   : '当前为我的成绩 · 数据取自本机存档，不联网比较 · 微信内显示好友排名';
-  }
-  // R96：主排序键写进说明行；不再把注意力引向并列的次要视图。
-  // 未授权 / 暂无同玩好友时如实说「只显示我」，不编名次。
-  return '按关卡高度（历史最高波次）排序 · 未授权或暂无同玩好友时只显示我';
+  return '数据全部来自本机存档 · 不上传、不联网';
 };
 
-// 把缓存算成一份只读摘要。返回 null 表示「现在没有可信的好友数据」。
-Game.prototype.getFriendRankSummary = function() {
-  var c = this._friendRankCache;
-  if (!c || c.state !== 'ok' || !c.scores || !c.scores.length) return null;
-  var my = this.getFriendRankScore();
-  var higher = 0, nearest = 0, beaten = 0;
-  for (var i = 0; i < c.scores.length; i++) {
-    var v = Number(c.scores[i]) || 0;
-    if (v > my) {
-      higher++;
-      if (!nearest || v < nearest) nearest = v;   // 离我最近的「上一名」
-    } else if (my > v) {
-      beaten++;
-    }
-  }
-  return {
-    rank: higher + 1,                 // 并列保守计位，不虚报
-    total: c.scores.length + 1,
-    gap: higher ? Math.max(0, nearest - my) : 0,
-    beaten: beaten
-  };
-};
+// 旧名保留：入口别名，老的调用点（导航 / 快捷键 / 诊断）不改也不会崩。
+Game.prototype.openFriendRanking = function() { this.openPersonalRecords(); };
 
-Game.prototype.getFriendRankBadgeText = function() {
-  var s = this.getFriendRankSummary();
-  // 徽标只有 127px 宽，一律两行短句：单行长文案实测会被右边缘裁掉（R22 截图目检）。
-  if (!s) {
-    // 没数据时只说「有收益 / 点开看」，一个名次都不编。
-    if (this.hasRankRewardToday && this.hasRankRewardToday()) {
-      return '🏆 好友榜\n今日看榜 +' + this.fmt(this.getRankDailyGold());
-    }
-    return '🏆 好友榜\n点开看';
-  }
-  if (s.rank === 1) return '🏆 好友第 1 名\n领先 ' + this.fmt(s.beaten) + ' 位';
-  return '🏆 好友第 ' + s.rank + ' 名\n距上一名 ' + this.fmt(s.gap) + ' 波';
-};
-
-Game.prototype.updateFriendRankBadge = function() {
-  if (!this.friendRankBadge) return;
-  var text = this.getFriendRankBadgeText();
-  if (this.friendRankBadge.text !== text) this.friendRankBadge.text = text;
-  this.friendRankBadge.textColor = this.getFriendRankSummary() ? THEME.textGold : 0xbdb4df;
-};
-
-// 统一的取数入口：启动后一次、前台回切、打开榜单复用，60 秒节流。
-// 不挂在每波的同步链上（那是每 7 秒一次网络请求），也不进启动 await。
-Game.prototype.refreshFriendRankCache = function(cb) {
-  var self = this;
-  var now = Date.now ? Date.now() : new Date().getTime();
-  var c = this._friendRankCache;
-  if (c && c.state !== 'idle' && now - c.ts < FRIEND_RANK_CACHE_MS) {
-    if (cb) cb(c.scores);
-    return;
-  }
-  this.fetchFriendScores(function(scores) {
-    var list = scores || [];
-    self._friendRankCache = { scores: list, ts: now, state: list.length ? 'ok' : 'empty' };
-    // 首次拿到数据时把基线对齐到当下，避免冷启动就弹「你超过了 N 位好友」。
-    var s = self.getFriendRankSummary();
-    if (self._rankBeatenBaseline === undefined && s) self._rankBeatenBaseline = s.beaten;
-    try { self.updateFriendRankBadge(); } catch (e) {}
-    if (cb) cb(list);
-  });
-};
-
-// R21：好友榜每日奖励结算。刻意做成「看榜就有、比赢更多」两段：
-//   ① 每日首次打开好友榜 → RANK_REWARD.dailyGold
-//   ② 今天比昨天又超过了几个好友（按对方公开的 wave_rank 比）→ 每人 perOvertakeGold，封顶 5 人
-// 两个都是**每天一次**，用 rankRewardDate 卡住；重复打开不叠加，避免刷金币。
-// 返回一句话战报给面板显示，无奖励时返回 ''。
-// R56：好友榜奖励的实际金额（保底 / 进度倍率取大者）。
+// ---- 每日首次查看奖励（原好友榜「每日首看」，与好友数据无关，原样保留） ----
 Game.prototype.getRankDailyGold = function() {
   return Math.max(RANK_REWARD.dailyGold, this.getRewardGold({ goldMult: RANK_REWARD.dailyGoldMult }));
 };
-Game.prototype.getRankOvertakeGold = function() {
-  return Math.max(RANK_REWARD.perOvertakeGold, this.getRewardGold({ goldMult: RANK_REWARD.perOvertakeGoldMult }));
-};
-Game.prototype.settleRankReward = function(friendScores) {
+
+// 每天第一次打开就发，重复打开不叠加（用 rankRewardDate 卡住，防刷）。
+// R180 起不再有「超越好友」那一段：没有好友数据可比，就不该承诺发不出来的奖励。
+Game.prototype.settleRankReward = function() {
   var today = new Date().toDateString();
-  var isNewDay = this.rankRewardDate !== today;
-  if (isNewDay) {
-    this.rankRewardDate = today;
-    this.rankOvertakenToday = 0;
-  }
-  var gained = 0;
-  var parts = [];
-  var myScore = this.getFriendRankScore();
-
-  // ① 每日首看
-  if (isNewDay) {
-    var dailyGold = this.getRankDailyGold();
-    gained += dailyGold;
-    parts.push('每日查看 +' + this.fmt(dailyGold));
-  }
-
-  // ② 超越好友：只在拿到真实好友分数时才算；H5 / 未授权时 friendScores 为空，跳过。
-  if (friendScores && friendScores.length) {
-    var beatenNow = 0;
-    for (var i = 0; i < friendScores.length; i++) {
-      if (myScore > (friendScores[i] || 0)) beatenNow++;
-    }
-    var prev = this.rankBestSeen || 0;
-    var delta = Math.max(0, beatenNow - prev);
-    if (delta > 0) {
-      var room = Math.max(0, RANK_REWARD.maxOvertakePerDay - this.rankOvertakenToday);
-      var count = Math.min(delta, room);
-      if (count > 0) {
-        var bonus = count * this.getRankOvertakeGold();
-        gained += bonus;
-        this.rankOvertakenToday += count;
-        parts.push('超越 ' + count + ' 位好友 +' + this.fmt(bonus));
-      }
-    }
-    this.rankBestSeen = beatenNow;
-  }
-
-  if (gained > 0) {
-    this.gold = (this.gold || 0) + gained;
-    if (this.stats) this.stats.totalGold = (this.stats.totalGold || 0) + gained;
+  if (this.rankRewardDate === today) return '';
+  this.rankRewardDate = today;
+  var gold = this.getRankDailyGold();
+  if (gold > 0) {
+    this.gold = (this.gold || 0) + gold;
+    if (this.stats) this.stats.totalGold = (this.stats.totalGold || 0) + gold;
     this.saveGame();
     if (typeof this.updateUI === 'function') { try { this.updateUI(); } catch (e) {} }
   }
-  return parts.join(' · ');
+  return '每日查看 +' + this.fmt(gold);
 };
 
-// 今天还有没有可领的好友榜奖励（决定导航红点 / 首页提示要不要亮）。
 Game.prototype.hasRankRewardToday = function() {
   return this.rankRewardDate !== new Date().toDateString();
 };
 
-// R21：奖励条的文案。有奖励就报今天拿到了多少，没有就说明明天再来。
 Game.prototype.getRankRewardLineText = function(justGained) {
   if (justGained) return '🏆 ' + justGained + '（每天一次，明天可再领）';
-  if (this.hasRankRewardToday()) return '🏆 每天首次查看好友榜 +' + this.fmt(this.getRankDailyGold()) + ' 金币';
-  // R96：好友分数按官方契约只能在开放数据域读取，主域算不出「超越了几位好友」。
-  // 不再承诺一件真机上永远发不出来的奖励；经济常量与发奖函数本身一字未动。
-  return '🏆 今日奖励已领取 · 明天再来冲更高的关卡';
+  if (this.hasRankRewardToday()) return '🏆 每天首次打开成就 +' + this.fmt(this.getRankDailyGold()) + ' 金币';
+  return '🏆 今日奖励已领取 · 明天再来看看新纪录';
 };
 
-// 异步补算到「超越好友」奖励后，原地刷新那一行，不重建整个面板。
-Game.prototype.refreshRankRewardLine = function(panel) {
-  if (!panel || !panel._rankRewardLabel) return;
-  var line = this.getRankRewardLineText('');
-  panel._rankRewardLabel.text = line;
-  panel._rankRewardLabel.textColor = 0x7be8b7;
-};
 
-// R21（原文按红线 6 保留为历史判断，已被 R96 订正推翻）：
-// 「主域直接取好友分数……wx.getFriendCloudStorage 主域可直接调用」。
+// ==================== 个人成就面板 ====================
+// 结构刻意与「成就」面板同源（指标卡 + 可滚列表），但内容完全不同：
+//   成就 = 解锁了什么徽章；个人成就 = 你走到了哪、还差多少。
+// ==================== R181：统一的「成就」面板 ====================
+// 号主口径（2026-12-04 19:0x）：「个人成就改成成就两个字；冲关数要累加到 5 万；
+// 在这个区间内再增加一些其他各种任务，丰富一下所有『成就』板块的内容」。
 //
-// R96 订正（号主「好友榜应该展示我的排行，有相同的好友在玩，数据才会拿来比较」）：
-// 微信官方《关系链数据》明确写：「wx.getUserCloudStorage、wx.getFriendCloudStorage()
-// 和 wx.getGroupCloudStorage() 只能在开放数据域中调用」；API 页另注明该接口
-// 需要 scope.WxFriendInteraction 授权。开放数据域也不能把好友数据回传主域。
-// 所以上面那次主域请求在真机上拿不到任何好友分数 —— 名次徽标、距上一名、
-// 超越回执、超越奖励这些「靠好友分数驱动」的东西全部恒为空，这才是好友榜
-// 没有达到预期的根因，而不是排版问题。
+// 因此本轮把原本两个「成就」概念合并成**一个**页面：
+//   · 原「个人成就」（本页，导航最后一格）—— 逐档里程碑；
+//   · 原「成就」徽章面板（键盘 G / 战报里的 🏆 按钮）—— 达成即发金币与材料。
+// 两个入口现在都落到这里（openAchievements 成为别名），玩家不会再看到两个「成就」。
 //
-// 现在的数据契约：主域只写自己的 wave_rank、只 postMessage、只把 sharedCanvas 上屏；
-// 比较 / 排序 / 名次 / 差距 / 头像昵称一律在开放数据域完成。
-// 本函数保留为「无可比好友数据」的统一入口：不编名次、不发超越奖励、不沿用旧缓存。
-Game.prototype.fetchFriendScores = function(cb) {
-  var self = this;
-  // R24 的当日窗口缓存每次取数先清空，无数据时绝不沿用上次的旧名次。
-  this._friendDailyGains = [];
-  try {
-    if (cb) cb([]);
-  } catch (e) {
-    try { self.reportRuntimeError(e, 'rankReward'); } catch (e2) {}
+// 内容分四段，全部只读本机存档，不联网、不读取任何个人信息：
+//   ① 冲关里程碑：10 → 50000 波，17 档，逐档「还差 N 波」
+//   ② 战斗：累计击杀 / 击败首领
+//   ③ 养成：累计转生 / 主角等级 / 图鉴收录
+//   ④ 徽章奖励：原 ACHIEVEMENTS 18 条，附带真实奖励口径
+
+// 冲关里程碑档位。号主要求「逐步累加到 5 万」，所以低段密、高段疏：
+// 前 200 波每档都够得着，2000 波以后只留整数关，最高 50000。
+// R182：号主要「把游戏做的时间长一些，成就尽量往远了做」——冲关档位从 5 万延到 20 万，
+// 20 档覆盖「新手两周」到「老玩家一年」的整个跨度。
+var RECORD_WAVE_STEPS = [
+  10, 25, 50, 100, 200, 300, 500, 800, 1200,
+  2000, 3000, 5000, 8000, 12000, 20000, 30000, 50000,
+  80000, 120000, 200000
+];
+
+// 任务取值器。放在数组前面，读代码时不用往回翻：
+//   statGetter(f)      取 stats 里的某个累计值（totalKills / bossKills / totalGold）
+//   hoursPlayed        把 stats.playTime（秒）换成小时
+//   unlockedSkillCount 数 skillUnlocked 里 true 的个数
+function statGetter(field) {
+  return function (g) { return (g.stats && g.stats[field]) || 0; };
+}
+function hoursPlayed(g) {
+  return Math.floor(((g.stats && g.stats.playTime) || 0) / 3600);
+}
+function unlockedSkillCount(g) {
+  var arr = g.skillUnlocked || [];
+  var n = 0;
+  for (var i = 0; i < arr.length; i++) if (arr[i]) n++;
+  return n;
+}
+
+// 除冲关之外的各类任务。每条都能从本机存档直接算出来，绝不编造。
+// get(g) 返回当前值；need 是目标值；unit 是单位。
+var RECORD_TASK_GROUPS = [
+  ['⚔️ 战斗', [
+    // R181：文案避开备案禁词表（「击杀」「杀」都在 R55/R112 禁词里），统一用「击败」。
+    { name: '累计击败 1,000 只', need: 1000, unit: '只', get: statGetter('totalKills') },
+    { name: '累计击败 10,000 只', need: 10000, unit: '只', get: statGetter('totalKills') },
+    { name: '累计击败 50,000 只', need: 50000, unit: '只', get: statGetter('totalKills') },
+    { name: '累计击败 200,000 只', need: 200000, unit: '只', get: statGetter('totalKills') },
+    { name: '累计击败 1,000,000 只', need: 1000000, unit: '只', get: statGetter('totalKills') },
+    { name: '击败首领 10 个', need: 10, unit: '个', get: statGetter('bossKills') },
+    { name: '击败首领 50 个', need: 50, unit: '个', get: statGetter('bossKills') },
+    { name: '击败首领 200 个', need: 200, unit: '个', get: statGetter('bossKills') },
+    { name: '击败首领 500 个', need: 500, unit: '个', get: statGetter('bossKills') },
+    { name: '击败首领 1,000 个', need: 1000, unit: '个', get: statGetter('bossKills') }
+  ]],
+  ['🌱 养成', [
+    { name: '累计转生 1 次', need: 1, unit: '次', get: function(g) { return g.rebirthCount || 0; } },
+    { name: '累计转生 5 次', need: 5, unit: '次', get: function(g) { return g.rebirthCount || 0; } },
+    { name: '累计转生 10 次', need: 10, unit: '次', get: function(g) { return g.rebirthCount || 0; } },
+    { name: '累计转生 25 次', need: 25, unit: '次', get: function(g) { return g.rebirthCount || 0; } },
+    { name: '累计转生 50 次', need: 50, unit: '次', get: function(g) { return g.rebirthCount || 0; } },
+    { name: '主角等级 50 级', need: 50, unit: '级', get: function(g) { return g.mainLevel || 1; } },
+    { name: '主角等级 120 级', need: 120, unit: '级', get: function(g) { return g.mainLevel || 1; } },
+    { name: '主角等级 250 级', need: 250, unit: '级', get: function(g) { return g.mainLevel || 1; } },
+    { name: '主角等级 400 级', need: 400, unit: '级', get: function(g) { return g.mainLevel || 1; } },
+    { name: '主角等级 600 级', need: 600, unit: '级', get: function(g) { return g.mainLevel || 1; } }
+  ]],
+  // R182 新增：把「挂了多久」也变成一条可见的长期目标 —— 挂机游戏最真实的投入就是时间。
+  ['⏱ 时长', [
+    { name: '累计挂机 1 小时', need: 1, unit: '小时', get: hoursPlayed },
+    { name: '累计挂机 10 小时', need: 10, unit: '小时', get: hoursPlayed },
+    { name: '累计挂机 50 小时', need: 50, unit: '小时', get: hoursPlayed },
+    { name: '累计挂机 200 小时', need: 200, unit: '小时', get: hoursPlayed },
+    { name: '累计挂机 500 小时', need: 500, unit: '小时', get: hoursPlayed }
+  ]],
+  // R182 新增：历史最高持有金币（stats.totalGold 是峰值语义，不是累计收入）。
+  ['💰 财富', [
+    { name: '金币峰值 1 万', need: 10000, unit: '金', get: statGetter('totalGold') },
+    { name: '金币峰值 100 万', need: 1000000, unit: '金', get: statGetter('totalGold') },
+    { name: '金币峰值 1 亿', need: 100000000, unit: '金', get: statGetter('totalGold') },
+    { name: '金币峰值 10 亿', need: 1000000000, unit: '金', get: statGetter('totalGold') }
+  ]],
+  // R182 新增：职业与技能解锁进度（全部读本机存档里的解锁数组）。
+  ['🎖 角色', [
+    { name: '解锁 2 个职业', need: 2, unit: '个', get: function(g) { return (g.unlockedJobs && g.unlockedJobs.length) || 1; } },
+    { name: '解锁 4 个职业', need: 4, unit: '个', get: function(g) { return (g.unlockedJobs && g.unlockedJobs.length) || 1; } },
+    { name: '解锁全部 6 个职业', need: 6, unit: '个', get: function(g) { return (g.unlockedJobs && g.unlockedJobs.length) || 1; } },
+    { name: '解锁 3 个技能', need: 3, unit: '个', get: unlockedSkillCount },
+    { name: '解锁 5 个技能', need: 5, unit: '个', get: unlockedSkillCount },
+    { name: '解锁全部 7 个技能', need: 7, unit: '个', get: unlockedSkillCount }
+  ]]
+];
+
+// 里程碑数字用整数千分位，不用 fmt 的紧凑写法 —— 「第 50,000 波」比「第 50.0K 波」好读，
+// 而且「还差 1,400 波」这种差值是玩家真要算的数，不能被压成 1.4K。
+Game.prototype.fmtThousands = function (n) {
+  var v = Math.floor(Number(n) || 0);
+  var neg = v < 0;
+  if (neg) v = -v;
+  var s = String(v);
+  var out = '';
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 === 0) out += ',';
+    out += s.charAt(i);
   }
+  return (neg ? '-' : '') + out;
 };
 
-// R96：好友关系授权。按官方「在真正需要使用授权接口时才发起」的最佳实践，
-// 只在打开好友榜时申请；已授权时 wx.authorize 直接成功、不会重复弹窗。
-// 拒绝不代用户同意、不静默假装榜单为空，由面板给出可执行的去设置入口。
-Game.prototype.ensureFriendRankAuth = function(cb) {
-  var self = this;
-  var done = function(ok) {
-    self._friendRankAuthed = !!ok;
-    try { if (cb) cb(!!ok); } catch (e) {}
-  };
-  try {
-    if (typeof wx === 'undefined' || !wx || typeof wx.authorize !== 'function') { done(false); return; }
-    if (self._friendRankAuthed === true) { done(true); return; }
-    wx.authorize({
-      scope: 'scope.WxFriendInteraction',
-      success: function() { done(true); },
-      fail: function() { done(false); }
+// 面板通用的一行：左侧状态点 + 名称 + 进度小字 + 右侧状态。
+// 45 行同款排版，抽出来避免三处各写一遍（改行高只改一处）。
+Game.prototype.addAchievementRow = function (list, y, name, sub, done, accent) {
+  var listW = list._contentW;
+  var bg = new eui.Rect();
+  bg.width = listW; bg.height = 38;
+  bg.ellipseWidth = 8; bg.ellipseHeight = 8;
+  bg.fillColor = done ? 0x2a2210 : 0x1a153f;
+  bg.strokeColor = done ? THEME.strokeGold : THEME.strokeSoft;
+  bg.strokeWeight = 1; bg.strokeAlpha = done ? 0.6 : 0.4;
+  bg.x = 0; bg.y = y;
+  list.addChild(bg);
+
+  var mark = new eui.Label();
+  mark.text = done ? '✓' : '○';
+  mark.size = 14; mark.bold = true;
+  mark.textColor = done ? THEME.textGold : THEME.textDim;
+  mark.width = 24; mark.height = 38;
+  mark.x = 6; mark.y = y;
+  mark.textAlign = 'center'; mark.verticalAlign = 'middle';
+  list.addChild(mark);
+
+  var nameLb = new eui.Label();
+  nameLb.text = name;
+  nameLb.size = 13; nameLb.bold = true;
+  nameLb.textColor = done ? THEME.textGold : THEME.textMain;
+  nameLb.x = 36; nameLb.y = y + 4;
+  nameLb.width = listW - 120; nameLb.height = 16;
+  list.addChild(nameLb);
+
+  var subLb = new eui.Label();
+  subLb.text = sub;
+  subLb.size = 12;
+  subLb.textColor = done ? (accent || THEME.accentSoft) : THEME.textDim;
+  subLb.x = 36; subLb.y = y + 21;
+  subLb.width = listW - 120; subLb.height = 14;
+  list.addChild(subLb);
+
+  var stateLb = new eui.Label();
+  stateLb.text = done ? '达成' : '未达成';
+  stateLb.size = 12; stateLb.textAlign = 'right';
+  stateLb.textColor = done ? THEME.mint : THEME.textDim;
+  stateLb.x = listW - 78; stateLb.y = y + 11;
+  stateLb.width = 72; stateLb.height = 16;
+  list.addChild(stateLb);
+  return y + 42;
+};
+
+// ==================== R186：七个维度的「头衔」 ====================
+// 号主要求「成就顶部要有所有下面分类的头衔，集中展示」。
+// 每个维度按达成比例给一个 6 档头衔名，和主称号（100 级）分开 —— 主称号看波次，
+// 维度头衔看这一类目标的完成度，玩家一眼知道「我哪个方向强、哪个方向欠」。
+var CATEGORY_RANK_NAMES = [
+  ['未启程', '初行者', '稳步者', '攀登者', '登峰者', '星海行者'],   // 冲关
+  ['未出手', '试锋者', '锐锋者', '破阵者', '无双者', '战神'],       // 战斗
+  ['未起步', '萌芽者', '修习者', '精进者', '大成者', '圆满'],       // 养成
+  ['未计时', '片刻者', '长夜者', '守夜者', '恒久者', '不朽'],       // 时长
+  ['未积攒', '小富者', '殷实者', '富足者', '巨富者', '富甲一方'],   // 财富
+  ['未启程', '单一者', '多面者', '兼修者', '全才者', '万法归一'],   // 角色
+  ['未得', '初徽者', '徽记者', '勋徽者', '荣徽者', '满徽']          // 徽章
+];
+var CATEGORY_RANK_COLORS = [
+  0xffd166, 0xff9f7f, 0x7be8b7, 0x5fa8ff, 0xf5a623, 0xc7a7ff, 0xffd166
+];
+
+Game.prototype.getCategoryRanks = function () {
+  var sum = this.getAchievementGroupSummary();
+  var out = [];
+  for (var i = 0; i < sum.groups.length; i++) {
+    var g = sum.groups[i];
+    var total = Math.max(1, g.total);
+    var tier = 0;
+    if (g.done > 0) tier = Math.min(5, Math.max(0, Math.floor(g.done / total * 6)));
+    if (g.done >= g.total) tier = 5;
+    var names = CATEGORY_RANK_NAMES[i] || CATEGORY_RANK_NAMES[0];
+    out.push({
+      label: g.label,
+      rank: names[tier],
+      tier: tier,
+      done: g.done,
+      total: g.total,
+      color: CATEGORY_RANK_COLORS[i] || THEME.textGold
     });
-  } catch (e) { done(false); }
-};
-
-// ==================== R175：平台隐私弹窗衔接 ====================
-// 号主在 MP 后台开启了「用户隐私保护指引」弹窗组件。组件的行为（后台《功能使用须知》原文）：
-//   · 开启后**首次调用隐私接口**时自动弹窗，用户点「同意」后才允许调用；
-//   · 用户拒绝后，间隔时间内不再弹（默认 10 秒，可在后台配置，配 <10s 不生效）；
-//   · 开启后无法在后台关闭（要换自定义弹窗必须自己实现并通过审核）。
-// 我们要做的只有三件事：
-//   1) **把「第一次触碰隐私接口」的时机挪到玩家手势里**（点好友榜 / 分享战绩），
-//      而不是挂机中途自动写云分数时 —— 否则战斗里突然弹一个隐私协议，体验最差也最容易被打回；
-//   2) 拒绝后给可理解的降级 + 一个能主动重试的入口（平台按间隔重新弹）；
-//   3) **不注册 wx.onNeedPrivacyAuthorization** —— 平台组件已接管弹窗，注册了就必须自己 resolve
-//      （resolve({buttonId, event})），漏调就会永久卡住隐私接口。用 requirePrivacyAuthorize 更稳。
-Game.prototype.isWxRuntime = function() {
-  try { return typeof wx !== 'undefined' && !!wx && typeof wx.createCanvas === 'function'; } catch (e) { return false; }
-};
-
-// 静默探测，不弹窗（getPrivacySetting 本身不触发授权弹窗）。
-// 结果写进 this._privacyState：'ok'（无需授权或已同意）/ 'need'（需要弹）/ 'denied'（被拒过）
-Game.prototype.probePrivacyState = function(cb) {
-  var self = this;
-  var done = function(st) {
-    self._privacyState = st;
-    try { if (cb) cb(st); } catch (e) {}
-  };
-  if (this._privacyState === 'ok' || this._privacyState === 'denied') { done(this._privacyState); return; }
-  try {
-    if (!this.isWxRuntime() || typeof wx.getPrivacySetting !== 'function') { done('ok'); return; }
-    wx.getPrivacySetting({
-      success: function(res) { done(res && res.needAuthorization ? 'need' : 'ok'); },
-      fail: function() { done('ok'); }
-    });
-  } catch (e) { done('ok'); }
-};
-
-// 主动申请：会弹平台组件。**只在用户手势的调用链里用**。
-Game.prototype.requestPrivacyAuth = function(onOk, onDeny) {
-  var self = this;
-  var ok = function() { self._privacyState = 'ok'; try { if (onOk) onOk(); } catch (e) {} };
-  var deny = function() { self._privacyState = 'denied'; try { if (onDeny) onDeny(); } catch (e) {} };
-  try {
-    if (!this.isWxRuntime() || typeof wx.requirePrivacyAuthorize !== 'function') { ok(); return; }
-    wx.requirePrivacyAuthorize({ success: ok, fail: deny });
-  } catch (e) { ok(); }
-};
-
-// 隐私是否已就绪（好友榜 / 云分数 / 剪贴板的前置条件）。
-Game.prototype.isPrivacyReady = function() { return this._privacyState === 'ok'; };
-
-// 面板说明行的点击出口：拒绝授权后让玩家自己决定要不要去微信设置里开。
-
-// 刻意不叫 open*：probeUi 会把所有 Game.prototype.open* 当面板枚举，
-// 这个方法不建面板，叫 open 会被判成 NO_PANEL 异常。
-Game.prototype.requestFriendRankSetting = function() {
-  try {
-    if (typeof wx !== 'undefined' && wx && typeof wx.openSetting === 'function') {
-      wx.openSetting({});
-    } else if (typeof this.showToast === 'function') {
-      this.showToast('请在微信「设置」中开启好友关系权限');
-    }
-  } catch (e) {}
-};
-
-// 主域 → 开放数据域的统一消息体。尺寸只在真正绘制时传（openFriendRanking），
-// 否则会用写死的 320×270 覆盖面板的真实尺寸。
-Game.prototype.getRankPostMessage = function(type, score, w, h) {
-  var msg = {
-    type: type,
-    score: score,
-    wave: this.wave || 1,
-    maxWave: score,
-    // R96：开放数据域据此把「我」插入榜单并计算我的名次 / 差距。
-    // 老版本开放域没有读这个字段时会退回 maxWave，行为不回退。
-    myScore: score,
-    bossKills: this.stats ? (this.stats.bossKills || 0) : 0
-  };
-  if (w && h) { msg.width = Math.floor(w); msg.height = Math.floor(h); }
-  // R24：开放数据域与主域共用同一天的日期口径与排序模式。整段兜底，绝不让
-  // 新增字段影响原有 showFriendWaveRank 消息（尺寸、分数一律照旧）。
-  try {
-    msg.rankMode = this._rankMode || 'total';
-    msg.today = this.getLocalDateKey();
-    msg.dailyGain = this.getDailyWaveGain();
-  } catch (eRankMsg) {}
-  return msg;
-};
-
-// R22：名次上升的即时回执。抽成独立方法并在 syncWxFriendRankScore 最前面调用 ——
-// 写在方法末尾会被 H5 / 桩环境里 `if (!wx) return;` 直接跳过（R22 单测抓到过）。
-// 只在拿到真实好友分数时比较，独立 60 秒时间戳节流，无数据一律静默。
-Game.prototype.notifyFriendOvertake = function() {
-  var s = this.getFriendRankSummary();
-  if (!s) return;
-  if (this._rankBeatenBaseline === undefined) {
-    this._rankBeatenBaseline = s.beaten;
-    return;
   }
-  var t = Date.now ? Date.now() : new Date().getTime();
-  if (s.beaten > this._rankBeatenBaseline &&
-      (!this._rankToastAt || t - this._rankToastAt > FRIEND_RANK_CACHE_MS)) {
-    this._rankToastAt = t;
-    this.showToast('🏆 你超过了 ' + (s.beaten - this._rankBeatenBaseline) + ' 位好友');
-  }
-  this._rankBeatenBaseline = s.beaten;
+  return out;
 };
 
-Game.prototype.syncWxFriendRankScore = function(force) {
-  var score = this.getFriendRankScore();
-  // R175：隐私未就绪时**不写云、也不弹窗**。平台组件会在首次调用隐私接口时弹窗，
-  // 而这条路径由「挂机中途自动同步」触发 —— 必须挡掉，弹窗只允许出现在玩家手势里。
-  if (this.isWxRuntime() && !this.isPrivacyReady()) {
-    if (this._privacyState === 'need' || this._privacyState === 'denied') {
-      this._rankNeedPrivacy = true;
-      return;
-    }
-    var selfGate = this;
-    this.probePrivacyState(function(st) {
-      if (st === 'ok') { try { selfGate.syncWxFriendRankScore(force); } catch (eG) {} }
-      else { selfGate._rankNeedPrivacy = true; }
-    });
-    return;
-  }
-  // 回执不依赖 wx，必须在下面的环境 return 之前跑。
-  if (!force) { try { this.notifyFriendOvertake(); } catch (e) {} }
-  var now = Date.now ? Date.now() : new Date().getTime();
-  // R23（R22-12 工程债）：分数每推一波都会变，旧条件 `score === last && <60s`
-  // 等于每波都写一次 setUserCloudStorage / 推一次开放数据域。改成按「距上次真正
-  // 写云的时间」节流；force（打开榜单）立即写，保证面板拿到最新分。回执已在上面跑过，
-  // 不依赖 wx，也不受这里 return 影响。
-  if (!force && this._lastWxRankSyncAt && now - this._lastWxRankSyncAt < WX_RANK_SYNC_MS) return;
-  this._lastWxRankScore = score;
-  this._lastWxRankSyncAt = now;
-  try {
-    if (typeof wx === 'undefined' || !wx) return;
-    if (wx.setUserCloudStorage) {
-      // R24：第三项是并列的日窗口 KV，前两项的 key 与值一字不动。单独兜底：
-      // 就算日窗口构造失败，也不能连累原本的 wave_rank / boss_kills 写入。
-      var dailyKV = '{}';
-      try { dailyKV = this.buildDailyRankKV(); } catch (eDaily) {}
-      wx.setUserCloudStorage({
-        KVDataList: [
-          { key: 'wave_rank', value: String(score) },
-          { key: 'boss_kills', value: String(this.stats ? (this.stats.bossKills || 0) : 0) },
-          { key: WAVE_RANK_DAILY_KEY, value: dailyKV }
-        ]
-      });
-      this._wxCloudWriteCount = (this._wxCloudWriteCount || 0) + 1;
-    }
-    // 只有排行面板真正打开时才推开放数据域：开放域收到任何一条消息都会
-    // drawLoading() + wx.getFriendCloudStorage() 重新拉一次好友数据（网络请求）。
-    // 首次冲关时每一波都是新最高分，原先等于每波发一次请求，白白耗流量与额度。
-    if (wx.getOpenDataContext && this._rankPanelOpen) {
-      wx.getOpenDataContext().postMessage(this.getRankPostMessage('updateFriendWaveRank', score));
-    }
-  } catch(e) {}
-};
 
-Game.prototype.openFriendRanking = function() {
+Game.prototype.openPersonalRecords = function() {
+  // R180：沿用原好友榜的首次引导接线（引导系统按 id 记录已读，id 保持 'ranking'）。
   try { this.queueGuideTip('ranking'); } catch (eGuideTip) {}
-  var overlay = this.createPanelOverlay();
-  var panel = this.addPanelContent(overlay);
-
-  // R48（已被 R96-B 订正）：标题曾按环境在「好友榜 / 我的成绩」之间跳变。
-  // R96-B：号主要的是「打开就是一个好友之间的排行」，标题统一叫「好友榜」；
-  // 诚实降级改由列表内的「我（本机成绩）」「等待同玩好友」和底部说明行承担，
-  // 不再靠换标题来避免误导，预览与真机看到的页名一致。
-  var wxReady = false;
-  try {
-    wxReady = typeof wx !== 'undefined' && !!wx && !!wx.getOpenDataContext;
-  } catch (e) { wxReady = false; }
-
-  var title = new eui.Label();
-  title.text = '好友榜'; title.size = 20; title.textColor = 0xffffff;
-  title.horizontalCenter = 0; title.top = 14;
-  panel.addChild(title);
-
-  // R97（方案 P0）：撤掉「今日榜 / 总榜」切换。号主口径是「关卡高度最优先」，
-  // 两套榜等于两个主排序键；且今日榜依赖主域拿不到的好友当日数据。
-  // 右上角改成一个只读状态标签，不再新增可点入口。
-  var rankSortTag = new eui.Label();
-  rankSortTag.name = 'rankSortTag';
-  rankSortTag.text = '按关卡高度';
-  rankSortTag.size = 12; rankSortTag.textColor = THEME.textGold;
-  rankSortTag.textAlign = 'right';
-  rankSortTag.x = panel._contentX + panel._contentW - 110;
-  rankSortTag.y = 14;
-  rankSortTag.width = 100; rankSortTag.height = 18;
-  panel.addChild(rankSortTag);
-
-  // R15：全量几何体检实测旧版本页内容底 596 > 真机面板 540，尾部被裁 56px。
-  // R98：杂项清空后内容底 504，首屏即可看全；滚动容器保留，兼容小屏与开放域画布。
-  // 与宝库 / 设置同一套滚动容器：标题固定，正文整体进 body。
-  // 微信开放数据域的 rankCanvas 是标准显示对象，一并放进 body 随内容滚动（真机待确认）。
-  var list = this.createPanelScrollContent(panel, panel._headerH, 10);
-  var scroller = panel._scroller;
-  if (scroller) {
-    scroller.x = 0;
-    scroller.width = panel.width;
-    // R38：右下返回是 fixed 悬浮层，这些自建高度也要留出它的位置。
-    // R46：改成 12(贴边) + 56(dock) + 8(呼吸) = 76，与 createPanelScrollContent 同源。
-    // 否则工厂里的预留会被覆盖，页尾最后一张卡压在按钮底下。
-    scroller.height = Math.max(120, panel.height - panel._headerH - 10 - PANEL_DOCK_INSET - PANEL_BACK_DOCK - PANEL_DOCK_GAP);
-  }
-  var body = new eui.Group();
-  body.y = -panel._headerH;
-  body._contentX = panel._contentX;
-  body._contentW = panel._contentW;
-  list.addChild(body);
-
-  var score = this.getFriendRankScore();
-  var self = this;
-  // R175：好友榜是「玩家主动点进来」的天然授权时机 —— 平台隐私弹窗只允许出现在这里和分享时，
-  // 绝不能出现在挂机战斗里（那是第一次自动写云分数的时刻，最容易被投诉也最容易被审核挑）。
-  // 隐私已就绪 → 直接同步；未就绪 → 先弹授权，同意后补一次同步。
-  this._rankPanelOpen = false;
-  if (this.isWxRuntime() && !this.isPrivacyReady()) {
-    this.requestPrivacyAuth(function() {
-      try { self.syncWxFriendRankScore(true); } catch (eP) {}
-    }, function() {
-      try { self._rankNeedPrivacy = true; } catch (eD) {}
-      try { self.showToast('未同意隐私政策：好友榜只显示本机成绩'); } catch (eT) {}
-    });
-  } else {
-    // 先同步云端分数（此刻 _rankPanelOpen 仍是 false，不会额外触发开放域重拉），
-    // 再把面板标记为打开，由下面的 showFriendWaveRank 携带真实尺寸推一次。
-    this.syncWxFriendRankScore(true);
-  }
-  this._rankPanelOpen = true;
-
-  // R96：wx.getFriendCloudStorage 需要 scope.WxFriendInteraction 授权。按官方
-  // 「真正要用时再申请」的口径，只在打开榜单时发起；已授权静默成功，拒绝不阻塞面板，
-  // 由下方说明行给出可执行的去设置入口。开放域无论授权与否都会画「我」那一行。
-  this.ensureFriendRankAuth(function(ok) {
-    // H5 / 非微信环境没有「微信朋友关系」这回事，不能在这里弹授权提示吓人；
-    // 只有真微信环境且授权被拒时才给一次可执行的提示。
-    if (!ok && wxReady && self._activePanel === panel) {
-      try { self.showToast('好友榜需微信朋友关系授权，点下方说明行可开启'); } catch (eAuth) {}
-    }
-  });
-
-  // R23（R22-09）：社交回执。只念分享卡片里写过的真实波次 + 自己的真实波次，
-  // 不编名次、不提好友名、不写「快来玩 / 求助力」，同一张卡只弹一次。
+  // R23：从好友分享卡回切时给一次社交回执。纯本机解析分享链接里的 query。
   if (this._shareArrival && !this._shareArrivalShown) {
     this._shareArrivalShown = true;
     try {
+      var myTitle = this.getTitleInfo().name;
       this.showToast('好友分享来 · 对方当时第 ' + this._shareArrival.wave +
-        ' 波，你现在第 ' + this.getFriendRankScore() + ' 波');
+        ' 波，你现在第 ' + this.getRecordWave() + ' 波 · ' + myTitle);
     } catch (eShareToast) {}
   }
+  var overlay = this.createPanelOverlay();
+  var panel = this.addPanelContent(overlay);
+  var self = this;
 
-  // R21：好友榜奖励的**当日首看**部分在打开瞬间结算（不依赖开放域异步返回），
-  // 「超越好友」部分等好友分数回来后补算并刷新面板。
-  // R22：取数统一走 refreshFriendRankCache —— 一次拉取同时喂饱面板与状态条徽标，
-  // 60 秒节流命中时直接用缓存，不会比原来多一次网络请求。
-  this.settleRankReward(null);
-  this.refreshFriendRankCache(function(scores) {
-    var more = self.settleRankReward(scores);
-    if (more) {
-      try { self.showToast('🏆 ' + more); } catch (e) {}
-      if (self._activePanel && self._activePanel === panel) self.refreshRankRewardLine(panel);
-    }
-  });
+  var title = new eui.Label();
+  title.text = '成就'; title.size = 20; title.textColor = THEME.textMain;
+  title.horizontalCenter = 0; title.top = 14;
+  panel.addChild(title);
 
-  // R98（号主「不相关的信息太多……怎么排行榜就是排行就行了」）：
-  // 这一页只留榜单本身。撤掉两张个人指标卡、每日看榜奖励条、今日目标文字、
-  // 今日目标按钮、下一步里程碑卡、两行本机成绩汇总 —— 它们属于「每日任务 /
-  // 个人成长 / 开发自检」，与「好友之间比谁推得更远」无关，还把榜挤到首屏中间。
-  // 功能与经济一律不动：settleRankReward / refreshFriendRankCache / 分享回执照常跑，
-  // 只是不再往这一页写 UI，相关函数留给其它页面与既有护栏。
-  var board = new eui.Rect();
-  // R98：上方杂项清空，榜单从 y=164 上移到 y=76（仍留在标题栏下方，
-  // 标题 / 排序标签 / 名次标签不会被胶囊与返回栏压住）。高度保持 R97 的 340，
-  // 开放域每页 7 行，几百人照旧分页；整页比 R97 短，首屏不滚动就能看全。
-  board.width = panel._contentW; board.height = 340;
-  board.x = panel._contentX; board.y = 76;
-  board.ellipseWidth = 8; board.ellipseHeight = 8;
-  board.fillColor = 0x0d0926; board.fillAlpha = 0.92;
-  board.strokeColor = THEME.strokeGold; board.strokeWeight = 1; board.strokeAlpha = 0.46;
-  body.addChild(board);
-  // 切换视图时要用同一块画布的尺寸重推开放数据域，不能拿写死的 320×270。
-  panel._rankBoardW = board.width;
-  panel._rankBoardH = board.height;
+  // ==================== R186：成就页 = 展示页 ====================
+  // 号主口径：「顶部要有所有下面分类的头衔，集中展示；头像和皮肤要大；第一屏就是展示页；
+  //             分享按钮不要放最下面，手滑不到。」
+  // 所以第一屏固定给四块：① 大立绘身份卡 ② 下一档冲关 ③ 分享按钮 ④ 七个维度的头衔格。
+  // 逐条里程碑与徽章列表全部沉到下面滚动，第一屏不再出现列表。
+  var list = this.createPanelScrollContent(panel, 52, 14);
+  var body = new eui.Group();
+  body._contentX = 0;
+  body._contentW = panel._contentW;
+  list.addChild(body);
+  var listW = panel._contentW;
+  var y = 0;
 
-  var rankDrawn = false;
-  try {
-    if (wxReady) {
-      // 基础库 3.18+ 主域拿到的 sharedCanvas 是只读代理，赋值会刷
-      // [GameOpenDataContext] Cannot assign to read only canvas.（实测 12 条/次）。
-      // 尺寸只通过 postMessage 传给开放数据域、由它自己设置；也避免引擎顺手把
-      // 画布撑成全屏尺寸，跟这里 board.width/height 打架。
-      wx.getOpenDataContext().postMessage(
-        this.getRankPostMessage('showFriendWaveRank', score, board.width, board.height));
-      if (typeof platform !== 'undefined' && platform.openDataContext && platform.openDataContext.createDisplayObject) {
-        var rankCanvas = platform.openDataContext.createDisplayObject('bitmap', board.width, board.height);
-        rankCanvas.x = board.x;
-        rankCanvas.y = board.y;
-        rankCanvas.touchEnabled = false;
-        body.addChild(rankCanvas);
-        rankDrawn = true;
-      }
-    }
-  } catch(e) {
-    wxReady = false;
+  var info = this.getTitleInfo();
+  var best = this.getRecordWave();
+  var peak = this.getRunPeakWave();
+  var rebirths = parseInt(this.rebirthCount || 0, 10) || 0;
+  var bossKills = (this.stats && this.stats.bossKills) ? this.stats.bossKills : 0;
+
+  // ---- ① 身份卡（大立绘 + 称号）----
+  var HERO_H = 184;
+  var hero = new eui.Rect();
+  hero.name = 'achHeroCard';
+  hero.width = listW; hero.height = HERO_H;
+  hero.ellipseWidth = 12; hero.ellipseHeight = 12;
+  hero.fillColor = 0x161036; hero.fillAlpha = 0.96;
+  hero.strokeColor = info.color; hero.strokeWeight = 1; hero.strokeAlpha = 0.5;
+  hero.x = 0; hero.y = y;
+  body.addChild(hero);
+
+  var accent = new eui.Rect();
+  accent.width = listW - 24; accent.height = 3;
+  accent.ellipseWidth = 4; accent.ellipseHeight = 4;
+  accent.fillColor = info.color; accent.fillAlpha = 0.9;
+  accent.x = 12; accent.y = y + 7;
+  body.addChild(accent);
+
+  // 大立绘：120×120，比原来 44 的小头像大三倍
+  var artS = 120;
+  var artBg = new eui.Rect();
+  artBg.name = 'achHeroBg';
+  artBg.width = artS; artBg.height = artS;
+  artBg.ellipseWidth = 12; artBg.ellipseHeight = 12;
+  artBg.fillColor = 0x0d0926; artBg.fillAlpha = 1;
+  artBg.strokeColor = THEME.strokeGold; artBg.strokeWeight = 1; artBg.strokeAlpha = 0.55;
+  artBg.x = 12; artBg.y = y + 12;
+  body.addChild(artBg);
+
+  var art = new eui.Image();
+  art.name = 'achHeroArt';
+  var skin = null;
+  try { skin = this.getActiveSkin(); } catch (eSk) {}
+  var skinAsset = (skin && (skin.avatar || skin.icon)) ||
+    ((AVATAR_DEFS[this.avatarIdx || 0] || AVATAR_DEFS[0]).asset);
+  try { this.fitImageToBox(art, skinAsset, artS - 8, artS - 8, 16, y + 16); } catch (eFit) {}
+  body.addChild(art);
+
+  var tx = 12 + artS + 12;
+  var tw = listW - tx - 12;
+
+  var nameLb = new eui.Label();
+  nameLb.name = 'achPlayerName';
+  nameLb.text = this.playerName || '我';
+  nameLb.size = 13; nameLb.bold = true; nameLb.textColor = THEME.textDim;
+  nameLb.x = tx; nameLb.y = y + 16;
+  nameLb.width = tw; nameLb.height = 16;
+  body.addChild(nameLb);
+
+  var titleLb = new eui.Label();
+  titleLb.name = 'achTitleName';
+  titleLb.text = info.name;
+  titleLb.size = 20; titleLb.bold = true; titleLb.textColor = info.color;
+  titleLb.x = tx; titleLb.y = y + 36;
+  titleLb.width = tw; titleLb.height = 26;
+  body.addChild(titleLb);
+
+  var starLb = new eui.Label();
+  starLb.name = 'achTitleStars';
+  starLb.text = this.getStarText(info.stars);
+  starLb.size = 13; starLb.bold = true; starLb.textColor = THEME.textGold;
+  starLb.x = tx; starLb.y = y + 64;
+  starLb.width = tw; starLb.height = 18;
+  body.addChild(starLb);
+
+  var tierLb = new eui.Label();
+  tierLb.name = 'achTierLine';
+  tierLb.text = info.tierName + '段 · 称号 Lv.' + info.level + '/' + info.total;
+  tierLb.size = 12; tierLb.textColor = info.color;
+  tierLb.x = tx; tierLb.y = y + 84;
+  tierLb.width = tw; tierLb.height = 16;
+  body.addChild(tierLb);
+
+  var chapter = 1;
+  try { chapter = this.getProgressInfoForWave(best).chapter; } catch (eCh) {}
+  var coordLb = new eui.Label();
+  coordLb.name = 'achCoord';
+  coordLb.text = '第 ' + this.fmtThousands(best) + ' 波 · 第 ' + this.fmtThousands(chapter) + ' 章';
+  coordLb.size = 12; coordLb.textColor = THEME.textDim;
+  coordLb.x = tx; coordLb.y = y + 102;
+  coordLb.width = tw; coordLb.height = 16;
+  body.addChild(coordLb);
+
+  // 四行核心数据压成两行小字，放在立绘下方 —— 第一屏要留位置给维度头衔。
+  var stat1 = new eui.Label();
+  stat1.name = 'achStatLine1';
+  stat1.text = '历史最高 第 ' + this.fmtThousands(best) + ' 波 · 本轮最高 第 ' + this.fmtThousands(peak) + ' 波';
+  stat1.size = 12; stat1.textColor = THEME.textGold;
+  stat1.x = 12; stat1.y = y + 140;
+  stat1.width = listW - 24; stat1.height = 16;
+  body.addChild(stat1);
+
+  var stat2 = new eui.Label();
+  stat2.name = 'achStatLine2';
+  stat2.text = '累计转生 ' + this.fmtThousands(rebirths) + ' 次 · 击败首领 ' + this.fmtThousands(bossKills) +
+    ' 个 · 主角等级 Lv.' + this.fmtThousands(this.mainLevel || 1);
+  stat2.size = 12; stat2.textColor = THEME.textDim;
+  stat2.x = 12; stat2.y = y + 158;
+  stat2.width = listW - 24; stat2.height = 16;
+  body.addChild(stat2);
+  y += HERO_H + 8;
+
+  // R219：顶栏那行称号被金币底板压掉之后，「我的档案」在这里补一个明确入口。
+  // 为什么不放标题栏右上角：R195 起那里已经有金币 / 钻石读数，塞按钮会撞上去
+  // （第一版就撞了，实拍 07-achievements 抓到）。放在身份卡正下方最顺 ——
+  // 卡片本身就是档案的摘要，点它看全档是自然动作。
+  var profileBtn = this.createButton('我的档案 · 称号 / 星级 / 战绩汇总 ›', 0x3a3358, listW, 30, function() {
+    self.closePanel();
+    self.openLeaderboard({ returnTo: 'records' });
+  }, this);
+  profileBtn.name = 'recordsProfileBtn';
+  profileBtn.x = 0; profileBtn.y = y;
+  body.addChild(profileBtn);
+  y += 30 + 8;
+
+  // ---- ② 下一档冲关 ----
+  var nextMs = 0;
+  for (var mi = 0; mi < RECORD_WAVE_STEPS.length; mi++) {
+    if (best < RECORD_WAVE_STEPS[mi]) { nextMs = RECORD_WAVE_STEPS[mi]; break; }
   }
-
-  // 兜底：wxReady 但 platform.openDataContext 不可用（旧基础库 / 构建缺件）时，
-  // board 会是一块没有任何文字的黑块。补一条可见说明，玩家至少知道该去哪儿看。
-  if (wxReady && !rankDrawn) {
-    var boardHint = new eui.Label();
-    boardHint.text = '好友榜由微信开放数据域绘制\n当前环境未能加载，请在微信小游戏内查看';
-    boardHint.size = 12; boardHint.textColor = THEME.textDim; boardHint.lineSpacing = 6;
-    boardHint.textAlign = 'center';
-    boardHint.width = board.width - 24;
-    boardHint.x = board.x + 12;
-    boardHint.y = board.y + 110;
-    body.addChild(boardHint);
-  }
-
-  // R96-B（号主「还和之前一样，我没看到这种列表」）：上一轮把榜只画在开放数据域
-  // 画布里，而 H5 / 开发者工具 / 开放域未就绪时那块区域仍是四行「我的成绩」——
-  // 玩家看到的主体当然没变。现在把**排行榜列表本体**画到主域可见层：
-  // 第 1 名是我（真实关卡高度），其余是明确标注的空位，不编好友、不编分数。
-  // 真机开放域画布可用时（rankDrawn=true）整块让位，由开放域画真实同玩好友。
-  if (!rankDrawn) {
-    // 主域降级态只有我一行 + 一张空态卡，不需要开放域画布那样的高度。
-    // 收紧 board，避免下半截空一大块；真机（rankDrawn=true）仍是 340 供分页绘制。
-    board.height = 260;
-    var boardTitle = new eui.Label();
-    boardTitle.name = 'rankBoardTitle';
-    boardTitle.text = '好友冲关榜';
-    boardTitle.size = 14; boardTitle.bold = true; boardTitle.textColor = 0xfff7d6;
-    boardTitle.x = board.x + 14; boardTitle.y = board.y + 8;
-    boardTitle.width = board.width - 28; boardTitle.height = 18;
-    body.addChild(boardTitle);
-
-    var myRankTag = new eui.Label();
-    myRankTag.name = 'myRankTagLine';
-    myRankTag.text = '我 第 1 / 1 名';
-    myRankTag.size = 12; myRankTag.textColor = THEME.textGold;
-    myRankTag.textAlign = 'right';
-    myRankTag.x = board.x + 14; myRankTag.y = board.y + 8;
-    myRankTag.width = board.width - 28; myRankTag.height = 18;
-    body.addChild(myRankTag);
-
-    var boardSub = new eui.Label();
-    boardSub.name = 'rankBoardSub';
-    boardSub.text = '按关卡高度（历史最高波次）排序 · 同玩好友授权后自动入榜';
-    boardSub.size = 12; boardSub.textColor = THEME.textDim;
-    boardSub.x = board.x + 14; boardSub.y = board.y + 28;
-    boardSub.width = board.width - 28; boardSub.height = 14;
-    body.addChild(boardSub);
-
-    var myChapter = this.getProgressInfoForWave(score).chapter;
-    // R98：我这一行必须有头像 + 姓名。
-    // 真机上「微信昵称 + 微信头像」由开放数据域画（官方禁止把个人信息回传主域）；
-    // 主域可见层（预览 / 开发者工具 / 开放域未就绪）用玩家档案昵称 + 当前皮肤头像，
-    // 保证任何环境打开都能看到「我」的头像和姓名，而不是一行干巴巴的文字。
-    var myName = String(this.playerName || '我').slice(0, 8);
-    var mySkin = (typeof this.getActiveSkin === 'function') ? this.getActiveSkin() : null;
-    var myAvatarAsset = (mySkin && (mySkin.avatar || mySkin.icon)) ||
-      (AVATAR_DEFS[this.avatarIdx || 0] || AVATAR_DEFS[0]).asset;
-    // R97：不再画固定数量的「站位符」——那会让人误以为榜单只装得下 4 个人。
-    // 主域降级态只画我这一行（真实成绩），其余交给下面明确标注「不限人数」的空态卡。
-    for (var ri = 0; ri < 1; ri++) {
-      var ry = board.y + 50 + ri * 44;
-      var isMeRow = ri === 0;
-
-      var rowBg = new eui.Rect();
-      rowBg.width = board.width - 16; rowBg.height = 40;
-      rowBg.x = board.x + 8; rowBg.y = ry;
-      rowBg.ellipseWidth = 8; rowBg.ellipseHeight = 8;
-      rowBg.fillColor = isMeRow ? 0x4a3310 : 0x17103a;
-      rowBg.fillAlpha = 0.92;
-      rowBg.strokeColor = isMeRow ? THEME.strokeGold : 0x3a2a6b;
-      rowBg.strokeWeight = 1; rowBg.strokeAlpha = isMeRow ? 0.7 : 0.35;
-      body.addChild(rowBg);
-
-      var rankNum = new eui.Label();
-      rankNum.text = String(ri + 1);
-      rankNum.size = 14; rankNum.bold = true;
-      rankNum.textColor = isMeRow ? THEME.textGold : 0x8c7fb5;
-      rankNum.x = board.x + 16; rankNum.y = ry + 11;
-      rankNum.width = 22; rankNum.height = 18;
-      body.addChild(rankNum);
-
-      // R98：圆形头像底 + 昵称首字兜底 + 真实头像图（图加载失败时露出首字）。
-      var avBg = new eui.Rect();
-      avBg.width = 32; avBg.height = 32;
-      avBg.x = board.x + 38; avBg.y = ry + 4;
-      // 32×32 的圆，半径 16 落在 UI-SPEC 的 5 档圆角里（0/4/8/12/16）。
-      avBg.ellipseWidth = 16; avBg.ellipseHeight = 16;
-      avBg.fillColor = 0x7a5a1e; avBg.fillAlpha = 0.95;
-      avBg.strokeColor = THEME.strokeGold; avBg.strokeWeight = 1; avBg.strokeAlpha = 0.6;
-      body.addChild(avBg);
-
-      var avFallback = new eui.Label();
-      avFallback.name = 'myRankAvatarFallback';
-      avFallback.text = myName.slice(0, 1);
-      avFallback.size = 14; avFallback.bold = true; avFallback.textColor = 0xffe08a;
-      avFallback.textAlign = 'center';
-      avFallback.x = board.x + 38; avFallback.y = ry + 10;
-      avFallback.width = 32; avFallback.height = 20;
-      body.addChild(avFallback);
-
-      var avImg = new eui.Image();
-      avImg.name = 'myRankAvatar';
-      if (typeof this.fitImageToBox === 'function') {
-        this.fitImageToBox(avImg, myAvatarAsset, 28, 28, board.x + 40, ry + 6);
-      }
-      body.addChild(avImg);
-
-      var rowName = new eui.Label();
-      rowName.name = isMeRow ? 'myRankRowName' : 'friendSlotName';
-      rowName.text = isMeRow ? (myName + '（我）') : '等待同玩好友';
-      rowName.size = 12; rowName.bold = isMeRow;
-      rowName.textColor = isMeRow ? 0xffe08a : 0x9a8fc4;
-      rowName.x = board.x + 78; rowName.y = ry + 5;
-      rowName.width = board.width - 184; rowName.height = 16;
-      body.addChild(rowName);
-
-      var rowValue = new eui.Label();
-      rowValue.text = isMeRow ? ('第 ' + score + ' 波') : '--';
-      rowValue.size = 12; rowValue.bold = isMeRow;
-      rowValue.textColor = isMeRow ? 0xffe08a : 0x8c7fb5;
-      rowValue.textAlign = 'right';
-      rowValue.x = board.x + 44; rowValue.y = ry + 5;
-      rowValue.width = board.width - 58; rowValue.height = 16;
-      body.addChild(rowValue);
-
-      var rowSub = new eui.Label();
-      rowSub.text = isMeRow ? ('我的关卡高度 · 第 ' + myChapter + ' 章') : '授权且同玩后自动入榜';
-      rowSub.size = 12; rowSub.textColor = isMeRow ? 0xc7a7ff : 0x706599;
-      rowSub.x = board.x + 78; rowSub.y = ry + 23;
-      rowSub.width = board.width - 92; rowSub.height = 14;
-      body.addChild(rowSub);
-    }
-
-    // R97：空态卡说清「好友不限人数」，并交代几百人时的展示方式。
-    var emptyCard = new eui.Rect();
-    emptyCard.width = board.width - 16; emptyCard.height = 116;
-    emptyCard.x = board.x + 8; emptyCard.y = board.y + 100;
-    emptyCard.ellipseWidth = 8; emptyCard.ellipseHeight = 8;
-    emptyCard.fillColor = 0x17103a; emptyCard.fillAlpha = 0.6;
-    emptyCard.strokeColor = 0x3a2a6b; emptyCard.strokeWeight = 1; emptyCard.strokeAlpha = 0.4;
-    body.addChild(emptyCard);
-
-    var emptyTitle = new eui.Label();
-    emptyTitle.name = 'rankEmptyTitle';
-    emptyTitle.text = '还没有同玩好友';
-    emptyTitle.size = 12; emptyTitle.bold = true; emptyTitle.textColor = 0xc7a7ff;
-    emptyTitle.x = board.x + 24; emptyTitle.y = board.y + 116;
-    emptyTitle.width = board.width - 48; emptyTitle.height = 16;
-    body.addChild(emptyTitle);
-
-    var emptyLine1 = new eui.Label();
-    emptyLine1.text = '好友不限人数 · 进游戏并授权后自动按关卡高度入榜';
-    emptyLine1.size = 12; emptyLine1.textColor = THEME.textDim;
-    emptyLine1.x = board.x + 24; emptyLine1.y = board.y + 142;
-    emptyLine1.width = board.width - 48; emptyLine1.height = 14;
-    body.addChild(emptyLine1);
-
-    var emptyLine2 = new eui.Label();
-    // R98：把「我这一行为什么有头像姓名」讲清楚，不夹带任何任务 / 成长指标。
-    emptyLine2.text = '微信内自动显示头像与昵称 · 人多了分页，我永远在榜里';
-    emptyLine2.size = 12; emptyLine2.textColor = THEME.textDim;
-    emptyLine2.x = board.x + 24; emptyLine2.y = board.y + 164;
-    emptyLine2.width = board.width - 48; emptyLine2.height = 14;
-    body.addChild(emptyLine2);
-
-    // R98：两行本机成绩汇总整段撤掉。排行榜就是排行，不再夹带个人 KPI。
-    // 底部只留一行数据来源，说明好友数据哪里来、微信里会怎么显示我。
-    var sourceLine = new eui.Label();
-    sourceLine.name = 'rankSourceLine';
-    sourceLine.text = '数据来自微信同玩好友的托管成绩 · 只按历史最高波次排序';
-    sourceLine.size = 12; sourceLine.textColor = THEME.textDim;
-    sourceLine.x = board.x + 24; sourceLine.y = board.y + 232;
-    sourceLine.width = board.width - 48; sourceLine.height = 14;
-    body.addChild(sourceLine);
-  }
-
   var hint = new eui.Label();
-  // R98：这一行只说「数据从哪来、按什么排、微信里会显示什么」，不再复述
-  // 「我的成绩 / 本机存档」那套旧降级口径，也不写每日目标与奖励。
-  // getRankModeHintText() 保留为兼容函数（R24 旧护栏仍直调它），但不再驱动本页文案。
-  hint.name = 'rankModeHint';
-  hint.text = '按关卡高度排序 · 数据来自微信同玩好友 · 微信头像昵称';
-  hint.size = 12; hint.textColor = THEME.textDim;
-  // 它同时是拒绝授权后的「去开启」出口。
-  hint.x = panel._contentX; hint.y = 428; hint.width = panel._contentW; hint.textAlign = 'center';
+  hint.name = 'recordHint';
+  hint.text = nextMs
+    ? '下一档冲关：第 ' + this.fmtThousands(nextMs) + ' 波（还差 ' + this.fmtThousands(nextMs - best) + ' 波）'
+    : '已推满 5 万波 · 全部冲关里程碑达成';
+  hint.size = 12; hint.textColor = nextMs ? THEME.textGold : THEME.mint;
+  hint.x = 0; hint.y = y;
+  hint.width = listW; hint.height = 16;
   body.addChild(hint);
-  panel._rankHint = hint;
-  // R96：拒绝授权后这一行是「去开启」的可点出口，不新增按钮、不动版式。
-  // 命名方法便于产物冒烟直调，vm 桩里没有 TouchEvent 时静默跳过绑定。
-  hint.touchEnabled = true;
-  try {
-    hint.addEventListener(egret.TouchEvent.TOUCH_TAP, function() {
-      self.requestFriendRankSetting();
-    }, self);
-  } catch (eHintTap) {}
+  y += 26;
 
-  // R98：撤掉「稳 20 / 冲 60」目标按钮与整张「下一步里程碑」卡。
-  // 号主口径：「怎么排行榜就是排行就行了」。目标 / 里程碑属于每日任务与成长页，
-  // 不该挤在好友榜。onDailyTargetTap 等函数本身保留（今日页与回归护栏仍用），
-  // 这里只是不再往好友榜挂 UI、不再新增可点入口。
-  // 只留一个动作：分享给好友 —— 它是唯一能把空榜填满的事。
-  var shareBtn = this.createButton('分享给好友', 0x2f6f5e, 160, 34,
-    function() { self.shareRecord(); }, this);
-  shareBtn.name = 'rankShareButton';
-  shareBtn.x = panel._contentX + Math.floor((panel._contentW - 160) / 2);
-  shareBtn.y = 456;
-  body.addChild(shareBtn);
+  // ---- ③ 分享按钮（号主要求放上面，别埋在最底下）----
+  var shareW = Math.floor((listW - 10) / 2);
+  var shareScoreBtn = this.createButton('分享战绩', 0x2f6f5e, shareW, 34, function() {
+    self.shareRecord();
+  }, this);
+  shareScoreBtn.name = 'achShareScore';
+  shareScoreBtn.x = 0; shareScoreBtn.y = y;
+  body.addChild(shareScoreBtn);
 
-  // 声明值：真实可滚高由 BasicLayout 的 contentHeight 测出（UI-SPEC §17.2）。
-  // R98：杂项清空后整页从 710 收到 500，首屏不滚动就能看全整个榜。
-  list.height = 500 - panel._headerH;
+  var shareGameBtn = this.createButton('分享游戏', 0x3a3358, shareW, 34, function() {
+    self.shareGame();
+  }, this);
+  shareGameBtn.name = 'achShareGame';
+  shareGameBtn.x = shareW + 10; shareGameBtn.y = y;
+  body.addChild(shareGameBtn);
+  y += 46;
+
+  // ---- ④ 各维度头衔（把下面所有分类的头衔集中摆在这里）----
+  var ranks = this.getCategoryRanks();
+  var rHead = new eui.Label();
+  rHead.name = 'achRankHeader';
+  rHead.text = '各维度头衔';
+  rHead.size = 13; rHead.bold = true; rHead.textColor = THEME.textGold;
+  rHead.x = 2; rHead.y = y;
+  rHead.width = listW - 4; rHead.height = 16;
+  body.addChild(rHead);
+  y += 22;
+
+  var rGap = 8;
+  var rCols = 3;
+  var rw = Math.floor((listW - rGap * (rCols - 1)) / rCols);
+  var cellH = 54;
+  for (var ri = 0; ri < ranks.length; ri++) {
+    var rc = ri % rCols, rr = Math.floor(ri / rCols);
+    var cx = rc * (rw + rGap);
+    var cy = y + rr * (cellH + 6);
+    var rk = ranks[ri];
+
+    var cell = new eui.Rect();
+    cell.width = rw; cell.height = cellH;
+    cell.ellipseWidth = 8; cell.ellipseHeight = 8;
+    cell.fillColor = 0x1a153f; cell.fillAlpha = 0.95;
+    cell.strokeColor = rk.color; cell.strokeWeight = 1;
+    cell.strokeAlpha = rk.tier >= 4 ? 0.7 : 0.35;
+    cell.x = cx; cell.y = cy;
+    body.addChild(cell);
+
+    var cellLabel = new eui.Label();
+    cellLabel.text = rk.label;
+    cellLabel.size = 12; cellLabel.textColor = THEME.textDim;
+    cellLabel.x = cx + 8; cellLabel.y = cy + 5;
+    cellLabel.width = rw - 16; cellLabel.height = 14;
+    body.addChild(cellLabel);
+
+    var cellRank = new eui.Label();
+    cellRank.name = 'achRank_' + ri;
+    cellRank.text = rk.rank;
+    cellRank.size = 14; cellRank.bold = true; cellRank.textColor = rk.color;
+    cellRank.x = cx + 8; cellRank.y = cy + 20;
+    cellRank.width = rw - 16; cellRank.height = 18;
+    body.addChild(cellRank);
+
+    var cellProg = new eui.Label();
+    cellProg.text = rk.done + '/' + rk.total;
+    cellProg.size = 12; cellProg.textColor = THEME.textDim;
+    cellProg.x = cx + 8; cellProg.y = cy + 37;
+    cellProg.width = rw - 16; cellProg.height = 14;
+    body.addChild(cellProg);
+  }
+  y += Math.ceil(ranks.length / rCols) * (cellH + 6) + 8;
+
+  // ---- ⑤ 逐条列表（第一屏看不到，往下滚）----
+  function addGroup(titleText, subText) {
+    var gl = new eui.Label();
+    gl.text = titleText;
+    gl.size = 13; gl.bold = true; gl.textColor = THEME.textGold;
+    gl.x = 2; gl.y = y + 8;
+    gl.width = listW - 4; gl.height = 16;
+    body.addChild(gl);
+    y = gl.y + 20;
+    if (subText) {
+      var sl = new eui.Label();
+      sl.text = subText;
+      sl.size = 12; sl.textColor = THEME.textDim;
+      sl.x = 2; sl.y = y; sl.width = listW - 4; sl.height = 14;
+      body.addChild(sl);
+      y += 18;
+    }
+  }
+
+  addGroup('🏔 冲关里程碑', '按历史最高波次推进 · 共 ' + RECORD_WAVE_STEPS.length + ' 档');
+  for (var wi = 0; wi < RECORD_WAVE_STEPS.length; wi++) {
+    var step = RECORD_WAVE_STEPS[wi];
+    var wDone = best >= step;
+    y = this.addAchievementRow(body, y, '第 ' + this.fmtThousands(step) + ' 波',
+      wDone ? '已达成' : '还差 ' + this.fmtThousands(step - best) + ' 波', wDone, THEME.accentSoft);
+  }
+
+  for (var gi = 0; gi < RECORD_TASK_GROUPS.length; gi++) {
+    var group = RECORD_TASK_GROUPS[gi];
+    addGroup(group[0], '');
+    var items = group[1];
+    for (var ti = 0; ti < items.length; ti++) {
+      var it = items[ti];
+      var have = parseInt(it.get(this), 10) || 0;
+      var ok = have >= it.need;
+      y = this.addAchievementRow(body, y, it.name,
+        ok ? '已达成' : ('当前 ' + this.fmtThousands(have) + ' / ' + this.fmtThousands(it.need) + ' ' + it.unit),
+        ok, THEME.sky);
+    }
+  }
+
+  addGroup('🏆 徽章奖励',
+    '已得 ' + this.achievements.length + '/' + ACHIEVEMENTS.length + ' · 达成即自动发放，无需领取');
+  for (var ai = 0; ai < ACHIEVEMENTS.length; ai++) {
+    var a = ACHIEVEMENTS[ai];
+    var aDone = this.achievements.indexOf(a.id) >= 0;
+    var reward = '+' + this.fmt(this.getRewardGold(a)) + ' 金';
+    if (a.stones) reward += ' · 石 ' + a.stones;
+    if (a.tickets) reward += ' · 券 ' + a.tickets;
+    y = this.addAchievementRow(body, y, a.icon + ' ' + a.name,
+      String(a.desc || '') + (aDone ? ' · ' + reward : ''), aDone, THEME.textGold);
+  }
+
+  this.addPanelFooterCard(body, y + 6, '◇ 关于这份数据', [
+    '全部来自本机存档，不上传、不联网、不读取个人信息',
+    '卸载或清档即删除，换设备不会自动带过去',
+    '每天首次打开 +' + this.fmt(this.getRankDailyGold()) + ' 金币（已领取则明天再来）'
+  ], THEME.textDim);
+  y += 34 + 3 * 18 + 14;
+
+  var justGained = '';
+  try { justGained = this.settleRankReward(); } catch (eReward) {}
+  var rewardLb = new eui.Label();
+  rewardLb.name = 'recordRewardLine';
+  rewardLb.text = this.getRankRewardLineText(justGained);
+  rewardLb.size = 12; rewardLb.textColor = THEME.textDim;
+  rewardLb.x = 0; rewardLb.y = y;
+  rewardLb.width = listW; rewardLb.height = 16;
+  body.addChild(rewardLb);
+  y += 24;
+
+  body.height = y;
+  list.height = y;
+  this.setPanelContentHeight(panel, y + 52);
 };
-
-// ==================== 兑换所（钻石换耗材） ====================
 
 Game.prototype.openShop = function(options) {
   options = options || {};
@@ -24780,14 +26187,10 @@ Game.prototype.openShop = function(options) {
   });
 
   var title = new eui.Label();
-  title.text = '宝库 · 兑换所'; title.size = 20; title.textColor = 0xffffff;
+  // R195：同「秘宝阁」—— 收成「兑换所」，给标题栏右侧的资源条让位。
+  title.text = '兑换所'; title.size = 20; title.textColor = 0xffffff;
   title.horizontalCenter = 0; title.top = 14;
   panel.addChild(title);
-  var shopTitleIcon = new eui.Image();
-  // R92：改名「宝库 · 兑换所」后标题回到 6 个字，与「宝库 · 秘宝阁」同宽，
-  // 图标偏移回到 -104（R90 为 8 字的「钻石补给」算过 -101，已无必要）。
-  this.fitImageToBox(shopTitleIcon, MODULE_ICON_ASSETS.vaultDiamondPouch, 30, 30, Math.floor(panel.width / 2) - 104, 10);
-  panel.addChild(shopTitleIcon);
 
   var metricGap = 8;
   var metricW = Math.floor((panel._contentW - metricGap) / 2);
@@ -24958,7 +26361,7 @@ Game.prototype.openAnnouncement = function() {
   var panel = this.addPanelContent(overlay);
 
   var title = new eui.Label();
-  title.text = '📝 更新日志'; title.size = 20; title.textColor = 0xffffff;
+  title.text = '更新日志'; title.size = 20; title.textColor = 0xffffff;
   title.horizontalCenter = 0; title.top = 14;
   panel.addChild(title);
 
@@ -25024,6 +26427,8 @@ Game.prototype.openAnnouncement = function() {
   var contentBottom = y + 26;
   list.height = contentBottom - panel._headerH;
   this.setPanelContentHeight(panel, contentBottom);
+  // R210：打开即视为已读 —— 与签到 / 今日「点开就消红点」同口径。
+  this.markAnnouncementRead();
 };
 
 // ==================== 能量互助 ====================
@@ -25078,9 +26483,7 @@ Game.prototype.openRebirth = function() {
   title.text = '转生'; title.size = 20; title.textColor = 0xffffff;
   title.horizontalCenter = 0; title.top = 14;
   panel.addChild(title);
-  var titleIcon = new eui.Image();
-  this.fitImageToBox(titleIcon, UI_ASSETS.topHudDiamond, 30, 30, Math.floor(panel.width / 2) - 58, 10);
-  panel.addChild(titleIcon);
+  // R195：标题栏去图标（同上）。
 
   var self = this;
   var plan = this.getRebirthPlan();
@@ -25384,7 +26787,9 @@ Game.prototype.openRebirthConfirm = function(gemsGain) {
   var plan = this.getRebirthPlan();
   if (!plan.canRebirth) { this.showToast(plan.reason); return; }
   var overlay = this.createPanelOverlay();
-  var panel = this.addPanelContent(overlay);
+  // R195：这是一张纯确认卡（8 字标题 + 一段说明 + 两个按钮），没有消费入口，
+  // 标题又长，让开标题栏右侧 —— 传 wallet:false 不放资源条。
+  var panel = this.addPanelContent(overlay, { wallet: false });
   this.setPanelContentHeight(panel, 300);
 
   var title = new eui.Label();
@@ -25496,6 +26901,8 @@ Game.prototype.resetRunState = function() {
 };
 
 Game.prototype.doRebirth = function(gemsGain) {
+  // R183：转生会改「星级」判定条件（转生次数），标记一次重算。
+  this._titleStarsDirty = true;
   var plan = this.getRebirthPlan();
   if (!plan.canRebirth) {
     this.showToast(plan.reason);
@@ -25625,7 +27032,9 @@ Game.prototype.openCheckin = function(auto) {
   var todaySpec = CHECKIN_REWARDS[Math.min(day, CHECKIN_REWARDS.length - 1)];
 
   var overlay = this.createPanelOverlay();
-  var panel = this.addPanelContent(overlay);
+  // R195：签到页不显示金币/钻石 —— 号主口径「签到、今日、设置里不要显示」。
+  // 这三页要么是纯领取、要么是纯开关，没有消费入口，多一条余额只是干扰。
+  var panel = this.addPanelContent(overlay, { wallet: false });
   this.setPanelContentHeight(panel, 366);
 
   // R49：标题与转盘 / 宝库同构 —— 纯文字 + 白色线性图标，不再用彩色 emoji。
@@ -25633,9 +27042,7 @@ Game.prototype.openCheckin = function(auto) {
   title.text = '每日签到'; title.size = 20; title.textColor = THEME.textMain;
   title.horizontalCenter = 0; title.top = 14;
   panel.addChild(title);
-  var titleIcon = new eui.Image();
-  this.fitImageToBox(titleIcon, UI_ASSETS.hudCheckin, 30, 30, Math.floor(panel.width / 2) - 78, 10);
-  panel.addChild(titleIcon);
+  // R195：标题栏去图标（同上）。
 
   // R19 滚动容器接线逐字保留：改高度会跨模块返工，且 R38/R46 的 dock 余量同源。
   var list = this.createPanelScrollContent(panel, panel._headerH, 10);
@@ -25827,8 +27234,8 @@ Game.prototype.getFirstRunRoadmap = function() {
     '① 挂机自动推波次，金币优先升主角（Lv.' + lv + '）。',
     '② 每 10 波一只 BOSS，卡住就招队友 / 换装备。'
   ];
-  if (wave >= 20) lines.push('③ 去「好友榜」看今天还能追多少波。');
-  else lines.push('③ 推到第 20 波后，去「好友榜」比一比。');
+  if (wave >= 20) lines.push('③ 去「成就」看今天还能追多少波。');
+  else lines.push('③ 推到第 20 波后，去「成就」翻里程碑。');
   if (lv >= 10) lines.push('④ 「图鉴 / 宝库」的星盘每天有 3 次免费。');
   if (lv >= 25) lines.push('⑤ 转生拿钻石，长线拉开波次差距。');
   return lines;
@@ -25838,39 +27245,29 @@ Game.prototype.getFirstRunRoadmap = function() {
 // 变成玩家本人在设置页一眼能读到的事实。每一项都只读环境能力与真实缓存，
 // 拿不到就写「未取到 / 不可用」，绝不编名次、绝不替 mp 后台代签。
 Game.prototype.getDeviceChecklist = function() {
-  var wxEnv = false, friendApi = false, openData = false;
-  try {
-    wxEnv = (typeof wx !== 'undefined' && !!wx);
-    friendApi = !!(wxEnv && wx.getFriendCloudStorage);
-    openData = !!(wxEnv && wx.getOpenDataContext);
-  } catch (e) { wxEnv = false; }
-  var c = this._friendRankCache || { state: 'idle', scores: [] };
-  var friendLine = (c.state === 'ok' && c.scores && c.scores.length)
-    ? ('好友分数：' + c.scores.length + ' 条（本次真实拉取）')
-    : '好友分数：未取到 / 未授权';
+  var wxEnv = false;
+  try { wxEnv = (typeof wx !== 'undefined' && !!wx); } catch (e) { wxEnv = false; }
   var adId = '';
   try { adId = this.getRewardAdUnitId('offline'); } catch (eAd) {}
   var gain = 0;
   try { gain = this.getDailyWaveGain(); } catch (eGain) {}
   return [
     '运行环境：' + (wxEnv ? '微信小游戏' : 'H5 / 浏览器'),
-    '好友榜接口：' + (friendApi ? '可用' : '不可用'),
-    friendLine,
     '今日推进：+' + gain + ' 波 · 每天 0 点归零',
     '激励视频广告位：' + (adId ? '已注入' : '未注入'),
-    '开放数据域：' + (openData ? '可用' : '不可用'),
-    '云端写入：本次会话 ' + (this._wxCloudWriteCount || 0) + ' 次',
-    '流量主 / 隐私协议 / 类目：需本人核对'
+    '数据通道：全部本机（不联网、不上传）',
+    '流量主 / 类目：需本人核对'
   ];
 };
 
 Game.prototype.openDailyTasks = function() {
   this.resetDailyTasks();
   var overlay = this.createPanelOverlay();
-  var panel = this.addPanelContent(overlay);
+  // R195：今日任务页不显示金币/钻石（纯领取，无消费入口）。
+  var panel = this.addPanelContent(overlay, { wallet: false });
 
   var title = new eui.Label();
-  title.text = '📋 今日'; title.size = 20; title.textColor = 0xffffff;
+  title.text = '今日'; title.size = 20; title.textColor = 0xffffff;
   title.horizontalCenter = 0; title.top = 14;
   panel.addChild(title);
 
@@ -26169,14 +27566,15 @@ Game.prototype.getPlayDayIndex = function() {
 
 Game.prototype.getCalendarItems = function() {
   var day = this.getPlayDayIndex();
-  var wave = Number(this.maxWaveReached) || 0;
+  var wave = Number(this.maxWaveReached) || 0;   // 放行判定：历史最高（永不回收）
+  var cur = Math.max(1, Number(this.wave) || 1); // 倒计时：本轮当前波（R201 口径同 getCalendarLock）
   var out = [];
   for (var i = 0; i < LONG_TERM_CALENDAR.length; i++) {
     var u = LONG_TERM_CALENDAR[i];
     var waveOk = wave >= (u.wave || 0);
     var rebOk = (Number(this.rebirthCount) || 0) >= (u.reb || 0);
     out.push({ u: u, unlocked: waveOk && rebOk, waveOk: waveOk, rebOk: rebOk,
-      waveLeft: Math.max(0, (u.wave || 0) - wave), daysLeft: Math.max(0, u.day - day) });
+      waveLeft: Math.max(0, (u.wave || 0) - cur), daysLeft: Math.max(0, u.day - day) });
   }
   return out;
 };
@@ -26227,12 +27625,20 @@ Game.prototype.getCalendarLock = function(id, owned) {
   if (!this.isCalendarGateOn()) return null;
   var u = this.getCalendarUnit(id);
   if (!u) return null;
-  var wave = Number(this.maxWaveReached) || 0;
+  // 放行看**历史最高波**（R170：解锁永不回收，转生不倒退）；
+  // 但「还差 N 波」必须按**本轮当前波**算 —— 号主 2026-12-08 现场：
+  // 转生前最高 140、转生后打到 122，门槛 150，旧实现按 140 算显示「还差 10 波」，
+  // 而玩家实际还要再打 28 波（122→150）才够。数字比真实所需小一半，就是本条 bug。
+  // 放行条件本身不变（max ≥ 门槛），所以「数字变准」不会让门槛变松：
+  // 本轮打到 150 时 max 自然 ≥ 150，两边同一时刻放行。
+  var best = Number(this.maxWaveReached) || 0;
+  var cur = Math.max(1, Number(this.wave) || 1);
   var reb = Number(this.rebirthCount) || 0;
   var needWave = Number(u.wave) || 0;
   var needReb = Number(u.reb) || 0;
-  if (wave >= needWave && reb >= needReb) return null;
-  return { id: id, wave: needWave, reb: needReb, waveLeft: Math.max(0, needWave - wave), label: u.label };
+  if (best >= needWave && reb >= needReb) return null;
+  return { id: id, wave: needWave, reb: needReb, waveLeft: Math.max(0, needWave - cur),
+    bestWave: best, curWave: cur, label: u.label };
 };
 
 Game.prototype.getCalendarLockText = function(lock) {
@@ -26334,7 +27740,8 @@ Game.prototype.openLongTermPanel = function() {
   for (var si = 0; si < CALENDAR_SUPPORT_IDS.length; si++) {
     if (!this.getCalendarLock(CALENDAR_SUPPORT_IDS[si], false)) buyableSup++;
   }
-  gateSub.text = '当前波次能买：职业 ' + buyableJobs + '/6 · 队友 ' + buyableSup + '/8' + (gateOn ? '' : '（开关关着，数字仅供参考）');
+  // R186：原串 est≈349px，盒宽只有 221 —— 右侧还压着「关闭闸门」按钮。压成两截，去掉括注。
+  gateSub.text = '当前可买：职业 ' + buyableJobs + '/6 · 队友 ' + buyableSup + '/8';
   gateSub.size = 12; gateSub.textColor = 0x9aa6c7;
   gateSub.x = 10; gateSub.y = 24; gateSub.width = listW - 130;
   list.addChild(gateSub);
@@ -26407,118 +27814,339 @@ Game.prototype.openLongTermPanel = function() {
   list.height = y + 4;
 };
 
-Game.prototype.openAchievements = function() {
-  var overlay = this.createPanelOverlay();
-  var panel = this.addPanelContent(overlay);
-  this.setPanelContentHeight(panel, Math.min(500, (overlay.height || 667) - 74));
+// R181：旧的「成就」徽章面板并入统一的「成就」页（见 openPersonalRecords），
+// 这里只留别名 —— 键盘 G、战报里的 🏆 按钮、以及任何老调用点都落到同一页，
+// 玩家不会再看到两个都叫「成就」的界面。
+Game.prototype.openAchievements = function() { this.openPersonalRecords(); };
 
-  // R49：与签到 / 转盘统一 —— 去 emoji 标题，换白色线性图标。
-  var title = new eui.Label();
-  title.text = '成就';
-  title.size = 20; title.textColor = THEME.textMain;
-  title.horizontalCenter = 0; title.top = 14;
-  panel.addChild(title);
-  var achTitleIcon = new eui.Image();
-  this.fitImageToBox(achTitleIcon, MODULE_ICON_ASSETS.spinJackpot, 30, 30, Math.floor(panel.width / 2) - 58, 10);
-  panel.addChild(achTitleIcon);
+// ==================== R183：称号系统（100 级） ====================
+// 号主口径：「21 个等级不够，起码要 100 个；不然他玩很长时间，等级都拉不开。」
+// 设计：1-100 级覆盖 1 → 50,000 波（5 万是当前终点，以后真的打到顶了再往上延）。
+// 阈值曲线：前 15 级手工定档（1/3/6/10/15/22/30/40/52/66/82/100/120/145/175，
+// 新手期几分钟升一级），16-100 级约 7% 几何增长，第 100 级正好 50,000 波。
+// **称号与星级全部由本机存档推导，不新增任何存档字段** —— 老档不受影响、不需要迁移。
+var TITLE_TIER_NAMES = [
+  '初入', '见习', '巡林', '守夜', '星灯', '糖霜', '糖果', '月辉', '星屑', '极光',
+  '星桥', '银河', '苍穹', '星海', '曜日', '天穹', '星冠', '永夜', '星河', '至尊'
+];
 
-  var metricGap = 8;
-  var metricW = Math.floor((panel._contentW - metricGap) / 2);
-  var completePct = ACHIEVEMENTS.length ? Math.floor(this.achievements.length / ACHIEVEMENTS.length * 100) : 0;
-  this.addPageMetricCard(panel, panel._contentX, 58, metricW, 44, '完成数量', this.achievements.length + '/' + ACHIEVEMENTS.length, THEME.textGold);
-  this.addPageMetricCard(panel, panel._contentX + metricW + metricGap, 58, metricW, 44, '完成率', completePct + '%', THEME.mint);
-  this.addPageMetricCard(panel, panel._contentX, 110, metricW, 44, '最高波次', '第' + this.maxWaveReached + '波', THEME.sky);
-  this.addPageMetricCard(panel, panel._contentX + metricW + metricGap, 110, metricW, 44, '击败首领', this.fmt(this.stats ? this.stats.bossKills : 0), THEME.danger);
+// 20 个段位归 7 组色，玩家一眼看出自己在哪一层。
+var TITLE_TIER_COLORS = [
+  0x9a93bb, 0x9a93bb, 0x9a93bb, 0x9a93bb,   // 初入 / 见习 / 巡林 / 守夜 —— 灰
+  0x7be8b7, 0x7be8b7, 0x7be8b7, 0x7be8b7,   // 星灯 / 糖霜 / 糖果 / 月辉 —— 绿
+  0x5fa8ff, 0x5fa8ff, 0x5fa8ff,             // 星屑 / 极光 / 星桥 —— 蓝
+  0xc7a7ff, 0xc7a7ff, 0xc7a7ff,             // 银河 / 苍穹 / 星海 —— 紫
+  0xf5a623, 0xf5a623, 0xf5a623,             // 曜日 / 天穹 / 星冠 —— 橙
+  0xffd166, 0xffd166, 0xffd166              // 永夜 / 星河 / 至尊 —— 金
+];
 
-  // F4：成就是「达成即自动发放」，不是待领取奖励；同时给出下一个可追的目标。
-  var nextTarget = null;
-  for (var ni = 0; ni < ACHIEVEMENTS.length; ni++) {
-    if (this.achievements.indexOf(ACHIEVEMENTS[ni].id) < 0) { nextTarget = ACHIEVEMENTS[ni]; break; }
+// 100 级阶梯：每 5 级一个段位，每级一个独立名字。
+var TITLE_LEVELS = [
+{ lv: 1, wave: 1, tier: 0, name: '初入此地' },
+  { lv: 2, wave: 3, tier: 0, name: '村口新人' },
+  { lv: 3, wave: 6, tier: 0, name: '试炼学徒' },
+  { lv: 4, wave: 10, tier: 0, name: '门前守夜' },
+  { lv: 5, wave: 15, tier: 0, name: '小小守卫' },
+  { lv: 6, wave: 22, tier: 1, name: '见习守卫' },
+  { lv: 7, wave: 30, tier: 1, name: '见习哨兵' },
+  { lv: 8, wave: 40, tier: 1, name: '见习巡夜' },
+  { lv: 9, wave: 52, tier: 1, name: '见习执灯' },
+  { lv: 10, wave: 66, tier: 1, name: '见习队长' },
+  { lv: 11, wave: 82, tier: 2, name: '巡林新丁' },
+  { lv: 12, wave: 100, tier: 2, name: '巡林行者' },
+  { lv: 13, wave: 120, tier: 2, name: '巡林哨长' },
+  { lv: 14, wave: 145, tier: 2, name: '巡林卫率' },
+  { lv: 15, wave: 175, tier: 2, name: '巡林统领' },
+  { lv: 16, wave: 187, tier: 3, name: '守夜学徒' },
+  { lv: 17, wave: 200, tier: 3, name: '守夜哨卫' },
+  { lv: 18, wave: 214, tier: 3, name: '守夜巡长' },
+  { lv: 19, wave: 229, tier: 3, name: '守夜督卫' },
+  { lv: 20, wave: 245, tier: 3, name: '守夜统领' },
+  { lv: 21, wave: 262, tier: 4, name: '星灯行者' },
+  { lv: 22, wave: 280, tier: 4, name: '星灯点灯人' },
+  { lv: 23, wave: 299, tier: 4, name: '星灯引路者' },
+  { lv: 24, wave: 320, tier: 4, name: '星灯守灯人' },
+  { lv: 25, wave: 342, tier: 4, name: '星灯大执灯' },
+  { lv: 26, wave: 366, tier: 5, name: '糖霜卫士' },
+  { lv: 27, wave: 391, tier: 5, name: '糖霜哨卫' },
+  { lv: 28, wave: 418, tier: 5, name: '糖霜巡守' },
+  { lv: 29, wave: 447, tier: 5, name: '糖霜守将' },
+  { lv: 30, wave: 478, tier: 5, name: '糖霜统领' },
+  { lv: 31, wave: 511, tier: 6, name: '糖果小领主' },
+  { lv: 32, wave: 546, tier: 6, name: '糖果执事' },
+  { lv: 33, wave: 584, tier: 6, name: '糖果总管' },
+  { lv: 34, wave: 624, tier: 6, name: '糖果大领主' },
+  { lv: 35, wave: 667, tier: 6, name: '糖果王领' },
+  { lv: 36, wave: 713, tier: 7, name: '月辉校尉' },
+  { lv: 37, wave: 762, tier: 7, name: '月辉都尉' },
+  { lv: 38, wave: 814, tier: 7, name: '月辉中郎' },
+  { lv: 39, wave: 870, tier: 7, name: '月辉将校' },
+  { lv: 40, wave: 930, tier: 7, name: '月辉统领' },
+  { lv: 41, wave: 994, tier: 8, name: '星屑骑士' },
+  { lv: 42, wave: 1062, tier: 8, name: '星屑游侠' },
+  { lv: 43, wave: 1135, tier: 8, name: '星屑重骑' },
+  { lv: 44, wave: 1213, tier: 8, name: '星屑骑士长' },
+  { lv: 45, wave: 1296, tier: 8, name: '星屑大骑士' },
+  { lv: 46, wave: 1385, tier: 9, name: '极光守将' },
+  { lv: 47, wave: 1480, tier: 9, name: '极光镇守' },
+  { lv: 48, wave: 1582, tier: 9, name: '极光都护' },
+  { lv: 49, wave: 1691, tier: 9, name: '极光将军' },
+  { lv: 50, wave: 1807, tier: 9, name: '极光大都护' },
+  { lv: 51, wave: 1931, tier: 10, name: '星桥镇守' },
+  { lv: 52, wave: 2064, tier: 10, name: '星桥守备' },
+  { lv: 53, wave: 2206, tier: 10, name: '星桥都统' },
+  { lv: 54, wave: 2358, tier: 10, name: '星桥将军' },
+  { lv: 55, wave: 2520, tier: 10, name: '星桥镇国' },
+  { lv: 56, wave: 2693, tier: 11, name: '银河北将' },
+  { lv: 57, wave: 2878, tier: 11, name: '银河骠骑' },
+  { lv: 58, wave: 3076, tier: 11, name: '银河车骑' },
+  { lv: 59, wave: 3288, tier: 11, name: '银河卫将' },
+  { lv: 60, wave: 3514, tier: 11, name: '银河上将军' },
+  { lv: 61, wave: 3756, tier: 12, name: '苍穹提督' },
+  { lv: 62, wave: 4014, tier: 12, name: '苍穹都督' },
+  { lv: 63, wave: 4290, tier: 12, name: '苍穹大都督' },
+  { lv: 64, wave: 4585, tier: 12, name: '苍穹元帅' },
+  { lv: 65, wave: 4900, tier: 12, name: '苍穹大元帅' },
+  { lv: 66, wave: 5237, tier: 13, name: '星海男爵' },
+  { lv: 67, wave: 5597, tier: 13, name: '星海子爵' },
+  { lv: 68, wave: 5982, tier: 13, name: '星海伯爵' },
+  { lv: 69, wave: 6394, tier: 13, name: '星海侯爵' },
+  { lv: 70, wave: 6834, tier: 13, name: '星海公爵' },
+  { lv: 71, wave: 7304, tier: 14, name: '曜日公爵' },
+  { lv: 72, wave: 7806, tier: 14, name: '曜日大公' },
+  { lv: 73, wave: 8343, tier: 14, name: '曜日亲王' },
+  { lv: 74, wave: 8917, tier: 14, name: '曜日摄政' },
+  { lv: 75, wave: 9530, tier: 14, name: '曜日君王' },
+  { lv: 76, wave: 10186, tier: 15, name: '天穹王者' },
+  { lv: 77, wave: 10887, tier: 15, name: '天穹霸主' },
+  { lv: 78, wave: 11636, tier: 15, name: '天穹人皇' },
+  { lv: 79, wave: 12436, tier: 15, name: '天穹帝君' },
+  { lv: 80, wave: 13292, tier: 15, name: '天穹大帝' },
+  { lv: 81, wave: 14206, tier: 16, name: '星冠之主' },
+  { lv: 82, wave: 15183, tier: 16, name: '星冠守护' },
+  { lv: 83, wave: 16227, tier: 16, name: '星冠裁决' },
+  { lv: 84, wave: 17343, tier: 16, name: '星冠执掌' },
+  { lv: 85, wave: 18536, tier: 16, name: '星冠共主' },
+  { lv: 86, wave: 19811, tier: 17, name: '永夜君临' },
+  { lv: 87, wave: 21174, tier: 17, name: '永夜守望' },
+  { lv: 88, wave: 22631, tier: 17, name: '永夜裁决' },
+  { lv: 89, wave: 24188, tier: 17, name: '永夜执掌' },
+  { lv: 90, wave: 25852, tier: 17, name: '永夜帝座' },
+  { lv: 91, wave: 27630, tier: 18, name: '星河主宰' },
+  { lv: 92, wave: 29531, tier: 18, name: '星河支配' },
+  { lv: 93, wave: 31563, tier: 18, name: '星河统御' },
+  { lv: 94, wave: 33734, tier: 18, name: '星河天命' },
+  { lv: 95, wave: 36055, tier: 18, name: '星河永续' },
+  { lv: 96, wave: 38535, tier: 19, name: '星海至尊' },
+  { lv: 97, wave: 41186, tier: 19, name: '星海唯一' },
+  { lv: 98, wave: 44019, tier: 19, name: '星辰化身' },
+  { lv: 99, wave: 47047, tier: 19, name: '星夜永恒' },
+  { lv: 100, wave: 50000, tier: 19, name: '星海之巅' }
+];
+
+// 当前等级下标（0-based）。脏存档钳制：负波次按 0 算，超上限按最高级算。
+Game.prototype.getTitleIndex = function () {
+  var w = this.getRecordWave();
+  var idx = 0;
+  for (var i = 0; i < TITLE_LEVELS.length; i++) {
+    if (w >= TITLE_LEVELS[i].wave) idx = i;
+    else break;
   }
-  var achHint = new eui.Label();
-  // R174：原来把「规则说明 + 下一个目标」拼成一行且不开折行 —— 实测最长一条真实宽 392px，
-  // 而面板内容宽只有 352px，墨迹右线越出面板 16px。开折行又会折成两行撞到 y=186 的列表。
-  // 这里把两句话拆成两个标签：上面一句是恒定规则（永不超宽），下面一行专门写下一个目标。
-  achHint.text = nextTarget
-    ? '达成即自动发放金币与材料，无需领取'
-    : '全部成就已达成，奖励均已自动发放';
-  achHint.size = 12; achHint.textColor = THEME.textDim;
-  // y=164 是 R2 断言钉死的值（必须让开上面的指标卡），保持不动。
-  achHint.x = panel._contentX; achHint.y = 164;
-  achHint.width = panel._contentW; achHint.height = 14;
-  panel.addChild(achHint);
-  if (nextTarget) {
-    var achNext = new eui.Label();
-    achNext.text = '下一个：' + nextTarget.name + '（+' + this.fmt(this.getRewardGold(nextTarget)) + '金）';
-    achNext.size = 12; achNext.textColor = THEME.textGold;
-    achNext.x = panel._contentX; achNext.y = 178;
-    achNext.width = panel._contentW; achNext.height = 14;
-    panel.addChild(achNext);
-  }
-
-  // R174：列表原来从 186 起，而新增的「下一个」行在 y=178（墨迹到 192）——
-  // 实测压到列表首行 7px。下移到 200，留 8px 气口。
-  var list = this.createPanelScrollContent(panel, 200, 14);
-  var listW = panel._contentW;
-  var y = 0;
-  for (var i = 0; i < ACHIEVEMENTS.length; i++) {
-    var a = ACHIEVEMENTS[i];
-    var completed = this.achievements.indexOf(a.id) >= 0;
-
-    var rowBg = new eui.Rect();
-    rowBg.width = listW; rowBg.height = 44; rowBg.fillColor = 0x1a153f;
-    rowBg.ellipseWidth = 8; rowBg.ellipseHeight = 8;
-    rowBg.x = 0; rowBg.y = y;
-    rowBg.alpha = completed ? 1 : 0.5;
-    list.addChild(rowBg);
-
-    // R49：原来 14 行左侧全是空白灰方块 —— ACHIEVEMENTS.icon 定义了却从未渲染。
-    // 填上图标文字并让完成态亮起来，与升级面板「技能主色底 + 自己的图案」同构。
-    var iconBg = new eui.Rect();
-    iconBg.width = 32; iconBg.height = 32; iconBg.ellipseWidth = 12; iconBg.ellipseHeight = 12;
-    iconBg.fillColor = completed ? THEME.warn : THEME.textMute;
-    iconBg.strokeColor = completed ? THEME.accent : THEME.strokeSoft;
-    iconBg.strokeWeight = 1; iconBg.strokeAlpha = completed ? 0.8 : 0.5;
-    iconBg.x = 8; iconBg.y = y + 6;
-    list.addChild(iconBg);
-    var achIconLb = new eui.Label();
-    achIconLb.text = a.icon; achIconLb.size = 16;
-    achIconLb.width = 32; achIconLb.height = 32;
-    achIconLb.x = 8; achIconLb.y = y + 6;
-    achIconLb.textAlign = 'center'; achIconLb.verticalAlign = 'middle';
-    achIconLb.alpha = completed ? 1 : 0.55;
-    list.addChild(achIconLb);
-
-    var nameLb = new eui.Label();
-    nameLb.text = a.name; nameLb.size = 12; nameLb.textColor = completed ? 0xffffff : 0x888888;
-    nameLb.x = 50; nameLb.y = y + 6;
-    nameLb.width = listW - 126;
-    list.addChild(nameLb);
-
-    var descLb = new eui.Label();
-    descLb.text = a.desc; descLb.size = 12; descLb.textColor = 0x888888;
-    descLb.x = 50; descLb.y = y + 24;
-    descLb.width = listW - 126;
-    list.addChild(descLb);
-
-    var rewardLb = new eui.Label();
-    rewardLb.text = (completed ? '✓ 已发 +' : '待达成 +') +
-      this.fmt(this.getRewardGold(a)) + '金';
-    rewardLb.size = 12; rewardLb.textColor = completed ? THEME.textGold : THEME.textFaint;
-    rewardLb.x = listW - 98; rewardLb.y = y + 10;
-    rewardLb.width = 88; rewardLb.textAlign = 'right';
-    list.addChild(rewardLb);
-    var achMatLb = new eui.Label();
-    achMatLb.text = this.getRewardMaterialsText(a);
-    achMatLb.size = 12; achMatLb.textColor = completed ? THEME.mint : THEME.textFaint;
-    achMatLb.x = listW - 98; achMatLb.y = y + 26;
-    achMatLb.width = 88; achMatLb.textAlign = 'right';
-    list.addChild(achMatLb);
-
-    y += 50;
-  }
-  list.height = y + 4;
+  return idx;
 };
+
+// 称号 + 进度，面板与分享共用一份口径。
+Game.prototype.getTitleInfo = function () {
+  var idx = this.getTitleIndex();
+  var cur = TITLE_LEVELS[idx];
+  var next = TITLE_LEVELS[idx + 1] || null;
+  var w = this.getRecordWave();
+  var pct = 100;
+  if (next) {
+    var span = Math.max(1, next.wave - cur.wave);
+    pct = Math.max(0, Math.min(99, Math.floor((w - cur.wave) / span * 100)));
+  }
+  return {
+    level: cur.lv,
+    name: cur.name,
+    tier: cur.tier,
+    tierName: TITLE_TIER_NAMES[cur.tier] || '',
+    color: TITLE_TIER_COLORS[cur.tier] || 0xffd166,
+    wave: cur.wave,
+    total: TITLE_LEVELS.length,
+    nextName: next ? next.name : '',
+    nextWave: next ? next.wave : 0,
+    remain: next ? Math.max(0, next.wave - w) : 0,
+    pct: pct,
+    isMax: !next,
+    stars: this.getTitleStars()
+  };
+};
+
+// 星级：称号看波次，星级看**养成深度** —— 让「低波次但转生多」的玩家不吃亏。
+//   1 星 = 拿到称号就有
+//   2 星 = 转生 ≥ 5
+//   3 星 = 转生 ≥ 15 且徽章 ≥ 10
+//   4 星 = 转生 ≥ 30 且徽章 ≥ 15 且图鉴全收
+//   5 星 = 上述全部 且成就总达成 ≥ 90%
+Game.prototype.getTitleStars = function () {
+  var rebirths = parseInt(this.rebirthCount || 0, 10) || 0;
+  var badges = (this.achievements && this.achievements.length) || 0;
+  var codex = this.monsterCodex ? Object.keys(this.monsterCodex).length : 0;
+  var codexTotal = this.getCodexTotal();
+  var sum = this.getAchievementGroupSummary();
+  var allDone = sum.done >= Math.max(1, Math.ceil(sum.total * 0.9));
+  var stars = 1;
+  if (rebirths >= 5) stars = 2;
+  if (rebirths >= 15 && badges >= 10) stars = 3;
+  if (rebirths >= 30 && badges >= 15 && codex >= codexTotal) stars = 4;
+  if (stars === 4 && allDone) stars = 5;
+  return stars;
+};
+
+Game.prototype.getStarText = function (n) {
+  var s = '';
+  for (var i = 0; i < 5; i++) s += (i < n ? '★' : '☆');
+  return s;
+};
+
+// 图鉴总数（与分享文案同一口径）。
+Game.prototype.getCodexTotal = function () {
+  return MONSTER_TYPES.length + HIDDEN_MONSTER_TYPES.length + BOSS_TYPES.length + EXPANSION_MONSTER_TYPES.length;
+};
+
+// 成就总账：给档案页的「成就汇总」用，也给星级判定用。
+// 返回 { groups: [{ label, done, total }], done, total }
+Game.prototype.getAchievementGroupSummary = function () {
+  var groups = [];
+  var best = this.getRecordWave();
+  var waveDone = 0;
+  for (var i = 0; i < RECORD_WAVE_STEPS.length; i++) if (best >= RECORD_WAVE_STEPS[i]) waveDone++;
+  groups.push({ label: '冲关', done: waveDone, total: RECORD_WAVE_STEPS.length });
+
+  for (var g = 0; g < RECORD_TASK_GROUPS.length; g++) {
+    var grp = RECORD_TASK_GROUPS[g];
+    var items = grp[1];
+    var d = 0;
+    for (var k = 0; k < items.length; k++) {
+      var have = parseInt(items[k].get(this), 10) || 0;
+      if (have >= items[k].need) d++;
+    }
+    // 组名形如「⚔️ 战斗」，取最后一个空格之后的部分当短标签。
+    var parts = String(grp[0]).split(' ');
+    groups.push({ label: parts[parts.length - 1], done: d, total: items.length });
+  }
+  groups.push({ label: '徽章', done: this.achievements.length, total: ACHIEVEMENTS.length });
+
+  var done = 0, total = 0;
+  for (var j = 0; j < groups.length; j++) { done += groups[j].done; total += groups[j].total; }
+  return { groups: groups, done: done, total: total };
+};
+
+// 主界面称号小字：随波次变化刷新。构建期与升级时都会调。
+Game.prototype.refreshTitleLabel = function () {
+  if (!this._titleLb) return;
+  var info = this.getTitleInfo();
+  var text = info.name + (info.stars >= 4 ? ' ' + this.getStarText(info.stars) : '');
+  if (this._titleLb.text !== text) this._titleLb.text = text;
+  this._titleLb.textColor = info.color;
+};
+
+// 称号升级检测。挂在 updateUI 里（幂等 + 便宜：100 次比较）。
+// 反馈分三档，避免 100 级把屏幕刷满：
+//   · 同级内换序号 → 只用一条普通 toast（不挡战斗）
+//   · 跨段位（每 5 级） → 屏幕中央横披
+//   · 星级提升 → 横披副行写清楚「★★★ → ★★★★」
+Game.prototype.syncTitleLevel = function () {
+  var idx = this.getTitleIndex();
+  if (this._titleIdx === undefined) {
+    // 首次（含读档）：只记基线，不播报 —— 否则每次冷启动都会重播一遍晋升。
+    this._titleIdx = idx;
+    this._titleStars = this.getTitleStars();
+    return;
+  }
+  var levelUp = idx !== this._titleIdx;
+  // 星级只在「升级」或「被标记要重算」（转生 / 拿徽章）时才重算，避免 updateUI 每次都算。
+  if (!levelUp && this._titleStarsDirty !== true) return;
+
+  var oldIdx = this._titleIdx;
+  var oldStars = this._titleStars || 1;
+  var stars = this.getTitleStars();
+  this._titleStarsDirty = false;
+  var starUp = stars > oldStars;
+  if (!levelUp && !starUp) { this._titleStars = stars; return; }
+
+  this._titleIdx = idx;
+  this._titleStars = stars;
+  try { this.refreshTitleLabel(); } catch (eLb) {}
+
+  var cur = TITLE_LEVELS[idx];
+  var tierChanged = levelUp && (TITLE_LEVELS[oldIdx].tier !== cur.tier);
+  if (tierChanged || starUp) {
+    var sub = '称号等级 ' + cur.lv + ' / ' + TITLE_LEVELS.length;
+    if (starUp) sub += '   ' + this.getStarText(oldStars) + ' → ' + this.getStarText(stars);
+    this.showTitleBanner('段位晋升 · ' + cur.name, sub, TITLE_TIER_COLORS[cur.tier]);
+  } else {
+    try { this.showToast('称号晋升 · ' + cur.name); } catch (eToast) {}
+  }
+};
+
+// 中央横披：复用 BOSS 击破那套「大字 + 副行」的写法，但不压暗全屏（
+// 称号会在挂机中途出现，压暗会打断战斗观感）。
+Game.prototype.showTitleBanner = function (mainText, subText, tint) {
+  try {
+    if (typeof egret === 'undefined' || !egret.Tween) return;
+    var stageW = (this.main && this.main.stage && this.main.stage.stageWidth) || 375;
+    var stageH = (this.main && this.main.stage && this.main.stage.stageHeight) || 667;
+    var host = (this.main && this.main.stage) ? this.main.stage : this.main;
+    if (!host) return;
+
+    var banner = new eui.Group();
+    banner.name = 'titleBanner';
+    banner.width = stageW; banner.height = 72;
+    banner.x = 0; banner.y = Math.round(stageH * 0.30);
+    banner.touchEnabled = false; banner.touchChildren = false;
+
+    var big = new eui.Label();
+    big.name = 'titleBannerMain';
+    big.text = String(mainText);
+    big.size = 20; big.bold = true;
+    big.textColor = tint || 0xffd166;
+    big.strokeColor = 0x0a0618; big.stroke = 3;
+    big.width = stageW; big.height = 34; big.textAlign = 'center';
+    big.y = 4;
+    banner.addChild(big);
+
+    var sub = new eui.Label();
+    sub.name = 'titleBannerSub';
+    sub.text = String(subText || '');
+    sub.size = 12; sub.bold = true; sub.textColor = 0xffffff;
+    sub.strokeColor = 0x0a0618; sub.stroke = 2;
+    sub.width = stageW; sub.height = 18; sub.textAlign = 'center';
+    sub.y = 42;
+    banner.addChild(sub);
+
+    banner.alpha = 0;
+    banner.scaleY = 0.85;
+    host.addChild(banner);
+    try { host.setChildIndex(banner, host.numChildren - 1); } catch (eIdx) {}
+
+    var removed = false;
+    var removeBanner = function () {
+      if (removed) return;
+      removed = true;
+      try { egret.Tween.removeTweens(banner); } catch (e) {}
+      if (banner.parent) banner.parent.removeChild(banner);
+    };
+    egret.Tween.get(banner)
+      .to({ alpha: 1, scaleY: 1 }, 200, egret.Ease.backOut)
+      .wait(1100)
+      .to({ alpha: 0, y: banner.y - 16 }, 260, egret.Ease.quadIn)
+      .call(removeBanner);
+    this.safeTimeout('title-banner', removeBanner, 1900);
+  } catch (e) {}
+};
+
 
 // ==================== 图鉴系统（怪物图鉴） ====================
 
@@ -26581,11 +28209,8 @@ Game.prototype.openMonsterCodex = function() {
   title.text = '图鉴收藏';
   title.size = 20; title.textColor = THEME.accentSoft; title.bold = true;
   title.horizontalCenter = 0; title.top = 14;
+  // R195：标题栏去图标（号主反馈「图鉴打开顶部也有图标」）—— 原来这里挂的是 CODEX 书本图标。
   panel.addChild(title);
-
-  var titleIcon = new eui.Image();
-  this.fitImageToBox(titleIcon, CODEX_ICON_ASSETS.book, 28, 28, Math.floor(panel.width / 2) - 74, 10);
-  panel.addChild(titleIcon);
 
   var metricGap = 8;
   var metricW = Math.floor((panel._contentW - metricGap) / 2);
@@ -26809,7 +28434,8 @@ Game.prototype.openMonsterCodex = function() {
 // 额度用尽同样直接移除入口。广告位 ID 由构建脚本 WX_AD_UNIT_ID 注入
 // window.DMAX_OFFLINE_AD_UNIT_ID；可选 window.DMAX_AD_UNIT_MAP[kind] 让以后分点位配不同 ID
 // 时不必改本文件。offline 沿用历史行为：不参与每日额度，H5 直接发放。
-var REWARD_AD_LIMITS = { offline: 99, spin: 3, revive: 3, gold: 3 };
+// R208：autotime = 「冷却中看广告 +5 分钟」那个点位（号主「切入广告就直接弹，直接增加多少多少时间」）。
+var REWARD_AD_LIMITS = { offline: 99, spin: 3, revive: 3, gold: 3, autotime: 5 };
 var REWARD_AD_DAILY_KEY = 'gujiyouxi_egret_ad_daily';
 
 Game.prototype.getRewardAdUnitId = function(kind) {
@@ -26841,7 +28467,7 @@ Game.prototype.readAdDaily = function() {
     }
   } catch (e) { data = null; }
   if (!data || typeof data !== 'object') data = this._adDailyFallback || {};
-  if (data.date !== today) data = { date: today, offline: 0, spin: 0, revive: 0, gold: 0 };
+  if (data.date !== today) data = { date: today, offline: 0, spin: 0, revive: 0, gold: 0, autotime: 0 };
   // 只信 0..limit 的整数；手改 localStorage / 坏数据不能变成无限次。
   for (var k in REWARD_AD_LIMITS) {
     var n = Number(data[k]);
@@ -27097,7 +28723,7 @@ Game.prototype.checkOfflineReward = function() {
       var offAnchor = self.getOfflineAnchorWave();
       var offMode = nightMode ? '守夜' : '离线';
       t4.text = offMode + ' · 按第 ' + offAnchor + ' 波产出折算 × ' + seconds + 's' +
-        (capped ? '（已达上限）' : '');
+        ' · 防御攻击 1 秒 1 刀' + (capped ? '（已达上限）' : '');
       t4.size = 12; t4.textColor = 0x666666;
       t4.horizontalCenter = 0; t4.top = 140;
       panel.addChild(t4);
@@ -27928,124 +29554,13 @@ Game.prototype.applyAudioVolume = function() {
   return true;
 };
 
-// R126 合规代码侧：号主明确「初期还开不了流量主」，本轮不接任何广告位；
-// 但好友榜使用 wx.authorize('scope.WxFriendInteraction') 与微信朋友关系数据，
-// 玩家必须能查到平台《用户隐私保护指引》。两端共用，避免只在 H5 生效的漏包。
+// R180 合规代码侧：号主决定走单机 —— 不接广告位、不联网、不读取任何用户个人信息，
+// 因此这里不再有任何隐私授权 / 朋友关系 / 开放数据域的调用。
 //
-// ==================== R147：号主「点了也没反应」的根因与修法 ====================
-// 号主 18:2x：「设置里的隐私保护指引是什么意思？点了也没反应，是规定的吗」。
-// 根因：旧实现直接 wx.openPrivacyContract({})，**没传 fail 回调**。微信官方
-// 《小游戏隐私合规开发指南》写明：平台那份《小程序隐私保护指引》要等号主在
-// 「MP后台-设置-基本设置-用户隐私保护指引」声明并**审核通过**后才生成；
-// 未声明 / 审核中调用就 fail，旧代码把 fail 吞掉 → 界面上什么事都不发生。
-//
-// 修法：入口永远先开一张「隐私与数据说明」面板（如实披露本游戏处理了什么），
-// 面板内再用官方规定的接口打开平台指引；打不开时把原因直接写在面板上。
-// 合规边界（不越线）：本面板是开发者说明，**不冒充平台指引**；官方指引链接
-// 必须且只能用 wx.openPrivacyContract 打开（官方原文：「隐私政策链接必须使用
-// wx.openPrivacyContract 接口打开」）。
-Game.prototype.openPrivacyPolicy = function() {
-  this.openPrivacyInfoPanel();
-};
-
-Game.prototype.openPrivacyInfoPanel = function() {
-  var overlay = this.createPanelOverlay({ name: 'privacyInfo' });
-  var panel = this.addPanelContent(overlay);
-  var self = this;
-  var title = new eui.Label();
-  title.text = '隐私与数据说明'; title.size = 20; title.textColor = 0xffffff; title.bold = true;
-  title.horizontalCenter = 0; title.top = 13;
-  panel.addChild(title);
-
-  // 与「关于 / 当前状态 / 更新日志」同一套标准全屏滚动面板（R145 口径）。
-  var list = this.createPanelScrollContent(panel, panel._headerH + 10, 14);
-  list._contentX = panel._contentX;
-  list._contentW = panel._contentW;
-  var scroller = panel._scroller;
-  if (scroller) { scroller.x = 0; scroller.width = panel.width; }
-
-  var y = 0;
-  function addCard(cardTitle, lines, accent) {
-    self.addPanelFooterCard(list, y, cardTitle, lines, accent);
-    y += 34 + lines.length * 18 + 10;
-  }
-  addCard('✦ 本机存档', [
-    '进度、设置、挂机收益只存在这台手机',
-    '卸载或清档即删除，不需要账号',
-    '离线可玩，游戏本体不搭建服务器'
-  ], THEME.accent);
-  addCard('▣ 好友榜（仅微信端 · 需授权）', [
-    '只在打开好友榜时申请微信朋友关系',
-    '头像昵称与分数由微信托管，用于排名',
-    '我的昵称头像也经此接口取用，仅用于展示',
-    '首次打开会弹出平台隐私授权，拒绝后其余玩法照常'
-  ], THEME.sky);
-  addCard('◆ 不读取的信息', [
-    '手机号、位置、相册、麦克风、摄像头',
-    '通讯录、传感器、摄像头一律不调用',
-    '剪贴板只在你主动复制战绩时写入，不读取',
-    '当前版本未启用广告与第三方统计'
-  ], THEME.accentSoft);
-  addCard('◇ 完整官方指引', [
-    '《小程序隐私保护指引》由微信平台生成',
-    '需平台声明并审核通过后才会显示',
-    '下方按钮用平台接口打开该指引'
-  ], THEME.textDim);
-
-  // 状态行是「点了有反应」的兜底：无论官方页能否打开，这里都会写字。
-  var statusLb = new eui.Label();
-  statusLb.name = 'privacyStatusLine';
-  statusLb.text = (typeof wx !== 'undefined' && wx)
-    ? '点击下方按钮查看微信官方指引'
-    : '本页为本机数据说明；官方指引在微信小游戏内查看';
-  statusLb.size = 12; statusLb.textColor = THEME.accentSoft;
-  statusLb.x = panel._contentX + 12; statusLb.y = y + 4;
-  statusLb.width = panel._contentW - 24; statusLb.height = 18;
-  list.addChild(statusLb);
-  y += 26;
-
-  var btnW = Math.min(240, panel._contentW - 24);
-  var officialBtn = self.createButton('查看微信官方指引', 0x3a3358, btnW, 30, function() {
-    self.viewOfficialPrivacyContract(statusLb);
-  }, self);
-  officialBtn.name = 'privacyOfficialBtn';
-  officialBtn.x = panel._contentX + Math.round((panel._contentW - btnW) / 2);
-  officialBtn.y = y;
-  list.addChild(officialBtn);
-  y += 40;
-
-  list.height = y;
-  this.setPanelContentHeight(panel, y + panel._headerH + 10);
-};
-
-// 刻意不叫 open*：probeUi 会把所有 Game.prototype.open* 当面板枚举，
-// 这个方法不建面板、只转发平台接口 + 回写状态行，叫 open 会被判 NO_PANEL。
-Game.prototype.viewOfficialPrivacyContract = function(statusLb) {
-  var self = this;
-  var setStatus = function(text) {
-    try { if (statusLb) statusLb.text = text; } catch (eStatus) {}
-  };
-  try {
-    if (typeof wx !== 'undefined' && wx && typeof wx.openPrivacyContract === 'function') {
-      setStatus('正在打开微信官方指引…');
-      wx.openPrivacyContract({
-        success: function() { setStatus('已打开微信官方《小程序隐私保护指引》'); },
-        fail: function() {
-          // R147 核心：不再静默。审核未通过 / 基础库过低 / 未声明，都给玩家一个解释。
-          setStatus('官方指引暂未发布：MP 后台声明未通过审核');
-          self.showToast('官方指引暂未发布 · 请先看本页说明', 'battle');
-        }
-      });
-      return;
-    }
-  } catch (ePrivacy) {}
-  setStatus('当前是 H5 预览，无法打开官方指引 · 内容以上述说明为准');
-  this.showToast('隐私指引请在微信小游戏内查看 · 进度仅存本机', 'battle');
-};
-
 Game.prototype.openSettingsPanel = function() {
   var overlay = this.createPanelOverlay();
-  var panel = this.addPanelContent(overlay);
+  // R195：设置页不显示金币/钻石（纯开关，无消费入口）。
+  var panel = this.addPanelContent(overlay, { wallet: false });
   var title = new eui.Label();
   title.text = '设置'; title.size = 20; title.textColor = 0xffffff; title.bold = true;
   title.horizontalCenter = 0; title.top = 13;
@@ -28110,9 +29625,11 @@ Game.prototype.openSettingsPanel = function() {
     descLb.text = descText; descLb.size = 12; descLb.textColor = THEME.textDim;
     descLb.x = rowX + 48; descLb.y = y + 28; descLb.width = rowW - 130;
     // R39：原 height=14 且不开折行，长说明被硬裁（「连击最高 +60」就是这么来的）。
-    // 行高 54 里 y+28 到 y+54 正好有 26px，够两行 10 号字，所有行坐标一律不动、
-    // 文案一字不改（文案本身有单测守着）。短说明仍是一行，视觉不变。
-    descLb.height = 26; descLb.wordWrap = true;
+    // R216（号主「这页文字有错行的问题」）：行高 54 里 y+28 之后只剩 26px，
+    // 12 号字一行 17、两行 34 —— **两行根本放不下**，所以长说明会掉出卡片底边、
+    // 断行还常常只剩一个字（「…与主角信 / 息」）。真正的修法是把说明压到一行，
+    // 由 R216 的门禁逐条量宽度把关；这里保留 wordWrap 只作兜底，height 收到 17。
+    descLb.height = 17; descLb.wordWrap = true;
     body.addChild(descLb);
 
     var btn = self.createButton(locked ? '未得' : '', locked ? 0x3a3358 : 0x27ae60, 64, 28, function() {
@@ -28243,41 +29760,18 @@ Game.prototype.openSettingsPanel = function() {
   // 四行开关统一用符号图标。原来这里是汉字「详」，size 20 下比 ♪ ✦ ↻ 重得多，
   // 截图里像多打了一个错字；≡ 与已有三个符号同属通用字形，真机不会缺字。
   // R121：下面四行整体下移 112，给两行音量档让位（滚动容器内，高度自增）。
-  addToggle(282, '≡', '详情显示', '显示对手抗性、状态、生命读数与主角信息', function() { return self.detailMode !== false; }, function(v) { self.detailMode = v; });
-  // 自动战斗开关：存档字段、主循环、toggleAutoAttack()、单测早就齐了，唯独缺 UI 入口。
-  // 关掉后仍可手动点击战斗，不影响挂机收益之外的任何数值。
-  // 走 toggleAutoAttack() 统一入口：带 toast 反馈并立即落盘，不在 UI 里另写一份赋值。
-  // R8：原说明「关闭后需手动点击攻击，适合想省能量的玩家」是误导 ——
-  // 实测能量见底 0%（每秒回 2、点一次只花 1），根本不缺能量；
-  // 而手动每秒 4 击且累积连击（最高 +60% 伤害），输出是自动的 6 倍以上。
-  // 改成如实说明收益与代价，玩家自己选。
-  // R33：三行自动化开关统一加「宝物持有」门禁。未到手时行尾显示精确条件，
-  // 点了只给提示、不改任何存档字段；已到手后语义与改前完全一致。
-  var relicA = self.isAutoRelicUnlocked('attack');
-  var relicS = self.isAutoRelicUnlocked('skill');
-  // R35：三个 setter 全部收口到 setAutoEnabled（唯一写入口），未持有珍宝的行传 lockId，
-  // 由 addToggle 画成不可切换的「锁」而不是普通开关；说明行给实时进度，不再写死条件数字。
-  addToggle(338, '↻', '自动战斗' + (relicA ? '' : ' 🔒'),
-    // R142：第一行如实写「关掉全部停手」，第二行沿用 R35 的手动加成原文一字不动
-    // （R39 长文案护栏锁的是换行点，不能把 +60% 拆开）。
-    relicA ? '开启自动攻击；关掉全部停手。\n连击最高 +60% 手动输出但要点'
-      : self.getAutoRelicStatusLine('attack'),
-    function() { return self.isAutoActive('attack'); },
-    function(v) { self.setAutoEnabled('attack', v); },
-    relicA ? null : 'attack');
-  // R13：自动施法是金币性价比最高的出口。R33 起改由「星轨罗盘」授予。
-  // R164 订正（号主 2026-11-17：「上来就自动释放技能，设置里也关不了」）：
-  // 原来未持有时这一行被画成「锁」，点不动 —— 但基础的 4 秒低频自动施法**默认就是开的**，
-  // 玩家关不掉它，等于一个关不掉的开关。现在：未持有时**这一行可以切**（只切基础档），
-  // 说明行如实写「现在是哪一档、满速要什么条件」。持有后语义与改前完全一致。
-  addToggle(394, '✦', '自动施法',
-    relicS ? '技能冷却好就自动释放，BOSS 波优先留爆发'
-      : (self.autoSkillEnabled === false
-        ? '基础档已关 · 技能只能手点\n星轨罗盘解锁后才有 0.5 秒满速档'
-        : '基础档：每 4 秒自动放一次技能\n星轨罗盘解锁后升到 0.5 秒满速'),
-    function() { return relicS ? self.isAutoActive('skill') : (self.autoSkillEnabled !== false); },
-    function(v) { self.setAutoEnabled('skill', v); },
-    null);
+  // R216（号主「这页文字有错行的问题」）：说明一律压到**一行**。
+  // 54 高的行里标题占 +8~+24，说明从 +28 起只剩 26px —— 12 号字一行 17、两行 34，
+  // 两行根本放不下，于是长句会掉出卡片底边、断行还只剩一个字（「…与主角信 / 息」）。
+  // 可用宽度 = contentW(351) - 130 = 221px ≈ 18 个汉字，下面每条都收在这条线内。
+  addToggle(282, '≡', '详情显示', '显示抗性、状态、生命与主角信息', function() { return self.detailMode !== false; }, function(v) { self.detailMode = v; });
+  // R206（号主 2026-12-08）：「设置里面的自动施法和自动攻击那两个开关我觉得就没有意义了，
+  // 因为你外边已经有那个倒计时了，设置里我觉得就没必要再放了，暂时先给它去了吧。」
+  // 两行 addToggle（自动战斗 / 自动施法）整段撤出设置页 ——
+  // 控制入口只剩战斗区左侧那两颗胶囊（R197/R205：中文 + 倒计时），键盘 A / Q 是等价入口。
+  // 存档字段 autoAttackEnabled / autoSkillEnabled、唯一写入口 setAutoEnabled、
+  // R35 的珍宝门禁与 R142 的「关掉就停手」全部保留，只是不再从设置页改。
+  // 下面两行的 y 一起上移 112（原 450 / 506），不留空档。
 
   // R101：删掉那行「自动花钱」的开关（原 y=338 / ⚙ / 点金手门禁）。按号主原话：
   // 「到后面就全自动的，玩家就没什么意义了」—— 金币怎么花是挂机游戏里留给玩家的
@@ -28285,48 +29779,73 @@ Game.prototype.openSettingsPanel = function() {
   // R70：省电模式。长时间挂机发热是挂机游戏差评重灾区；30fps + 关震屏 / 金币飞行等
   // 非必要演出，把 canvas 光栅化负载减半（R54 实测瓶颈在光栅化而非 JS）。伤害数字 /
   // 技能演出保留——核心反馈不能省。偏好进主存档，setter 里立即 applyPowerSave 生效。
-  addToggle(450, '🔋', '省电模式', '降低帧率与特效，长时间挂机更省电',
+  // R194：setter 走 setPowerSave —— 玩家亲手改过就永久打上「手动」标记，自动降档从此不再覆盖他。
+  addToggle(338, '🔋', '省电模式', '降低帧率与特效，长时间挂机更省电',
     function() { return self.powerSaveMode; },
-    function(v) { self.powerSaveMode = v; self.applyPowerSave(); });
+    function(v) { self.setPowerSave(v, 'manual'); });
 
   // R93：摇奖过场 3.6s，连开几次就得干等半分钟。这一行是号主原话要的「勾选去掉过场动画」：
   // 开了以后点完立刻出结果，保底、奖池、扣券全部不变，只是不演滚动。
   // 没开的人也能在动画期间点机器上的「跳过 ▶」临时跳一次。
-  addToggle(506, '⏩', '快速结算', '点完立刻出结果，跳过星盘的滚动过场',
+  addToggle(394, '⏩', '跳过动画', '点完直接出结果，不播滚动过场',
     function() { return self.spinFast === true; },
-    function(v) { self.spinFast = v; });
+    // 走 setSpinFast 这个唯一写入口：星盘页那颗快捷开关用的是同一个方法，两边永不漂移。
+    function(v) { self.setSpinFast(v); });
 
   // R100（号主「底部的那些写的都是啥呀？跟这个设置没啥关系，这些都去了」）：
   // 撤掉「分享与版本」整块（分享战绩 / 更新日志 / 本机回访）、「挂机小贴士」、
   // 「真机自检（只读）」三张卡。判断依据：
   //   · 本机回访与真机自检是开发口径，摆在玩家设置页里只会制造「我是不是要做什么」的疑问；
-  //   · 分享已由好友榜承担，设置页再放一个只是重复入口；
+  //   · 分享由分享按钮承担，设置页再放一个只是重复入口；
   //   · 挂机小贴士属于新手引导内容，设置页不是它的位置。
   // 能力一律不删：shareRecord / openAnnouncement / getDeviceChecklist / getRetentionSummary
   // 全部保留，调试时 __dmaxGame 仍可直接取到（与 R77 处理诊断导出的口径一致）。
   //
   // 唯一留下的是版本号 —— 它是「扫码重进后确认拿到新版」的唯一凭据（R41 交付规范），
   // 属于设置页该有的「关于」信息，压成一行 10 号灰字居中，不占视觉。
-  // R126：隐私指引入口放在两端共用的 Egret 设置页（H5 DOM 首屏也有一份），
-  // 避免「只在 H5 生效等于没改」。版本行原 y=568 下移 50，滚动内容同步增高。
-  // R145（号主「设置里加一个关于选项」）：与隐私指引并排两个入口，**零新增行高**。
-  // contentBottom 仍是 638、版本行 y=618 一字不动 —— R100 / R126 / R129 / R103 的几何与护栏全部保留。
-  // 按钮宽按内容宽自适应：320pt 小屏 (288-12)/2=138 仍放得下 6 字，绝不溢出右边界。
-  var infoBtnW = Math.min(150, Math.max(96, Math.floor((panel._contentW - 12) / 2)));
-  var infoBtnX0 = panel._contentX + Math.max(0, (panel._contentW - infoBtnW * 2 - 12) / 2);
-  var aboutBtn = self.createButton('关于', 0x3a3358, infoBtnW, 30, function() {
+  // R180：号主决定走单机（不做隐私声明、不联网），原来并排的「隐私保护指引」入口整个撤掉 ——
+  // 游戏不再处理任何用户个人信息，也就没有那份协议可以指。
+  // 「关于」占满整行；y=568 / contentBottom=638 的几何沿用 R145，零新增行高、零版式变动。
+  // R216（号主 2026-12-08）：「更新日志和游戏说明放在一起」。
+  // 原来两颗都是整行按钮、上下分家（更新日志 458、玩法与说明 580），中间还夹着一张存档卡，
+  // 读起来像三件不相干的事。现在并成**同一行左右两颗**：
+  //   左「更新日志」（有新条目时右上角亮红点）· 右「玩法与说明」。
+  // 两件事都是「看资料」，放一排才是它们该有的关系；顺带把页尾高度收回 24px。
+  var infoBtnW = panel._contentW;
+  var pairGap = 8;
+  var pairW = Math.floor((infoBtnW - pairGap) / 2);
+  var pairY = 458;
+
+  var logBtn = self.createButton('更新日志', 0x2a2450, pairW, 30, function() {
+    self.openAnnouncement();
+  }, self);
+  logBtn.name = 'settingsUpdateLogBtn';
+  logBtn.x = panel._contentX;
+  logBtn.y = pairY;
+  body.addChild(logBtn);
+  // 有没看过的新日志就在按钮右上角点一颗红点（与「签到 / 今日」同一套角标）。
+  self.attachBadge(logBtn, '更新日志', pairW - 22, -6);
+
+  // R211（号主「关于改一个名字，比如叫其他名字，里面加上键盘快捷操作说明」）：
+  // 「关于」太泛，玩家不会点。改名「玩法与说明」—— 名字本身就是内容目录。
+  var aboutBtn = self.createButton('玩法与说明', 0x3a3358, pairW, 30, function() {
     self.openAboutPanel();
   }, self);
-  aboutBtn.x = infoBtnX0;
-  aboutBtn.y = 568;
+  aboutBtn.name = 'settingsAboutBtn';
+  aboutBtn.x = panel._contentX + pairW + pairGap;
+  aboutBtn.y = pairY;
   body.addChild(aboutBtn);
 
-  var privacyBtn = self.createButton('隐私保护指引', 0x3a3358, infoBtnW, 30, function() {
-    self.openPrivacyPolicy();
-  }, self);
-  privacyBtn.x = infoBtnX0 + infoBtnW + 12;
-  privacyBtn.y = 568;
-  body.addChild(privacyBtn);
+  // 存档说明卡紧接在这一行下面（458 + 30 + 8 = 496），整页不再有断层。
+  self.addPanelFooterCard(body, 496, '◇ 存档只在这台手机', [
+    // R221（号主 2026-12-09「打开之后全都变成 0 级」）：这行改成**自检读数**。
+    // 以前这张卡只说「存本机」，玩家分不清「档没了」和「档还在但没读进来」；
+    // 现在直接把本机读到的等级 / 最高波 / 读档结果摆出来，一眼就能判断。
+    self.getSaveStatusLine(),
+    '游戏没有云端存档，也不提供存档导出或导入',
+    '想长期玩就别卸载，也别清微信的缓存'
+  ], THEME.textGold);
+  var aboutY = 0;   // R216：按钮已并入上面那一行，这里不再需要第二颗整行按钮的 y
 
   var verLb = new eui.Label();
   verLb.name = 'settingsVersionLine';
@@ -28345,7 +29864,7 @@ Game.prototype.openSettingsPanel = function() {
   verLb.addEventListener(egret.TouchEvent.TOUCH_TAP, function() { self.openGuideIndex(); }, this);
   verLb.size = 12; verLb.textColor = 0x8f8aa8;
   verLb.textAlign = 'center';
-  verLb.x = panel._contentX; verLb.y = 618;
+  verLb.x = panel._contentX; verLb.y = 596;   // R216：存档卡 496 + 88 高 + 12 间距
   verLb.width = panel._contentW;
   body.addChild(verLb);
 
@@ -28353,7 +29872,12 @@ Game.prototype.openSettingsPanel = function() {
   // R101：那一行删掉后，6 行开关 58..394，版本行跟着上移 56 到 456，总高 532→476。
   // R121：加了音乐 / 音效两行音量档（170 / 226），后续行整体 +112，版本行 456→568，总高 476→588。
   // R126：新增隐私指引入口（y=568）→ 版本行 568→618，总高 588→638。
-  var contentBottom = 638;
+  // R182：隐私入口撤掉、换成「存档只在这台手机」说明卡（88 高），关于下移到 666、版本行 716，
+  // 总高 638 → 736。滚动容器本来就按这个值撑，页尾不会被切。
+  // R210：「更新日志」放在 458（开关区与说明卡之间的空档，一屏可见），页尾几何不变 → 总高仍 736。
+  // R211：去掉两行自动化开关后底部本来空 118px，整段上移 88 → 总高 648，页面不再拖一截空尾。
+  // R216：更新日志与玩法与说明并成同一行，省下一颗整行按钮（38）→ 版本行 596、总高 624。
+  var contentBottom = 624;
   list.height = contentBottom - panel._headerH;
   this.setPanelContentHeight(panel, contentBottom);
 };
@@ -28372,7 +29896,9 @@ Game.prototype.openAboutPanel = function() {
   var panel = this.addPanelContent(overlay);
   panel._about = true;
   var title = new eui.Label();
-  title.text = '关于'; title.size = 20; title.textColor = 0xffffff; title.bold = true;
+  // R211（号主：「关于改一个名字，比如叫其他名字」）：改成「玩法与说明」——
+  // 「关于」是开发者视角的词，玩家不会主动点；「玩法与说明」本身就是内容目录。
+  title.text = '玩法与说明'; title.size = 20; title.textColor = 0xffffff; title.bold = true;
   title.horizontalCenter = 0; title.top = 13;
   panel.addChild(title);
 
@@ -28385,8 +29911,7 @@ Game.prototype.openAboutPanel = function() {
   if (scroller) { scroller.x = 0; scroller.width = panel.width; }
 
   // R145-B（号主 18:08 预览截图「这个页面，顶部的我框选的去掉」）：顶部金边署名胶囊
-  // 与下方「✎ 署名」卡重复、占首屏，整块撤掉。署名仍由第 4 张卡「个人署名：DMAX」承载，
-  // 不新增行、不改卡片顺序；四张卡从 y=0 起排，首屏更紧凑。
+  // 与下方「✎ 署名」卡重复、占首屏，整块撤掉。署名仍由最后一张卡承载。
   var verRaw = String((typeof window !== 'undefined' && window.DMAX_GAME_VERSION) || ASSET_VERSION || 'local-dev');
   var platform = (typeof wx !== 'undefined' && wx) ? '微信小游戏' : 'H5 浏览器';
   var self = this;
@@ -28395,29 +29920,58 @@ Game.prototype.openAboutPanel = function() {
     self.addPanelFooterCard(list, y, cardTitle, lines, accent);
     y += 34 + lines.length * 18 + 10;   // 与 addPanelFooterCard 的 h 同源
   }
-  addCard('✦ 游戏背景', [
-    '星夜糖果屋的灯还亮着，星空遗迹的门开了',
-    '你和萌宠伙伴守在结界这一侧',
-    '糖果森林、水晶洞窟、天空遗迹、熔岩城堡',
-    '一波接一波推进，每 50 波遇上一次章末守卫',
-    '离开也会继续挂机，回来接着看战报'
+  // R211：文案整体重写。原则（沿用全站口径）：
+  //   ① 先说玩家能做什么，不写宣传词；
+  //   ② 每个数字都必须是真值（50 波一章、自动一段 5 分钟 / 冷却 3 小时、离线也推进）；
+  //   ③ 不出现「击杀 / 血 / 抽奖」等审核敏感词（红线 R112/R190）。
+  addCard('✦ 故事背景', [
+    '星夜糖果屋的灯还亮着，星空遗迹的门却开了',
+    '你和萌宠伙伴守在结界这一侧，一波一波往外推',
+    '糖果森林、水晶洞窟、天空遗迹、熔岩城堡，共 4 章',
+    '每章 50 波，章末会遇到守关的 BOSS',
+    '关掉游戏也会继续挂机，回来直接看战报'
   ], THEME.accent);
-  addCard('▣ 玩法概览', [
-    '招募队友、锻造装备、逐件收集珍宝',
-    '转生保留成长，再往下一章走',
-    '自动战斗与自动施法由珍宝逐件解锁',
-    '进度只存本机，不联网、不上传'
+  addCard('▣ 怎么玩', [
+    '点战场就是出手；长按连点能叠连击，伤害越打越高',
+    // R222/R224/R225：原来这三行写的是「自动攻击 / 自动施法两颗开关、每次 5 分钟、到点自动再开」，
+    // 已经全部作废（普攻常开、狂暴 30 秒、回满要玩家点）。面板文案必须跟着真值走。
+    '左侧两颗：狂暴（30 秒 1 秒 1 刀）与自动施法（5 分钟）',
+    '两颗都要你自己点一下才开；用完进冷却，回满再点一次',
+    '六个职业攻速不同：法师 1.5 秒一刀，骑士 0.6 秒最快',
+    '离开游戏后统一按「防御攻击」1 秒 1 刀结算，不看职业',
+    // R229：免疫关的三条解法必须写在说明页（号主要「有办法绕过」）。
+    'BOSS 免疫物理/法术时：换职业、破界护符、或等破绽',
+    '金币升主角、招募队友、锻造装备；钻石来自转生',
+    '转生会重置进度，但保留成长加成，能走得更远'
   ], THEME.sky);
-  addCard('◆ 版本信息', [
+  // R211：号主要「里面加上键盘快捷操作说明」。不再抄一份清单 —— 直接读
+  // KEYBOARD_BINDINGS 这个唯一真值，按分组压成「键 · 说明」的紧凑行。
+  // 这样以后改键位，说明页自动跟着变，不会出现「说明写 A、实际是 Q」。
+  var keyGroups = [
+    { key: '战斗', name: '⌨ 键盘 · 战斗' },
+    { key: '导航', name: '⌨ 键盘 · 打开面板' },
+    { key: '常用', name: '⌨ 键盘 · 常用' },
+    { key: '全局', name: '⌨ 键盘 · 全局' }
+  ];
+  for (var gi = 0; gi < keyGroups.length; gi++) {
+    var lines = [];
+    for (var bi = 0; bi < KEYBOARD_BINDINGS.length; bi++) {
+      var b = KEYBOARD_BINDINGS[bi];
+      if (b.group !== keyGroups[gi].key) continue;
+      lines.push(b.label + ' · ' + b.desc);
+    }
+    if (lines.length) addCard(keyGroups[gi].name, lines, 0x9b8fd0);
+  }
+  addCard('◆ 版本', [
     (GAME_TITLE ? GAME_TITLE + ' · ' : '') + verRaw,
-    '存档格式 v1 · 离线可玩，不联网更新',
+    '存档格式 v1 · 完全离线，不联网、不上传任何数据',
     '运行平台：' + platform,
-    '版本用于扫码重进后确认拿到新版'
+    '版本号可用于扫码重进后确认是否拿到新版'
   ], THEME.accentSoft);
-  addCard('✎ 署名', [
-    '个人署名：DMAX',
-    '本作由 DMAX 设计制作',
-    '游戏名以备案名为准，署名仅为作者标识'
+  addCard('✎ 作者', [
+    'DMAX 设计并制作',
+    '个人作品，非商业团队项目',
+    '游戏名以备案名为准，此处仅为作者署名'
   ], THEME.textDim);
 
   y += 14;
@@ -28427,21 +29981,36 @@ Game.prototype.openAboutPanel = function() {
 
 // ==================== Toast ====================
 
-Game.prototype.getToastY = function() {
+Game.prototype.getToastY = function(relativeToBattle) {
   var wxHome = this._wxHomeLayout || (typeof DMAX_WX_HOME_LAYOUT !== 'undefined' ? DMAX_WX_HOME_LAYOUT : null);
   var battleY = wxHome && wxHome.bands && wxHome.bands.battle
     ? wxHome.bands.battle.y
     : (this._topBottomY || 138);
-  // R26：战斗区顶部现在常驻「关卡进度带」（battleGroup 内 y=2~52），原来的 battle+8
-  // 会整条压住它 —— 首版截图里 HUD 文字被完全盖住。但简单下移到 bandTop+56 又会压住
-  // 怪物区顶部（其起点只有 y=56）。这里改成**自适应空档中心**：
-  // 怪物区下沿与主角头顶之间那段空白，就是画面上唯一"什么都不放"的横向条带，
-  // toast 落在那儿既不挡 HUD、也不挡怪物名字牌、更不挡主角。任何屏高都成立。
-  var monsterBottom = (this._monsterAreaY || 56) + (this._monsterAreaH || 136);
-  var heroTop = (this._heroBaseY !== undefined && this._heroBaseY !== null) ? this._heroBaseY : 252;
-  var rel = Math.round((monsterBottom + heroTop) / 2) - 17;
-  rel = Math.max(monsterBottom + 4, rel);
-  return battleY + rel;
+  // R193：改回「战斗区顶边那条留白」，不再赌「怪物底 ~ 主角顶」的中点。
+  //
+  // R26 写居中启发式时的前提是「战斗区顶部常驻关卡进度带（battleGroup 内 y=2~52）」，
+  // 那条带子只好躲到中间去。R143 已经把进度带上移进顶栏，TOP_BTN_H / ROW2_H 双双归 0，
+  // 战斗区顶部那条 56 的留白（`_monsterAreaY` 的 56 本来就是「给顶部留 56」）彻底空了出来 ——
+  // PSD 里也本来就画着一条「提示」层（x=10, y=179, w=355, h=32），设计意图就是这儿。
+  //
+  // 而居中启发式在矮屏上是塌的：PC 微信窗口锁 9:16 → 舞台 375×666.7，BATTLE_H 只剩 299，
+  // 主角头顶（_heroBaseY=130）比怪物区下沿（136）还高 6px，「中间那段空白」是负的，
+  // 于是被 Math.max 一路夹到画面正中（≈299 = 44.8% 屏高），整条盖住怪物名字牌与主角头顶。
+  // 群友那句「这个弹窗有点碍眼」就是它。
+  var GAP = 6;                                     // 与顶栏下沿 / 怪物区上沿的最小间距
+  var toastH = 34;                                 // 与 _renderToast 的长文案高度一致
+  var monsterTop = battleY + (this._monsterAreaY || 56);
+  var laneTop = battleY + GAP;
+  // R132 起 BOSS 血条挂在这同一条留白里；它亮着的时候把提示让到血条下沿。
+  var bossBarOn = !!this.bossActive && !!(this._hpBg && this._hpBg.visible);
+  if (bossBarOn) laneTop = Math.max(laneTop, monsterTop - toastH - GAP);
+  // 极矮屏兜底：宁可贴着怪物区上沿，也绝不回到居中。
+  if (laneTop + toastH > monsterTop - GAP) {
+    laneTop = Math.max(battleY + GAP, monsterTop - toastH - GAP);
+  }
+  // R193-B：战况读数挂在 damageLayer（战斗区坐标系）里，要的是相对值。
+  // 传 true 就只回传「离战斗区顶边多少」，别在外面再减一次 battleY —— 那会减成负数。
+  return Math.round(relativeToBattle ? (laneTop - battleY) : laneTop);
 };
 
 // 升级 / 击杀瞬间会连发多条提示，旧的覆盖式实现只留最后一条：
@@ -28465,14 +30034,20 @@ Game.prototype.refreshBattleNotice = function() {
   if (!this.noticeLabel || !this.noticeBg) return;
   var now = Date.now();
   var fresh = this._battleNotices && (now - (this._battleNoticeAt || 0) <= 3000);
-  var show = !!fresh && !(this.comboLabel && this.comboLabel.visible);
+  // R193-B：战况读数搬到战斗区顶部的消息带之后，它和提示条抢同一条留白。
+  // 提示条是「要抬头看」的那一条，优先；它挂着的时候战况先让开，提示条淡出后 _finishToast 会把它叫回来。
+  var toastUp = !!(this._toastGroup && this._toastGroup.parent);
+  var show = !!fresh && !(this.comboLabel && this.comboLabel.visible) && !toastUp;
   if (!show) {
     this.noticeLabel.visible = false;
     this.noticeBg.visible = false;
     return;
   }
   var parts = [];
-  var order = ['受击', '回复', '族群', '进度', '连击中断', '战绩'];
+  // R193：'疲倦' = 手动点击撞上限的次数（R203 由「回路」改名，跟主角头顶那句提示同词）。
+  // 它原来是每秒一条居中黑条（见 reportManualBlocked），现在只在这里累计；
+  // 玩家松手、连击读数消失之后，这条胶囊正好给他一个「刚才有多少下没打出去」的交代。
+  var order = ['受击', '回复', '族群', '进度', '疲倦', '连击中断', '战绩'];
   var map = this._battleNotices || {};
   // 胶囊只有 188px：三类并排会把最后一类挤出右边缘（r50 目检抓到过）。
   // 归类读数本来就是摘要，最多留两类，其余计数仍在 _battleNotices 里累计。
@@ -28485,9 +30060,28 @@ Game.prototype.refreshBattleNotice = function() {
     this.noticeBg.visible = false;
     return;
   }
-  this.noticeLabel.text = '战况 · ' + parts.join(' ');
+  var text = '战况 · ' + parts.join(' ');
+  // R193-B：这条读数原来钉在「战斗区左下、连击条那一行」（y = BATTLE_H-76）。
+  // 在 375×667 上那一行正好悬在主角左侧半空，横着占掉小半个战斗区，号主指着它说「也调一下位置」。
+  // 现在跟着提示条进战斗区顶部的消息带：靠左对齐、宽度按字数收，不再拉成一条长条。
+  var w = this.estimateNoticeWidth(text);
+  this.noticeLabel.text = text;
+  this.noticeBg.x = 12; this.noticeBg.width = w;
+  this.noticeLabel.x = 20; this.noticeLabel.width = w - 16;
+  var ny = this.getToastY(true);            // true = 战斗区坐标系（damageLayer 的子节点）
+  this.noticeBg.y = ny;
+  this.noticeLabel.y = ny + 1;
   this.noticeLabel.visible = true;
   this.noticeBg.visible = true;
+};
+
+// R193-B：12 号粗体下「汉字≈12px、数字与 × · 空格≈7px」，只用来定胶囊宽度，不需要精确量。
+Game.prototype.estimateNoticeWidth = function(text) {
+  var w = 0;
+  for (var i = 0; i < text.length; i++) {
+    w += (text.charCodeAt(i) > 0x2e80) ? 12 : 7;
+  }
+  return Math.min(212, Math.max(96, w + 24));
 };
 
 Game.prototype.showToast = function(msg, source) {
@@ -28522,8 +30116,13 @@ Game.prototype._renderToast = function(text, now, source) {
   this._toastSource = source || 'ui';
   var stageW = (this.main.stage && this.main.stage.stageWidth) ? this.main.stage.stageWidth : 375;
   var longText = text.length > 22;
-  var toastW = Math.min(stageW - 28, Math.max(178, text.length * (longText ? 9 : 12) + 42));
-  var toastH = longText ? 44 : 34;
+  // R193：提示条从「整条全宽黑条」收成胶囊。
+  // 位置已经挪到战斗区顶部那条 56 的留白里（见 getToastY），留白只有 56，
+  // 44 高的全宽条会把怪物区压掉一半；而 347 宽的黑条本身也是「碍眼」的主因。
+  // 短文案（≤22 字，绝大多数战斗提示）固定 30 高、最宽 240；长文案（珍宝/成就）保留 44 高。
+  var toastW = Math.min(stageW - 28, longText ? 290 : 240,
+    Math.max(178, text.length * (longText ? 9 : 12) + 42));
+  var toastH = longText ? 44 : 30;
 
   var el = new eui.Group();
   el.width = toastW; el.height = toastH;
@@ -28542,6 +30141,12 @@ Game.prototype._renderToast = function(text, now, source) {
   }
   el.y = toastY;
   el.alpha = 0.96;
+  // R209：气泡只是「说一句话」，绝不能吃掉它下面的点击。
+  // 以前没人发现，是因为气泡挂在 stage 顶层、位置在战斗区顶边留白里 ——
+  // 而波次提示改成走气泡之后，它每秒都可能出现，一旦 touchEnabled=true，
+  // 顶部那条就变成一堵会吞点击的墙（小游戏 smoke 的 R26/R27 正是这么抓到的）。
+  el.touchEnabled = false;
+  el.touchChildren = false;
 
   var bg = new eui.Rect();
   bg.width = toastW; bg.height = toastH;
@@ -28567,9 +30172,11 @@ Game.prototype._renderToast = function(text, now, source) {
   // 面板里「已领取」「已全部领取」这类提示会被整个盖住，玩家等于没有反馈。
   var toastHost = (this.main && this.main.stage) ? this.main.stage : this.main;
   toastHost.addChild(el);
+  // R193：短文案 1150ms 就走完（原来 1600ms），并去掉 `y-12` 的上飘 ——
+  // 位置已经贴到顶边留白，再飘会一路刮过怪物头顶。长文案仍给 1500ms 读完。
   egret.Tween.get(el)
-    .wait(1600)
-    .to({ alpha: 0, y: el.y - 12 }, 360)
+    .wait(longText ? 1500 : 1150)
+    .to({ alpha: 0 }, 320)
     .call(function() { self._finishToast(); });
 };
 
@@ -28595,6 +30202,8 @@ Game.prototype._finishToast = function() {
     }
   }
   this._toastQueue = [];
+  // R193-B：提示条让开了同一条留白，把刚才被压住的战况读数叫回来（3 秒窗口内才有效）。
+  try { this.refreshBattleNotice(); } catch (eN) {}
 };
 
 // ==================== 运行时稳定性护栏（G 批次） ====================
@@ -28711,9 +30320,9 @@ Game.prototype.exportDiagnostics = function() {
       // R23：无后端阶段，本机漏斗与今日目标随诊断数据一起导出供玩家本人看。
       retention: this.getRetentionSummary(),
       dailyTarget: this.ensureDailyTarget(),
-      // R24：日窗口口径与真机自检随诊断数据一起导出，玩家本人可贴给开发排查。
+      // R180：单机口径随诊断数据一起导出，玩家本人可贴给开发排查。
       dailyGain: this.getDailyWaveGain(),
-      rankMode: this._rankMode || 'total',
+      recordWave: this.getRecordWave(),
       deviceChecklist: this.getDeviceChecklist(),
       events: w.__dmaxEvents || [],
       runtimeErrors: runtimeErrors,
@@ -28857,8 +30466,6 @@ Game.prototype.installGlobalErrorHooks = function() {
     if (wxLife && typeof wxLife.onShow === 'function') {
       wxLife.onShow(function(options) {
         try { self.onVisibilityChange(false); } catch (eShow) { self.reportRuntimeError(eShow, 'wxOnShow'); }
-        // R22：切回前台补一次好友分数（60 秒节流会拦住短时间内反复切）。
-        try { self.refreshFriendRankCache(); } catch (eRank) {}
         // R23：从分享卡回切时读归因（同一 sid 不重复弹回执）。
         try { self.readShareArrival(options && options.query); } catch (eShare) {}
       });
@@ -28927,6 +30534,11 @@ Game.prototype.onVisibilityChange = function(forceHidden) {
     : (forceHidden === false ? false
       : (typeof document !== 'undefined' && document && !!document.hidden));
   if (hidden) {
+    // R194：切后台期间 rAF 会被系统节流到 1fps 甚至停摆，帧率采样必须立刻停表，
+    // 否则「切出去回消息 10 秒」就会被判成「手机卡了」，白白降档。
+    this._appHidden = true;
+    this._fpsWinStart = 0; this._fpsWinFrames = 0;
+    this._fpsLowSince = 0; this._fpsHighSince = 0;
     var at = Date.now();
     // DOM 与 wx 两条通道可能同时触发；saveGame 是纯快照覆盖写，1 秒内重复没有收益，
     // 反而会在 onHide 这个敏感时点多做一次同步 IO。
@@ -28939,6 +30551,10 @@ Game.prototype.onVisibilityChange = function(forceHidden) {
     return;
   }
   // 回到前台立刻补一次，不必等下一次被节流的 interval；共用 _lastTickAt 防止重复补算。
+  // R194：回前台重新热身 3 秒再开始采样 —— 刚回来的前几帧要重新上传纹理 / 补动画，读数偏低。
+  this._appHidden = false;
+  this._fpsWinStart = 0; this._fpsWinFrames = 0;
+  try { this._fpsWarmUntil = (typeof egret !== 'undefined' && egret.getTimer ? egret.getTimer() : 0) + 3000; } catch (eWarm) {}
   var now = Date.now();
   // 离开超过 5 分钟再回来，一句话说清「这一趟推进到哪了」。
   // 只发提示、不弹面板：多数人只是切出去回个微信，盖一张卡片上屏反而碍事。
@@ -28977,6 +30593,15 @@ Game.prototype.warnSaveFailure = function(err) {
 
 Game.prototype.startLoop = function() {
   var self = this;
+
+  // R194：帧率采样挂在引擎既有的 ENTER_FRAME 上 —— **不新增定时器**（守 R36/R159 口径）。
+  // 每帧只做一次加法，每 3 秒才结算一次；判定与降档见 onFrameSample / evaluateFrameRate。
+  try {
+    if (this.main && this.main.stage && !this._fpsHooked) {
+      this.main.stage.addEventListener(egret.Event.ENTER_FRAME, this.onFrameSample, this);
+      this._fpsHooked = true;
+    }
+  } catch (eFpsHook) { this._fpsHooked = false; }
 
   // R13：开屏补发里程碑奖励。原来这些奖励躺在邮件面板里等玩家点，现在到级直接到账；
   // 老存档里已经到级但没领的那几封，在启动 1.2 秒后一次性补发（此时存读档、UI 都已就绪）。
@@ -29022,13 +30647,14 @@ Game.prototype.startLoop = function() {
   // 这是无尽模式挂机游戏，放着也要能推进。基础档常驻且不可关；
   // 「永动发条」仍按 R35 后期解锁，只负责 1000ms 满速与设置开关。
   self.safeInterval('heroAttack', function() {
-    // R142（号主 2026-11-15）：「自动攻击关了以后，它还是自动打……这个应该是个 bug」。
-    // 根因：R126 把基础档 2 秒 1 刀设成常驻，开关只切 1000/2000ms，关掉仍在打。
-    // 现在用**字段本身**判定「玩家显式关掉」：未持有永动发条时 isAutoActive() 也为 false，
-    // 但那种情况必须保留基础档（R126 红线：无尽挂机不许退化成零输出的点击器）。
-    // 显式关 = 真的停手，才对得上设置页「关掉可手动连点」的承诺。
-    if (self.autoAttackEnabled === false) return;
-    var fullSpeed = self.isAutoActive('attack');
+    // R204：时长扣减挂在同一个 1 秒节拍上（零新增定时器）。只扣「真的在打」的那些秒。
+    self.tickAutoTime();
+    // R222（号主 2026-12-09）：「自动攻击功能需要默认一直开启，就是角色默认就有的，
+    // 每个角色都不会停止攻击，都有自己的攻击节奏」。
+    // 所以这里**不再有**「玩家关掉就停手」的分支（R142 那条总闸随本次口径一起撤销）。
+    // R223：狂暴期间改由独立的 berserkAttack 节拍出手（6 次/秒、无视体力），
+    // 这条基础档必须让位，否则同一下会打两次。
+    if (self.getAutoTier('attack') === 'full') return;
     if (self.monsters.length === 0) return;
     // 只攻击 hp > 0 的怪物，避免已被辅助角色击杀后重复触发 onKill
     var aliveMonsters = self.monsters.filter(function(m) { return m.hp > 0; });
@@ -29040,8 +30666,12 @@ Game.prototype.startLoop = function() {
     }
     var tIdx = self.monsters.indexOf(target);
     if (tIdx === -1 || target.hp <= 0) return; // 二次保险：获取 indexOf 后再确认
-    // R126：共用一个 1000ms interval，靠时间戳把基础档节流到 2 秒 1 刀，零新增定时器。
-    var gapMs = fullSpeed ? 1000 : (Number(CONFIG.idleAutoAttackMs) || 2000);
+    // R126：共用一个 1000ms interval，靠时间戳把基础档节流到「职业默认攻速」，零新增定时器。
+    // R204 → R224：攻速从全局 2 秒改成**按职业表**（JOB_AUTO_SPEC.idleMs，缺省 2 秒）。
+    // 之前 `idleMs` 挂在 getJobManual() 里，但那张默认表没有这个键 → 六职业恒为 2 秒；
+    // R224 起改读 JOB_AUTO_SPEC，钩子才真正接上。
+    var autoSpec = getJobAutoSpec(self.jobId);
+    var gapMs = Number(autoSpec.idleMs) || Number(CONFIG.idleAutoAttackMs) || 2000;
     var nowAt = Date.now();
     if (nowAt - (self._lastAutoAttackAt || 0) < gapMs - 40) return;
     self._lastAutoAttackAt = nowAt;
@@ -29050,16 +30680,68 @@ Game.prototype.startLoop = function() {
     // 挂机玩家这个任务永远推不动。自动攻击同样算一次攻击，闭环才成立。
     self.checkDailyTasks('click');
     var buffs = self.getBuffs();
-    // R67：平A 单次降伤，1000ms 频率不动。技能侧由 skillPowerScale 把总产出补回来。
+    // R67：平A 单次降伤。R223：狂暴不再复用这条档位，所以这里恒走基础档伤害。
     var mainHit = CONFIG.mainDmg(self.mainLevel, self.rebirthGems);
-    var baseDmg = fullSpeed ? (mainHit * CONFIG.autoAttackScale)
-      : (mainHit * Number(CONFIG.idleAutoAttackScale));
-    self.doDamage(target, baseDmg, tIdx, false, 'phys');
+    var baseDmg = mainHit * Number(CONFIG.idleAutoAttackScale);
+    // R229：破界护符（装备第 6 件，1 阶）—— 把**普攻**的伤害属性从物理改成法术。
+    // 只影响普攻；技能与手动/狂暴仍按本职业属性，所以它是「针对件」不是「万能件」。
+    var autoType = (Number(self.equipmentLevels[5]) > 0) ? 'magic' : 'phys';
+    // ===== R224：职业出手特效 =====
+    // 一次摇三个独立骰子（都走 nextManualRoll，不动全局随机序列）：
+    //   roll1 → 目标集合（单体 / 多目标 / 全体）
+    //   roll2 → 影刃的「同一目标连砍 2 下」
+    //   roll3 → 骑士的「全体眩晕」
+    var rollA = self.nextManualRoll();
+    var targets = [target];
+    if (Number(autoSpec.aoeChance) > 0 && rollA < Number(autoSpec.aoeChance)) {
+      targets = aliveMonsters.slice(0, 6);
+    } else if (autoSpec.multi && Number(autoSpec.multi.chance) > 0 &&
+      rollA < Number(autoSpec.multi.chance)) {
+      targets = self.pickAutoTargets(aliveMonsters, Number(autoSpec.multi.n) || 2);
+    }
+    var echo = Number(autoSpec.echoChance) > 0 && self.nextManualRoll() < Number(autoSpec.echoChance);
+    var stunNow = Number(autoSpec.stunChance) > 0 && self.nextManualRoll() < Number(autoSpec.stunChance);
+    for (var ti = 0; ti < targets.length; ti++) {
+      var tg = targets[ti];
+      if (!tg || tg.hp <= 0) continue;
+      var tgIdx = self.monsters.indexOf(tg);
+      if (tgIdx < 0) continue;
+      self.doDamage(tg, baseDmg, tgIdx, false, autoType);
+      // 影刃：同一目标再补一刀（号主「40% 概率同时连续攻击 1 个怪物 2 下」）
+      if (echo && tg.hp > 0) self.doDamage(tg, baseDmg, tgIdx, false, autoType);
+    }
+    // 晶甲骑士：全体眩晕（被晕的怪这一拍不出手，见 processMonsterAttacks 的 stunUntil）
+    if (stunNow) self.stunMonsters(Number(autoSpec.stunMs) || 2000);
     var extraChance = Math.max(0, Math.min(1, buffs.speedMult - 1));
     if (target.hp > 0 && extraChance > 0 && Math.random() < extraChance) {
-      self.doDamage(target, baseDmg, tIdx, false, 'phys');
+      self.doDamage(target, baseDmg, tIdx, false, autoType);
     }
   }, 1000);
+
+  // ===== R223 · 狂暴：按「手动最快连点」的节奏出手，并且无视体力 =====
+  // 号主 2026-12-09：「狂暴开启后，效果不够快，应该可以达到手动最快点击的效果才行，
+  // 而且规则是狂暴状态可以无视体力值」。
+  // 做法：直接复用 applyManualHit —— 那是手动点击**唯一**的伤害链（连击加成 / 职业花式 /
+  // 暴击 / 克制 / 破甲 / 处决全在里面），只传 cost=0 与 { force:true }：
+  //   · cost=0 → commitManualClick 不扣体力，也不续「力竭冷却」；
+  //   · force  → 不吃 manualDamageCapPerSec 那条秒伤预算（狂暴是明码标价的 30 秒爆发）。
+  // 节拍 = CONFIG.manualClickSoftCap（6 次/秒，就是人手连点的结算上限）。
+  self.safeInterval('berserkAttack', function() {
+    if (self.getAutoTier('attack') !== 'full') return;
+    if (self.monsters.length === 0) return;
+    var alive = self.monsters.filter(function(m) { return m.hp > 0; });
+    if (alive.length === 0) return;
+    var tgt = alive[0];
+    for (var bi = 1; bi < alive.length; bi++) { if (alive[bi].hp > tgt.hp) tgt = alive[bi]; }
+    var bIdx = self.monsters.indexOf(tgt);
+    if (bIdx < 0) return;
+    var rate = Math.max(1, Number(CONFIG.manualClickSoftCap) || 6);
+    var gap = Math.max(60, Math.round(1000 / rate));
+    var nowB = Date.now();
+    if (nowB - (self._lastBerserkAt || 0) < gap - 8) return;
+    self._lastBerserkAt = nowB;
+    try { self.applyManualHit(tgt, bIdx, 0, { force: true }); } catch (eBerserk) {}
+  }, 60);
 
   // R13 自动施法：0.5 秒扫一次（技能最短冷却 4 秒，扫得再快也没有额外收益，
   // 但响应要够快 —— BOSS 出现到第一次爆发不超过半秒，玩家才觉得「技能是活的」）。
@@ -29078,9 +30760,7 @@ Game.prototype.startLoop = function() {
       var initDelay = idx * 200 + Math.random() * 300;
       self.safeTimeout('supportStart' + idx, function() {
         self.safeInterval('support' + idx, function() {
-          // R142：自动战斗是「所有自动普攻输出」的总闸。以前只管主角平A，
-          // 队友 4 条独立定时器照打不误 —— 玩家关了开关仍看到满屏攻击，判定为没关掉。
-          if (self.autoAttackEnabled === false) return;
+          // R222：队友也常开（「每个角色都不会停止攻击」）。R142 的「总闸」随本次口径撤销。
           var s = self.supports[idx];
           if (!self.isSupportActive(idx) || self.monsters.length === 0) return;
           var aliveMonsters = self.monsters.filter(function(m) { return m.hp > 0; });
@@ -29171,6 +30851,9 @@ Game.prototype.saveChecksumOk = function(raw) {
 
 Game.prototype.saveGame = function() {
   try {
+    // R204：自动时长是独立 key（与广告次数同口径），存主档时顺手把它落一次盘，
+    // 免得玩家在战斗中途退出丢掉最近 10 秒的扣减。
+    try { this.flushAutoTime(); } catch (eAutoTime) {}
     // R71：阵亡冻结时画面停在 0 血，但存档必须写「已经结算完的复活结果」。
     // 否则玩家在死亡面板里切后台被系统回收（onHide 直接 saveGame，不走定时器），
     // 重开会读到 0 血，一进场又死一次。
@@ -29212,7 +30895,8 @@ Game.prototype.saveGame = function() {
       offlineDoubleDue: this.offlineDoubleDue || 0,
       // 本次基础收益结算时刻：短窗口内异常重启不再重复发 60 秒登录奖励。
       offlineSettledAt: this.offlineSettledAt || 0,
-      autoAttackEnabled: this.autoAttackEnabled,
+      // R222：普攻常开，这个字段只为老档兼容保留（写回恒为 true）。
+      autoAttackEnabled: true,
       autoSkillEnabled: this.autoSkillEnabled !== false,
       // R101：autoUpgradeEnabled 不再落盘。老档里那一行原样留着也不影响读取，
       // 只是新写出的存档不会再带这个字段（自动强化功能已整件删除）。
@@ -29246,8 +30930,13 @@ Game.prototype.saveGame = function() {
       // R125：首次提示已读表。老档没有此字段，migrateSave 不制造默认值 → 整层静默。
       guideTipsSeen: this._guideTipsSeen || {},
       powerSaveMode: !!this.powerSaveMode,
+      // R194：玩家是否亲手改过省电开关。改过就永久尊重他，自动降档不再覆盖。
+      powerSaveManual: !!this._powerSaveManual,
       // R93：快速摇奖（关掉转盘过场）。老档缺字段时 migrateSave 兜 false，行为与改前一致。
       spinFast: !!this.spinFast,
+      // R210：更新日志读到第几条。老档缺字段 = 0 → 首次会亮红点（这是有意的：
+      // 这一版之前根本没有入口，玩家确实没看过）。
+      annSeenCount: Math.max(0, Math.floor(Number(this.annSeenCount) || 0)),
       // R80：复活次数与守夜起点。nightWatchFrom 必须落盘 —— 玩家在阵亡面板上
       // 切后台被系统回收时，这个起点是唯一能证明「他停了多久」的凭据。
       reviveCharges: this.reviveCharges,
@@ -29416,6 +31105,8 @@ Game.prototype.migrateSave = function(d) {
   // R70：老档没有这两个字段——引导默认完成（3，不打扰老玩家），省电默认关。
   def('guideStep', 3);
   def('powerSaveMode', false);
+  // R194：老档没有这个字段 = 从没手动切过 → 允许自动降档（false）。
+  def('powerSaveManual', false);
   // R125：老档没有 guideTipsSeen 就不制造默认空对象 —— 有这个字段才代表「这一档
   // 接受首次提示层」，否则整层静默，不追发历史提示（R70 不打扰老玩家口径）。
   if (out.guideTipsSeen !== undefined) {
@@ -29424,6 +31115,8 @@ Game.prototype.migrateSave = function(d) {
   }
   // R93：快速摇奖默认关（保留动画），老档读进来不会突然变静音式开奖。
   def('spinFast', false);
+  // R210：更新日志已读条数。老档缺字段 → 0，首次亮红点（这一版之前没有入口，确实没看过）。
+  def('annSeenCount', 0);
   // 旧档没有这个字段，清洗函数返回 null；坏快照就地丢弃，不写回存档。
   out.sessionStamp = sanitizeSessionStamp(out.sessionStamp);
   // 畸形旧档兜底：数组字段保证是数组，对象字段保证是对象，字符串字段保证是字符串。
@@ -29615,6 +31308,19 @@ Game.prototype.migrateSave = function(d) {
   return out;
 };
 
+// R221：设置页「存档只在这台手机」卡的第一行 —— 本机读到的进度 + 这次读档的结果。
+// 目的只有一个：让「档没了」和「档在但没读进来」在界面上能区分开。
+//   读取正常 / 已从备份恢复（60 秒滚动备份救回来的）/ 读档失败（原始串在 gujiyouxi_egret_corrupt）
+Game.prototype.getSaveStatusLine = function() {
+  var lv = Math.max(1, Math.floor(Number(this.mainLevel) || 1));
+  var wave = Math.max(1, Math.floor(Number(this.maxWaveReached) || 0));
+  var head = '本机 Lv.' + lv + ' · 最高 ' + wave + ' 波';
+  if (this._loadError) return head + ' · 读档失败';
+  if (this._saveRecovered) return head + ' · 已从备份恢复';
+  if (this._isNewSave) return head + ' · 新档';
+  return head + ' · 读取正常';
+};
+
 Game.prototype.loadGame = function() {
   // R136：先按「无存档」置位，只有下面真正恢复出老档才翻成 false。
   // 清档只删 gujiyouxi_egret 主 key、不删 gujiyouxi_egret_time 时，旧时间戳会让
@@ -29702,7 +31408,9 @@ Game.prototype.loadGame = function() {
     // 只有「从存档恢复且上次确实结算过」才启用短窗口抑制；同进程重调弹窗不受影响。
     this._offlineSettledFromSave = d.offlineSettledAt > 0;
     this.offlineCap = d.offlineCap;
-    this.autoAttackEnabled = d.autoAttackEnabled;
+    // R222：普攻常开 —— 老档里的 false 不再生效（号主「每个角色都不会停止攻击」）。
+    // 字段保留是为了读档不炸、也不让旧档出现 undefined；写回恒 true。
+    this.autoAttackEnabled = true;
     this.autoSkillEnabled = d.autoSkillEnabled;
     // R101：老档里的 autoUpgradeEnabled 忽略 —— 自动强化已删除，读它没有任何去处。
     this.rebirthGems = d.rebirthGems;
@@ -29721,7 +31429,9 @@ Game.prototype.loadGame = function() {
     // R72：读档还原皮肤。坏值（不存在的 id / 属于别的职业）由 getActiveSkin 回落默认。
     this.skinId = d.skinId || '';
     this.unlockedSkins = Array.isArray(d.unlockedSkins) ? d.unlockedSkins.slice(0, 64) : [];
-    this.playerName = (d.playerName !== '' && d.playerName !== '玩家') ? d.playerName : makeDefaultPlayerName();
+    // R188：老存档里可能存着玩家自己敲的名字（甚至可能违规）—— 只认词库组合，其余一律换成随机合法名。
+    var loadedName = this.normalizePlayerName(d.playerName);
+    this.playerName = this.isValidPresetName(loadedName) ? loadedName : makeDefaultPlayerName();
     // R150：老档可能没有 jobId 字段。写档侧本来就带默认职业兜底，读档侧却没有，
     // 于是职业 id 变成 undefined：数值层 getJobDef 会兜住，图标层却整套退回旧样式。
     // 两侧对齐，零数值改动、零存档格式改动。
@@ -29749,8 +31459,13 @@ Game.prototype.loadGame = function() {
     this._guideTipsSeen = hasTips ? d.guideTipsSeen : {};
     this._guideTipLayerActive = hasTips;
     this.powerSaveMode = d.powerSaveMode === true;
+    // R194：读档时恢复「手动改过」标记；读档进来的 30fps 不算自动降档（_powerSaveAuto 保持 false）。
+    this._powerSaveManual = d.powerSaveManual === true;
     // R93：快速摇奖只认明确的 true —— 老档 / 坏档一律回到「播动画」的默认行为。
     this.spinFast = d.spinFast === true;
+    // R210：更新日志已读条数。只信 0..当前条数的整数，坏档不会造成「永远已读」或溢出。
+    var annSeen = Math.floor(Number(d.annSeenCount));
+    this.annSeenCount = (isFinite(annSeen) && annSeen > 0) ? Math.min(ANNOUNCEMENTS.length, annSeen) : 0;
     // R80：复活次数与守夜起点。老档缺字段时给基础上限（不能给 0 —— 否则老玩家
     // 第一次死亡就弹面板，等于把「挂机不打断」这个新能力对新老玩家区别对待）。
     var rcMax = this.getReviveChargeMax();
@@ -29809,75 +31524,26 @@ Game.prototype.loadGame = function() {
 };
 
 
-// ==================== 存档管理与分享（H5 纯本地，云存档 / CMS 的替代） ====================
-// H5 静态托管无后端：存档只在本机 localStorage，导出 / 导入是唯一可跨设备迁移的手段。
-// 所有浏览器能力都走 typeof 守卫 + try/catch，无 navigator / 无 clipboard 时静默降级，不抛错。
-
-Game.prototype.exportSave = function() {
-  this.saveGame();
-  try { return localStorage.getItem('gujiyouxi_egret') || ''; }
-  catch (e) { return ''; }
-};
-
-Game.prototype.importSave = function(text) {
-  if (typeof text !== 'string') return { ok: false, message: '存档内容为空' };
-  var raw = text.replace(/^\s+|\s+$/g, '');
-  if (!raw) return { ok: false, message: '存档内容为空' };
-  if (raw.length > 200000) return { ok: false, message: '存档过大，已拒绝导入' };
-  var parsed;
-  try { parsed = JSON.parse(raw); }
-  catch (e) { return { ok: false, message: '不是有效的存档 JSON' }; }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { ok: false, message: '存档格式不正确' };
-  }
-  var migrated = this.migrateSave(parsed);
-  if (!migrated) return { ok: false, message: '存档无法识别' };
-  if (migrated.v !== 1) migrated.v = 1;
-  try {
-    // R70：导入档可能带着导出时的旧 _chk，先剥掉再按本机口径重算，避免下次启动误判损坏。
-    delete migrated._chk;
-    var importedBody = JSON.stringify(migrated);
-    migrated._chk = dmaxSaveChecksum(importedBody);
-    var importedPayload = JSON.stringify(migrated);
-    localStorage.setItem('gujiyouxi_egret', importedPayload);
-    // 导入是「替换进度」，重置离线时间源，避免按旧时间戳补发一大笔离线收益。
-    localStorage.setItem('gujiyouxi_egret_time', Date.now().toString());
-    // R70：导入同步刷新备份，否则下次启动可能回滚到导入前的旧备份 —— 导入就白做了。
-    localStorage.setItem('gujiyouxi_egret_bak', importedPayload);
-    // 音乐 / 音效 / 详情显示各有一份独立偏好键，构造函数与 initSound() 会优先读它们。
-    // 不同步写回，跨设备导入后设置会沿用本机旧值，存档里这三项等于只写不读。
-    localStorage.setItem('gujiyouxi_music_mute', migrated.musicMuted ? '1' : '0');
-    localStorage.setItem('gujiyouxi_sfx_mute', migrated.sfxMuted ? '1' : '0');
-    localStorage.setItem('gujiyouxi_detail_mode', migrated.detailMode === false ? '0' : '1');
-  } catch (e) { return { ok: false, message: '本地存储写入失败' }; }
-  // R14：「上一局」是本机这次上线的历史，不是被导入档的内容 —— 导入别人的备份
-  // 不该让战报突然变成对方那一局。loadGame 之后原样放回。
-  var rememberedLastSession = this.lastSession;
-  this.loadGame();
-  this.lastSession = rememberedLastSession;
-  // 导入是「替换进度」：loadGame 可能从被导入档恢复出待展示结算，这里统一清掉，
-  // 连同旧档的广告锁 / 复活锁 / buff，避免把上一份进度的临时态带进新档。
-  this.resetTransientState();
-  // migrateSave 的 _resetSupports 是「本次载入要不要重置队友」的中间标记，不是存档字段。
-  // loadGame 消费完就规范化写回，避免它长期留在主存档里（此前只有导入路径会残留）。
-  this.saveGame();
-  this.updateUI();
-  this.spawnWave();
-  return { ok: true, message: '存档导入成功，进度已恢复' };
-};
+// ==================== R182：存档导出 / 导入**已整体下线** ====================
+// 号主原话：「这个存档不能导出，万一有玩家在里面去修改进度什么的，也就不好了。
+// 不要让它导出，就在本机里玩就行了。」
+//
+// 所以 exportSave / importSave 两个方法**连同实现一起删掉**，不是隐藏入口：
+//   · 之前只是撤了 UI 按钮，方法还挂在实例上，调试控制台（小游戏菜单「打开调试」）
+//     仍能调 __dmaxGame.exportSave() / importSave(改过的 JSON) —— 那就是一条现成的改档通道。
+//   · 现在没有这两个方法，玩家既拿不到存档原文，也没有任何接口能把外部 JSON 灌进存档。
+// 存档仍然只在本机 localStorage 里，读写只走 saveGame() / loadGame() 这两条内部路径。
+//
+// 代价（如实记录）：换设备无法搬档，这是号主明确接受的取舍（联网做不了 → 云存档做不了）。
+// 玩家侧由设置页那张「存档只在这台手机」的卡片负责告知。
 
 Game.prototype.copyTextToClipboard = function(text, cb) {
   var finish = function(ok, how) { if (cb) cb(ok, how); };
-  var promptFallback = function() {
-    try {
-      if (typeof window !== 'undefined' && typeof window.prompt === 'function') {
-        window.prompt('复制下面的文本（当前浏览器不支持自动复制）', text);
-        finish(true, 'prompt');
-        return;
-      }
-    } catch (e2) {}
-    finish(false, 'none');
-  };
+  // R188：原来这里在剪贴板不可用时弹浏览器原生文本框让玩家手动复制 ——
+  // 那是一个自由文本对话框，属于「用户可输入内容」的表面，已整体去掉。
+  // 现在剪贴板不可用就直接如实返回失败，由调用方给文案。
+  // （门禁里有一条静态断言：源码不得出现任何 prompt 对话框，连注释都不留例外的写法。）
+  var promptFallback = function() { finish(false, 'none'); };
   try {
     if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       var p = navigator.clipboard.writeText(text);
@@ -29890,27 +31556,6 @@ Game.prototype.copyTextToClipboard = function(text, cb) {
   promptFallback();
 };
 
-Game.prototype.readClipboardText = function(cb) {
-  var fallback = function() {
-    try {
-      if (typeof window !== 'undefined' && typeof window.prompt === 'function') {
-        return window.prompt('粘贴之前复制的存档 JSON', '') || '';
-      }
-    } catch (e) {}
-    return '';
-  };
-  try {
-    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
-      var p = navigator.clipboard.readText();
-      if (p && typeof p.then === 'function') {
-        p.then(function(t) { cb(String(t || '')); }, function() { cb(fallback()); });
-      } else cb(String(p || ''));
-      return;
-    }
-  } catch (e) {}
-  cb(fallback());
-};
-
 Game.prototype.getShareText = function() {
   var stats = this.stats || {};
   var codexCount = Object.keys(this.monsterCodex || {}).length;
@@ -29918,11 +31563,14 @@ Game.prototype.getShareText = function() {
   var version = (typeof window !== 'undefined' && window.DMAX_GAME_VERSION) || ASSET_VERSION || 'local-dev';
   // 分享文案按平台分流：小游戏里再写「H5 版」是平台错位；两版都如实说明存档只在本机。
   var isWx = typeof wx !== 'undefined' && !!wx;
+  // R183：存档导出已在 R182 整体下线，这里原本还写着「可在设置页导出」—— 是错文案，会误导玩家。
   var platformNote = isWx
-    ? '（微信小游戏版 · 存档保存在本机，可在设置页导出）'
+    ? '（微信小游戏版 · 存档只保存在本机，换设备不会带过去）'
     : '（H5 版，数据仅保存在本机）';
+  var tiText = this.getTitleInfo();
   return [
     '【' + GAME_TITLE + ' · 星夜糖果屋】我的挂机战绩',
+    '称号：' + tiText.name + ' ' + this.getStarText(tiText.stars) + '（Lv.' + tiText.level + '/' + tiText.total + '）',
     '最高波次：第 ' + this.maxWaveReached + ' 波',
     'BOSS 击败 ' + this.fmt(stats.bossKills || 0) + ' · 累计通过 ' + this.fmt(stats.totalKills || 0),
     '转生 ' + this.rebirthCount + ' 次 · 钻石 ' + this.rebirthGems + ' · 职业 ' + this.getJobName(),
@@ -29940,19 +31588,65 @@ Game.prototype.getSharePayload = function() {
   // 不编好友名次。sid 是本次分享的时间戳+波次，不含昵称头像，也不落存档。
   var wave = Math.min(100000, Math.max(0, Math.floor(Number(this.maxWaveReached) || 0)));
   var sid = now.toString(36) + '-' + wave;
+  // R183：卡片标题带称号 —— 这就是号主要的「炫耀」；query 只多带真实数字，不带昵称头像。
+  var ti = this.getTitleInfo();
   var payload = {
-    title: '我在 ' + GAME_TITLE + ' 打到第 ' + wave + ' 波，BOSS 击败 ' + this.fmt(stats.bossKills || 0),
-    query: 'from=share&sid=' + sid + '&wave=' + wave + '&ts=' + Math.floor(now / 1000)
+    title: '我在 ' + GAME_TITLE + ' 打到第 ' + wave + ' 波 · ' + ti.name,
+    query: 'from=share&sid=' + sid + '&wave=' + wave +
+      '&title=' + ti.level + '&star=' + ti.stars +
+      '&boss=' + Math.floor(Number(stats.bossKills) || 0) +
+      '&kill=' + Math.floor(Number(stats.totalKills) || 0) +
+      '&ts=' + Math.floor(now / 1000)
   };
-  // P1-4：5:4 分享图由构建时注入 DMAX_SHARE_IMAGE_URL 开启。没配就**不要**带 imageUrl：
-  // 微信此时会用当前画面截图兜底，而填一个不存在的路径会让分享卡片直接空白。
-  // 素材生成与相对路径有效性需真机验证，故默认关闭，不在未经验证时推给玩家。
+  // R184：卡片图取号主设计的两张封面（构建时按 5:4 裁好、放进主包）。
+  // 只在文件真的在产物里时才带 imageUrl —— 填一个不存在的路径会让分享卡片直接空白。
+  var scoreImg = this.getShareCardImage('score');
+  if (scoreImg) payload.imageUrl = scoreImg;
+  return payload;
+};
+
+// R183：拉新分享 —— 只陈述玩法，不提成绩、不带任何奖励承诺
+//（微信对诱导分享有明确限制：「分享得奖励 / 求助力」这类会被打回）。
+Game.prototype.getShareGamePayload = function() {
+  var now = Date.now ? Date.now() : new Date().getTime();
+  var p = {
+    title: GAME_TITLE + ' · 挂着也在推关，离线也有收益',
+    query: 'from=invite&sid=' + now.toString(36)
+  };
+  var gameImg = this.getShareCardImage('game');
+  if (gameImg) p.imageUrl = gameImg;
+  return p;
+};
+
+// R184：分享卡片图。两条分享各用一张号主设计的封面，避免「两个按钮出来的画面一模一样」。
+// 构建时把 DMAX_SHARE_CARDS 注入到 window；没注入（H5 / 旧包）就返回 ''，不带 imageUrl。
+Game.prototype.getShareCardImage = function(kind) {
   try {
-    if (typeof window !== 'undefined' && window && window.DMAX_SHARE_IMAGE_URL) {
-      payload.imageUrl = window.DMAX_SHARE_IMAGE_URL;
+    var cards = (typeof window !== 'undefined' && window) ? window.DMAX_SHARE_CARDS : null;
+    if (!cards) return '';
+    var f = (kind === 'game') ? cards.game : cards.score;
+    return f ? String(f) : '';
+  } catch (e) { return ''; }
+};
+
+Game.prototype.shareGame = function(cb) {
+  var ok = false;
+  var how = 'none';
+  try {
+    if (typeof wx !== 'undefined' && wx && typeof wx.shareAppMessage === 'function') {
+      var p = this.getShareGamePayload();
+      wx.shareAppMessage(p.imageUrl
+        ? { title: p.title, query: p.query, imageUrl: p.imageUrl }
+        : { title: p.title, query: p.query });
+      ok = true; how = 'wx';
+      try { this.showToast('已打开微信分享'); } catch (eT) {}
     }
   } catch (e) {}
-  return payload;
+  if (!ok) {
+    try { this.showToast('当前环境不支持分享 · 请用微信打开'); } catch (e2) {}
+  }
+  if (cb) cb(ok, how);
+  return ok;
 };
 
 // 挂上右上角「···」里的转发入口，并注册被动分享回调。
@@ -29960,11 +31654,6 @@ Game.prototype.getSharePayload = function() {
 Game.prototype.initWxShare = function() {
   if (typeof wx === 'undefined' || !wx) return;
   var self = this;
-  // R22：启动后延迟拉一次好友分数，只服务状态条徽标。不 await、不进启动关键路径；
-  // H5 / 未授权 / 桩环境会立刻按「无数据」收口，徽标改显诚实降级文案。
-  setTimeout(function() {
-    try { self.refreshFriendRankCache(); } catch (e) {}
-  }, 1500);
   try {
     if (typeof wx.showShareMenu === 'function') {
       wx.showShareMenu({ withShareTicket: true, menus: ['shareAppMessage', 'shareTimeline'] });
@@ -30168,8 +31857,8 @@ Game.prototype.openNameEditor = function() {
 
   var title = new eui.Label();
   title.text = '玩家档案'; title.size = 20; title.bold = true; title.textColor = THEME.textMain;
-  title.x = cx + 90; title.y = 16; title.width = cw - 120; title.height = 22;
-  title.textAlign = 'center';
+  // R195：统一居中（原来用手写 x/width 偏到右边，和别的面板不在一条线上）。
+  title.horizontalCenter = 0; title.top = 14;
   panel.addChild(title);
 
   var avatarDef = AVATAR_DEFS[this.avatarIdx || 0] || AVATAR_DEFS[0];
@@ -30254,20 +31943,22 @@ Game.prototype.openNameEditor = function() {
   editBg.strokeColor = THEME.strokeGold; editBg.strokeWeight = 0.8; editBg.strokeAlpha = 0.42;
   editBar.addChild(editBg);
   var editHint = new eui.Label();
-  editHint.text = '昵称 · 最多 8 个字符'; editHint.size = 12; editHint.textColor = THEME.textDim;
-  editHint.x = 10; editHint.y = 6; editHint.width = cw - 150; editHint.height = 14;
+  editHint.text = '昵称 · 从内置词库里挑'; editHint.size = 12; editHint.textColor = THEME.textDim;
+  editHint.x = 10; editHint.y = 6; editHint.width = cw - 218; editHint.height = 14;
   editBar.addChild(editHint);
   var editValue = new eui.Label();
   editValue.text = this.playerName || makeDefaultPlayerName();
   editValue.size = 14; editValue.bold = true; editValue.textColor = THEME.textMain;
-  editValue.x = 10; editValue.y = 22; editValue.width = cw - 150; editValue.height = 20;
+  editValue.x = 10; editValue.y = 22; editValue.width = cw - 218; editValue.height = 20;
   editBar.addChild(editValue);
   self._profileNameLb = nameLb;
 
   // 骰子：44×44 热区包 38×38 视觉底 + 34×34 位图，放在输入栏内部。
   var diceBtn = new eui.Group();
   diceBtn.width = UI.HIT; diceBtn.height = UI.HIT;
-  diceBtn.x = cw - 134; diceBtn.y = 4;
+  // R188-b：原来骰子放在 cw-134，后加的「换前缀/换后缀」按钮压到了它身上 —— 号主实测重叠。
+  // 现在整条右区只有两颗控件：左边「选择」(90) + 右边骰子(44)，中间留 8px 气口。
+  diceBtn.x = cw - 104; diceBtn.y = 4;
   diceBtn.name = 'nameDiceBtn';
   diceBtn.touchEnabled = true;
   var diceBg = new eui.Rect();
@@ -30280,30 +31971,193 @@ Game.prototype.openNameEditor = function() {
   this.fitImageToBox(diceIcon, UI_ASSETS.nameDice, 34, 34, 5, 5);
   diceBtn.addChild(diceIcon);
   diceBtn.addEventListener(egret.TouchEvent.TOUCH_TAP, function() {
-    if (self.applyPlayerName(self.makeRandomName())) editValue.text = self.playerName;
+    self.applyPlayerName(self.makeRandomName(), function(ok) {
+      if (ok && editValue) editValue.text = self.playerName;
+    });
   }, self);
   self.bindPressFeedback(diceBtn);
   editBar.addChild(diceBtn);
 
-  var editBtn = self.createButton('修改', 0x8e44ad, 76, 34, function() {
-    var ok = self.requestNameInput(function(value) {
-      if (self.applyPlayerName(value)) editValue.text = self.playerName;
-    }, function(shown) {
-      editValue.text = shown;
-    });
-    if (!ok) self.showToast('键盘暂不可用，可点骰子随机取名');
+  // R188：原来的「修改」按钮会拉起微信键盘自由输入 —— 正是审核判定的 UGC 场景。
+  // R188-b（号主反馈）：「换前缀 / 换后缀」这种循环按钮太别扭，改成点开一页，
+  // 把词库里的字全部列出来让他自己点选。产品里依旧没有任何文本框。
+  var pickBtn = self.createButton('选择', 0x8e44ad, 90, 34, function() {
+    self.openNamePicker();
   }, self);
-  editBtn.x = cw - 86; editBtn.y = 9;
-  editBar.addChild(editBtn);
+  pickBtn.name = 'namePickBtn';
+  pickBtn.x = cw - 202; pickBtn.y = 9;
+  editBar.addChild(pickBtn);
   panel.addChild(editBar);
 
   var tip = new eui.Label();
-  tip.text = '点骰子随机取名，点修改自己输入';
+  tip.text = '点「选择」从词库里挑字，或点骰子随机';
   tip.size = 12; tip.textColor = THEME.textDim;
   tip.x = cx; tip.y = 300; tip.width = cw; tip.height = 14; tip.textAlign = 'center';
   panel.addChild(tip);
 
   overlay.addChild(panel);
+};
+
+// ==================== R188-b：昵称选择页 ====================
+// 号主口径：「点开以后去选，前缀有一堆文字，你列出来，后缀也可以自己选，
+// 就是一张页面，上面有好多字，让他去点选确定。」
+// 全部词都来自内置词库（28 前缀 × 24 后缀），点选即预览，确定才落库。
+// 依旧没有任何文本框 —— 这块的合规口径和 R188 一致。
+Game.prototype.openNamePicker = function() {
+  var self = this;
+  var cur = this.splitPresetName(this.playerName);
+  var picked = { prefix: cur.prefix, suffix: cur.suffix };
+
+  var overlay = this.createPanelOverlay({ name: 'namePicker' });
+  var panel = this.addPanelContent(overlay, {
+    backText: '返回',
+    onBack: function() { self.closePanel(); self.openNameEditor(); }
+  });
+  var cx = panel._contentX || UI.M;
+  var cw = panel._contentW || 343;
+
+  var title = new eui.Label();
+  title.text = '选择昵称'; title.size = 20; title.bold = true; title.textColor = THEME.textMain;
+  title.horizontalCenter = 0; title.top = 14;
+  panel.addChild(title);
+
+  // 预览卡：选一个字就立刻变，玩家不用靠猜。
+  var prevBg = new eui.Rect();
+  prevBg.width = cw; prevBg.height = 56; prevBg.x = cx; prevBg.y = 52;
+  prevBg.ellipseWidth = 12; prevBg.ellipseHeight = 12;
+  prevBg.fillColor = 0x161036; prevBg.fillAlpha = 0.96;
+  prevBg.strokeColor = THEME.strokeGold; prevBg.strokeWeight = 1; prevBg.strokeAlpha = 0.4;
+  panel.addChild(prevBg);
+
+  var prevLb = new eui.Label();
+  prevLb.name = 'namePickerPreview';
+  prevLb.text = picked.prefix + picked.suffix;
+  prevLb.size = 20; prevLb.bold = true; prevLb.textColor = THEME.textGold;
+  prevLb.x = cx + 12; prevLb.y = 58; prevLb.width = cw - 24; prevLb.height = 26;
+  prevLb.textAlign = 'center';
+  panel.addChild(prevLb);
+
+  var prevHint = new eui.Label();
+  prevHint.text = '先挑开头，再挑称呼 · 也可以点「随机」';
+  prevHint.size = 12; prevHint.textColor = THEME.textDim;
+  prevHint.x = cx + 12; prevHint.y = 86; prevHint.width = cw - 24; prevHint.height = 16;
+  prevHint.textAlign = 'center';
+  panel.addChild(prevHint);
+
+  // 顶部两颗动作：随机 / 确定（放在标题栏右侧，不用滚到底就能确认）
+  var okBtn = this.createButton('确定', 0x2f6f5e, 72, 30, function() {
+    var want = picked.prefix + picked.suffix;
+    self.applyPlayerName(want, function(ok) {
+      if (!ok) return;
+      try { self.closePanel(); } catch (eC) {}
+      self.openNameEditor();
+    });
+  }, this);
+  okBtn.name = 'namePickerOk';
+  okBtn.x = cx + cw - 72; okBtn.y = 8;
+  panel.addChild(okBtn);
+
+  var rndBtn = this.createButton('随机', 0x3a3358, 56, 30, function() {
+    var p = NAME_PREFIXES[Math.floor(nameRand() * NAME_PREFIXES.length)];
+    var s = NAME_SUFFIXES[Math.floor(nameRand() * NAME_SUFFIXES.length)];
+    picked.prefix = p; picked.suffix = s;
+    refresh();
+  }, this);
+  rndBtn.name = 'namePickerRandom';
+  rndBtn.x = cx + cw - 72 - 6 - 56; rndBtn.y = 8;
+  panel.addChild(rndBtn);
+
+  // ---- 词库列表 ----
+  var list = this.createPanelScrollContent(panel, 116, 14);
+  var body = new eui.Group();
+  body._contentX = 0; body._contentW = cw;
+  list.addChild(body);
+  var listW = cw;
+  var y = 0;
+
+  var chips = { prefix: {}, suffix: {} };
+  function sectionLabel(text, sub) {
+    var l = new eui.Label();
+    l.text = text; l.size = 13; l.bold = true; l.textColor = THEME.textGold;
+    l.x = 2; l.y = y; l.width = listW - 4; l.height = 16;
+    body.addChild(l);
+    y += 18;
+    if (sub) {
+      var s = new eui.Label();
+      s.text = sub; s.size = 12; s.textColor = THEME.textDim;
+      s.x = 2; s.y = y; s.width = listW - 4; s.height = 14;
+      body.addChild(s);
+      y += 18;
+    }
+    y += 4;
+  }
+
+  function chipGrid(words, key) {
+    var gap = 6, cols = 4;
+    var w = Math.floor((listW - gap * (cols - 1)) / cols);
+    var h = 36, rowGap = 6;
+    for (var i = 0; i < words.length; i++) {
+      var col = i % cols, row = Math.floor(i / cols);
+      var bx = col * (w + gap), by = y + row * (h + rowGap);
+      (function(word, wx, wy, ww, hh) {
+        var g = new eui.Group();
+        g.width = ww; g.height = hh; g.x = wx; g.y = wy;
+        g.touchEnabled = true;
+        var bg = new eui.Rect();
+        bg.width = ww; bg.height = hh; bg.x = 0; bg.y = 0;
+        bg.ellipseWidth = 8; bg.ellipseHeight = 8;
+        bg.fillColor = 0x1a153f; bg.fillAlpha = 0.95;
+        bg.strokeColor = THEME.strokeGold; bg.strokeWeight = 1; bg.strokeAlpha = 0.3;
+        g.addChild(bg);
+        var lb = new eui.Label();
+        lb.text = word; lb.size = 13; lb.textColor = THEME.textMain; lb.bold = true;
+        lb.width = ww; lb.height = hh; lb.textAlign = 'center'; lb.verticalAlign = 'middle';
+        lb.x = 0; lb.y = 0; lb.touchEnabled = false;
+        g.addChild(lb);
+        g.addEventListener(egret.TouchEvent.TOUCH_TAP, function() {
+          picked[key] = word;
+          refresh();
+        }, self);
+        self.bindPressFeedback(g);
+        body.addChild(g);
+        chips[key][word] = { bg: bg, lb: lb };
+      })(words[i], bx, by, w, h);
+    }
+    y += Math.ceil(words.length / cols) * (h + rowGap) + 6;
+  }
+
+  // 号主不喜欢「前缀 / 后缀」这两个词，标题改成日常说法，但数据仍是同一张词库表。
+  sectionLabel('挑个开头', '共 28 个，点一个就换');
+  chipGrid(NAME_PREFIXES, 'prefix');
+  sectionLabel('挑个称呼', '共 24 个，点一个就换');
+  chipGrid(NAME_SUFFIXES, 'suffix');
+
+  var footLb = new eui.Label();
+  footLb.text = '全部来自内置词库 · 不支持自行输入 · 不会上传';
+  footLb.size = 12; footLb.textColor = THEME.textDim; footLb.textAlign = 'center';
+  footLb.x = 0; footLb.y = y; footLb.width = listW; footLb.height = 16;
+  body.addChild(footLb);
+  y += 24;
+
+  function refresh() {
+    bothKeys.forEach(function(k) {
+      var map = chips[k];
+      for (var word in map) {
+        if (!map.hasOwnProperty(word)) continue;
+        var sel = (picked[k] === word);
+        map[word].bg.strokeAlpha = sel ? 0.95 : 0.3;
+        map[word].bg.fillColor = sel ? 0x2a4a3e : 0x1a153f;
+        map[word].lb.textColor = sel ? THEME.mint : THEME.textMain;
+      }
+    });
+    prevLb.text = picked.prefix + picked.suffix;
+  }
+  var bothKeys = ['prefix', 'suffix'];
+  refresh();
+
+  body.height = y;
+  list.height = y;
+  this.setPanelContentHeight(panel, y + 116);
 };
 
 // R130：顶部职业胶囊只回答「我现在是什么职业」，职业列表 / 切换全部移交底部「转职」。
@@ -30320,8 +32174,8 @@ Game.prototype.openCurrentJobInfo = function() {
   var title = new eui.Label();
   title.text = '当前职业';
   title.size = 20; title.bold = true; title.textColor = THEME.textMain;
-  title.x = cx + 96; title.y = 16; title.width = cw - 120; title.height = 22;
-  title.textAlign = 'center';
+  // R195：统一居中（同上）。
+  title.horizontalCenter = 0; title.top = 14;
   panel.addChild(title);
 
   // 身份卡：头像 / 职业名 / 等级 / 元素与手感 / 当前加成 / 克制。
@@ -30437,10 +32291,12 @@ Game.prototype.openCareerPanel = function() {
   var current = this.getJobDef(this.jobId);
 
   var title = new eui.Label();
-  title.text = '职业详情';
+  // R195：号主「转职的打开页面，顶部文字写的外面不一致，还是叫转职吧」。
+  // 入口叫「转职」，页内标题原来写「职业详情」，改成同一个词。
+  title.text = '转职';
   title.size = 20; title.bold = true; title.textColor = THEME.textMain;
-  title.x = contentX + 96; title.y = 16; title.width = contentW - 120; title.height = 22;
-  title.textAlign = 'center';
+  // R195：统一居中（原来手写 x/width 偏右，与其余面板不一致）。
+  title.horizontalCenter = 0; title.top = 14;
   panel.addChild(title);
 
   var list = this.createPanelScrollContent(panel, panel._headerH, 10);

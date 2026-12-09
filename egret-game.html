@@ -155,7 +155,10 @@
     .cover-fill {
       height: 100%; width: 0%; border-radius: 99px;
       background: linear-gradient(90deg, #7be8b7, #fbbf24 55%, #c7a7ff);
-      transition: width 200ms ease;
+      /* R196：进度条改由 JS 逐帧缓动驱动（bootEase / bootStep），条宽每帧写 0.1% 精度。
+         这里再叠一层 200ms CSS 过渡等于二次低通，只会让条永远追不上真实值、
+         收尾还要多等 200ms 才到 100%。所以过渡关掉，平滑只由曲线负责。 */
+      transition: none;
     }
     .cover-meta {
       display: flex; justify-content: space-between; margin-top: 9px;
@@ -247,8 +250,6 @@
     }
     #start-screen .hint { margin-top: 10px; font-size: 11px; color: #9a90bb; line-height: 1.6; }
     #start-screen .ver { margin-top: 8px; font-size: 10px; color: #8d84a8; letter-spacing: .5px; word-break: break-all; }
-    #start-screen .privacy-btn { margin-top: 6px; background: none; border: 0; color: #b9aede; font-size: 11px; text-decoration: underline; cursor: pointer; padding: 2px 6px; }
-    #start-screen .privacy-btn:active { opacity: .7; }
 
     /*
      * R155（号主「加载完后又弹出了这个开始冒险，没有意义，去掉吧」）：
@@ -421,7 +422,6 @@
       <div class="divider"></div>
       <button type="button" class="btn" id="start-btn">开始冒险</button>
       <div class="hint">点击进入并开启音效 · 6 秒后自动进入</div>
-      <button type="button" class="privacy-btn" id="privacy-btn">隐私保护指引</button>
       <div class="ver" id="start-version"></div>
     </div>
     <div class="cover-bottom">
@@ -454,6 +454,7 @@
     H5 的 navigator.share 在桌面 / 多数浏览器不存在，原逻辑只能退化成复制一段纯文字；
     本面板由宿主页用 canvas 现场合成海报，微信小游戏端不加载本页、仍走 wx.shareAppMessage。
   -->
+
   <div id="dmax-share-panel" role="dialog" aria-label="分享战绩海报" aria-hidden="true">
     <div id="dmax-share-mask"></div>
     <div id="dmax-share-card">
@@ -874,12 +875,12 @@
     var container = document.getElementById('game-container');
     // 版本号同时是 game.js / 所有图片的 cache-buster（game.js 里的 ASSET_VERSION 取此值）。
     // 约定：任何 game.js 或图片内容变更都必须 bump 这个值，否则用户会拿到 10 分钟缓存里的旧文件。
-    var BUILD_VERSION = 'gameplay-20261204-r175-1';
+    var BUILD_VERSION = 'gameplay-20261209-r232-1';
 // R174（2026-12-04）：微信后台上传版本号从「构建号推出 1.0.rN」改成**独立声明**。
 // 原因：上架版本要跨到 1.1，而构建号是「日期 + 轮次」，两者不是一条线；
 // 继续用 '1.0.' + rN 会推出 1.0.174，既不是号主要的 1.1，也会让版本语义越走越歪。
 // 构建号仍负责缓存击穿（assetUrl 的 ?v=）与追溯；上传版本只管后台那一栏。
-var UPLOAD_VERSION = '1.1.0';
+var UPLOAD_VERSION = '1.5.7';
     window.DMAX_GAME_VERSION = BUILD_VERSION;
     // ===== R145：加载封面最小停留（号主「封面好看，稍微延迟几秒，首页文字要让用户看清」）=====
     // 备案硬要求「游戏开始画面显著位置全文登载《健康游戏忠告》+ 备案编号 + 适龄提示」，
@@ -947,7 +948,6 @@ var UPLOAD_VERSION = '1.1.0';
     var bootPct = document.getElementById('boot-pct');
     var bootCount = document.getElementById('boot-count');
     var bootDone = false;
-    var bootPctValue = 0;
     var bootGuardTimer = null;
     var bootErrPoll = null;
     var bootNote = document.getElementById('boot-note');
@@ -1029,30 +1029,9 @@ var UPLOAD_VERSION = '1.1.0';
     var startAutoTimer = null;
     var startDismissed = false;
 
-    // R126 合规代码侧：号主明确「初期还开不了流量主」，本轮不接任何广告位；
-    // 但好友榜用了微信朋友关系数据，玩家必须能查到平台隐私保护指引。
-    // R147：平台指引要 MP 后台声明并审核通过后才存在，旧代码没传 fail 回调，
-    // 未配置时点击完全无反应。现在 fail 也把「为什么打不开 + 本游戏怎么处理数据」
-    // 如实写进开始页提示行，H5 下同样给完整说明，绝不静默。
-    var privacyBtn = document.getElementById('privacy-btn');
-    if (privacyBtn) {
-      privacyBtn.addEventListener('click', function (evPrivacy) {
-        evPrivacy.preventDefault(); evPrivacy.stopPropagation();
-        var hintEl = document.querySelector('#start-screen .hint');
-        var localNote = '进度、设置只存本机；好友榜授权仅用于展示微信头像昵称与分数。不读取手机号/位置/相册/麦克风。';
-        try {
-          if (typeof wx !== 'undefined' && wx && typeof wx.openPrivacyContract === 'function') {
-            wx.openPrivacyContract({
-              fail: function() {
-                if (hintEl) hintEl.textContent = '官方指引暂未发布（MP 后台声明未通过审核）。' + localNote;
-              }
-            });
-            return;
-          }
-        } catch (ePrivacy) {}
-        if (hintEl) hintEl.textContent = localNote + '完整《小程序隐私保护指引》在微信小游戏内查看。';
-      });
-    }
+    // R180：号主决定走单机 —— 游戏不处理任何用户个人信息，H5 也就不再需要隐私入口
+    // 与 wx.openPrivacyContract 跳转。原来那一整段（含 R147 / R176 的两次整改）随好友榜
+    // 一起下线：没有个人信息可处理，就没有协议可指，提审口径也就不存在「点开无反应」。
     window.DMAX_START_STATE = 'idle';
     window.DMAX_START_AUTOMS = START_AUTO_MS;
 
@@ -1148,13 +1127,118 @@ var UPLOAD_VERSION = '1.1.0';
       }
     });
 
+    // ==================== R196：加载进度「丝滑化」 ====================
+    // 号主 2026-12-08 原话：「开始的时候卡在零…跟正常进度没关系，又突然到 90 多了，
+    // 这个体验不好，你做的要不然就丝滑一点」。
+    //
+    // 根因（不是玄学，两处都是「跳档」）：
+    //   ① 卡片上的 "0%" 是 DOM 里写死的初值。第一支引擎脚本（egret.min.js）下载期间
+    //      没有任何进度事件，冷启动要等 1~3 秒才写进第一个值 —— 这就是「卡在零」；
+    //   ② 之后每一档都是「事件到了就整段改」：脚本 8→32%、素材 36→88%（并发 12 张，
+    //      完成一批就跳一次 ≈4%）、runEgret 完 92%、收尾 100%。每次都在一帧里跳过去 ——
+    //      这就是「突然到 90 多」。
+    //
+    // 修法（与微信端 buildEgretWxgame.js 的 dmaxBootEase 同一套曲线，两端同源）：
+    //   调用点只写「真实进度 bootTarget」，显示值 bootShown 由 rAF 逐帧缓动逼近：
+    //   · 真实值前进 → 0.22s 半衰期指数追赶：过程看得见，不会跳格；
+    //   · 真实值停住 → 4s 半衰期向「真实值 + 8%」蠕升，封顶 98.5%：
+    //     弱网也不会一动不动的假死感，同时绝不虚报 100%；
+    //   · 100% 只在真收尾时给；条宽逐帧写（0.1% 精度），百分比文字只在整数位变化时写，
+    //     避免 60 次/秒的 textContent 写入引起排版抖动。
+    // 曲线是纯函数 bootEase()，H5 这条由 audit/smoke-browser.js 的 S6 在真实浏览器里
+    // 逐 15ms 采样条宽复核（单调 / 跳幅 / 停滞三项断言）；微信端那条由
+    // scripts/probeBootProgress.js 用假时钟复算真实产物。
+    var DMAX_BOOT_AHEAD = 0.08;
+    var DMAX_BOOT_CEIL = 0.985;
+    var DMAX_BOOT_CATCHUP_HALF = 0.22;
+    var DMAX_BOOT_CREEP_HALF = 4.0;
+    // 追赶速率上限（%/秒）：指数追赶在 gap 很大时首帧会迈得过大（0.42→0.72 这种
+    // 阶段跳变实测单帧 7.6%），限速到 60%/s 后一帧最多 3%，观感是「一口气刷上去」，
+    // 不是「一格一格跳」。微信端 buildEgretWxgame.js 用同一组常量。
+    var DMAX_BOOT_MAX_RATE = 0.6;
+    var DMAX_BOOT_TICK_MS = 40;
+    var bootTarget = 0.02;        // 真实进度（0..1），只增不减
+    var bootShown = 0.015;        // 显示进度（0..1），只由 bootStep 推高
+    var bootClockAt = 0;
+    var bootLoopOn = false;
+    var bootPaintWidth = -1;
+    var bootPaintInt = -1;
+    var bootPaintedAt = -1;
+
+    function bootEase(shown, target, dtSec) {
+      var dt = dtSec > 0 ? Math.min(0.25, dtSec) : 0;
+      if (dt <= 0) return shown;
+      if (shown < target) {
+        var gap = target - shown;
+        var step = Math.max(gap * (1 - Math.pow(0.5, dt / DMAX_BOOT_CATCHUP_HALF)), 0.06 * dt);
+        step = Math.min(step, DMAX_BOOT_MAX_RATE * dt);
+        return Math.min(target, shown + Math.max(step, 0.0015));
+      }
+      var cap = Math.min(DMAX_BOOT_CEIL, target + DMAX_BOOT_AHEAD);
+      if (shown >= cap) return shown;
+      return Math.min(cap, shown + (cap - shown) * (1 - Math.pow(0.5, dt / DMAX_BOOT_CREEP_HALF)));
+    }
+
+    function bootPaint() {
+      var p = Math.max(0, Math.min(1, bootShown));
+      var widthPct = Math.round(p * 1000) / 10;      // 0.1% 精度，够平滑又不写碎
+      bootPaintedAt = p;
+      if (bootFill && widthPct !== bootPaintWidth) {
+        bootPaintWidth = widthPct;
+        bootFill.style.width = widthPct + '%';
+      }
+      var intPct = p >= 1 ? 100 : Math.floor(p * 100);
+      if (bootPct && intPct !== bootPaintInt) {
+        bootPaintInt = intPct;
+        bootPct.textContent = intPct + '%';
+      }
+    }
+
+    // 值每帧都前进，只在「距上次落笔累计 < 0.06%」时跳过 DOM 写入。
+    // （按单帧变化判重会让蠕升期的每帧都刚好低于阈值 → 画面彻底假死。）
+    function bootStep(dtMs) {
+      bootShown = bootEase(bootShown, bootTarget, (dtMs || 0) / 1000);
+      if (bootShown - bootPaintedAt < 0.0006 && !(bootShown >= 1 && bootPaintedAt < 1)) return;
+      bootPaint();
+      // 到 100% 就收环：之后 3s 停留期间不需要再动任何东西。
+      if (bootShown >= 1) bootStopLoop();
+    }
+
+    function bootTick() {
+      if (!bootLoopOn) return;
+      var now = Date.now();
+      var dt = bootClockAt ? (now - bootClockAt) : 0;
+      bootClockAt = now;
+      bootStep(dt);
+      bootSchedule();
+    }
+
+    function bootSchedule() {
+      if (!bootLoopOn) return;
+      if (typeof window !== 'undefined' && window.requestAnimationFrame) {
+        window.requestAnimationFrame(bootTick);
+      } else {
+        setTimeout(bootTick, DMAX_BOOT_TICK_MS);
+      }
+    }
+
+    function bootStartLoop() {
+      if (bootLoopOn) return;
+      bootLoopOn = true;
+      bootClockAt = 0;
+      bootSchedule();
+    }
+
+    function bootStopLoop() {
+      bootLoopOn = false;
+    }
+
+    // 唯一入口：写真实进度（单调）+ 阶段文案，显示值交给缓动。
     function setBootLoading(text, pct) {
       if (!bootEl || bootDone) return;
-      var v = Math.max(0, Math.min(100, Number(pct) || 0));
-      if (v > bootPctValue) bootPctValue = v;   // 失败重试时百分比不回跳
+      var v = Math.max(0, Math.min(100, Number(pct) || 0)) / 100;
+      if (v > bootTarget) bootTarget = v;   // 失败重试时百分比不回跳
       if (bootSub) bootSub.textContent = text || '正在准备游戏…';
-      if (bootFill) bootFill.style.width = bootPctValue + '%';
-      if (bootPct) bootPct.textContent = bootPctValue + '%';
       if (bootCount) {
         var m = /素材预加载\s*(\d+)\s*\/\s*(\d+)/.exec(text || '');
         if (m) bootCount.textContent = '素材 ' + m[1] + ' / ' + m[2];
@@ -1167,6 +1251,9 @@ var UPLOAD_VERSION = '1.1.0';
       if (bootNote && typeof window !== 'undefined' && window.DMAX_PRELOAD_ASSETS) {
         bootNote.textContent = '本版共 ' + window.DMAX_PRELOAD_ASSETS.length + ' 项素材';
       }
+      // R196：写完真实值就把缓动环拉起来，并立刻画一帧（首帧不再是写死的 0%）。
+      bootStartLoop();
+      bootPaint();
     }
 
     function showBootError(msg) {
@@ -1311,7 +1398,7 @@ var UPLOAD_VERSION = '1.1.0';
         active--;
         if (!ok) failed.push({ src: src, tries: tries || 0, critical: !!critical[src] });
         statusEl.textContent = '素材预加载 ' + doneCount + '/' + total + (failed.length ? '，失败重试 ' + failed.length : '');
-        setBootLoading('素材预加载 ' + doneCount + '/' + total, 35 + Math.floor(doneCount / total * 45));
+        setBootLoading('素材预加载 ' + doneCount + '/' + total, 36 + Math.floor(doneCount / total * 52));
         if (doneCount >= total && !finished) {
           if (failed.length) {
             retryFailed();
@@ -1525,7 +1612,9 @@ var UPLOAD_VERSION = '1.1.0';
       s.onload = function() {
         var name = scripts[idx].split('/').pop();
         statusEl.textContent = (idx+1) + '/' + scripts.length + ' OK ' + name;
-        setBootLoading('加载 ' + name, 8 + Math.floor((idx + 1) / scripts.length * 24));
+        // R196：把「第几支 / 共几支」写进阶段文案，慢网下一眼能看出还在跑、不是卡死。
+        setBootLoading('加载 ' + (idx + 1) + '/' + scripts.length + ' ' + name,
+          8 + Math.floor((idx + 1) / scripts.length * 24));
         loadScript(idx + 1);
       };
       s.onerror = function() {
@@ -1536,6 +1625,11 @@ var UPLOAD_VERSION = '1.1.0';
       document.head.appendChild(s);
     }
 
+    // R196：首帧就把「真实进度」钉在 2% 并拉起缓动环。
+    // 旧实现在第一支引擎脚本返回前没有任何写入，卡片上是 DOM 写死的 0%，
+    // 冷启动时能停 1~3 秒（号主「开始的时候卡在零」）。现在起步就有数字，
+    // 而且从 2% 开始一直以可见速度往上走。
+    setBootLoading('正在准备引擎…', 2);
     loadScript(0);
   </script>
 </body>
