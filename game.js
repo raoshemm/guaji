@@ -85,6 +85,7 @@ var UI = {
 };
 function uiLH(size) { return UI.LH[size] || (size + 4); }
 
+
 // R131 · 首页两排按钮共用同一套 7 列网格。375 = 5 + (47*7 + 6*6) + 5。
 // 技能栏 / 底部导航 / 微信端 band 表全部取这组值，逐格 x 才能对齐。
 var HOME_GRID = { count: 7, cell: 47, gap: 6, pad: 5 };
@@ -151,27 +152,15 @@ var UI_ASSETS = {
   supportMochi: assetUrl('assets/image2-character-sheets/v4/support-mochi-v4.png'),
   supportPopsicle: assetUrl('assets/image2-character-sheets/v4/support-popsicle-v4.png'),
   supportCake: assetUrl('assets/image2-character-sheets/v4/support-cake-v4.png'),
-  supportCandyR: assetUrl('assets/image2-character-sheets/v4/support-candy-v4.png'),
-  supportLocked: assetUrl('assets/ui/sprites/support-locked.png'),
   supportHidden: assetUrl('assets/image2-character-sheets/hidden/support-hidden-silhouette-white-v1.png'),
-  topCheckin: assetUrl('assets/image2-white-assets/layout-v2/top-checkin-white.png'),
-  topDailyTask: assetUrl('assets/image2-white-assets/layout-v2/top-daily-task-white.png'),
-  topMail: assetUrl('assets/image2-white-assets/layout-v2/top-mail-white.png'),
-  hudBoss: assetUrl('assets/image2-white-assets/top-hud-v1/top-boss-white.png'),
-  hudCodex: assetUrl('assets/image2-white-assets/top-hud-v1/top-codex-white.png'),
   hudCheckin: assetUrl('assets/generated/home-icons-v4/quick-checkin-v4.png'),
   hudDailyTask: assetUrl('assets/generated/home-icons-v4/quick-daily-task-v4.png'),
-  hudMail: assetUrl('assets/image2-white-assets/top-hud-v1/top-mail-white.png'),
-  hudAnnouncement: assetUrl('assets/image2-white-assets/top-hud-v1/top-announcement-white.png'),
   hudRebirth: assetUrl('assets/generated/home-icons-v4/nav-rebirth-v4.png'),
-  hudEnergy: assetUrl('assets/image2-white-assets/top-hud-v1/top-energy-white.png'),
   brandDmax: assetUrl('assets/image2-brand/dmax-v1/dmax-title-badge-compact-runtime.png'),
   skillLightWand: assetUrl('assets/image2-white-assets/layout-v2/skill-light-wand-white.png'),
   skillHeavySlash: assetUrl('assets/image2-white-assets/layout-v2/skill-heavy-slash-white.png'),
-  skillIceCombo: assetUrl('assets/image2-white-assets/layout-v2/skill-ice-combo-white.png'),
   skillSkullCritical: assetUrl('assets/image2-white-assets/layout-v2/skill-skull-critical-white.png'),
   skillGreenWhirlwind: assetUrl('assets/image2-white-assets/layout-v2/skill-green-whirlwind-white.png'),
-  skillThunderbolt: assetUrl('assets/image2-white-assets/layout-v2/skill-thunderbolt-white.png'),
   skillStarMeteor: assetUrl('assets/image2-white-assets/layout-v2/skill-star-meteor-white.png'),
   // R114：护盾位 / 回复位的生图补齐。原兜底表这两位是 null，运行时会退回
   // drawSkillIcon 的矢量盾与十字，跟成套厚涂生图卡片风格断裂（号主目检指出）。
@@ -183,30 +172,22 @@ var UI_ASSETS = {
   upgradeSkill: assetUrl('assets/generated/upgrade-icons-v1/upgrade-skill-v1.png'),
   upgradeSupport: assetUrl('assets/generated/upgrade-icons-v1/upgrade-support-v1.png'),
   upgradeEquipment: assetUrl('assets/generated/upgrade-icons-v1/upgrade-equipment-v1.png'),
-  upgradeLevelup: assetUrl('assets/generated/upgrade-icons-v1/upgrade-levelup-v1.png'),
-  upgradeBatch: assetUrl('assets/generated/upgrade-icons-v1/upgrade-batch-v1.png'),
   upgradeArchive: assetUrl('assets/generated/upgrade-icons-v1/upgrade-archive-v1.png'),
   upgradeGold: assetUrl('assets/generated/upgrade-icons-v1/upgrade-gold-v1.png'),
-  codexBook: assetUrl('assets/generated/codex-icons-v1/codex-book-v1.png'),
   codexMonster: assetUrl('assets/generated/codex-icons-v1/codex-monster-v1.png'),
   codexBoss: assetUrl('assets/generated/codex-icons-v1/codex-boss-v1.png'),
   codexUnknown: assetUrl('assets/generated/codex-icons-v1/codex-unknown-v1.png'),
   codexResearch: assetUrl('assets/generated/codex-icons-v1/codex-research-v1.png'),
   codexWeakness: assetUrl('assets/generated/codex-icons-v1/codex-weakness-v1.png'),
-  codexKills: assetUrl('assets/generated/codex-icons-v1/codex-kills-v1.png'),
   codexProgress: assetUrl('assets/generated/codex-icons-v1/codex-progress-v1.png'),
   moduleSpinWheel: assetUrl('assets/generated/module-icons-v1/module-spin-wheel-v1.png'),
   moduleSpinGift: assetUrl('assets/generated/module-icons-v1/module-spin-gift-v1.png'),
   moduleSpinTicket: assetUrl('assets/generated/module-icons-v1/module-spin-ticket-v1.png'),
   moduleSpinJackpot: assetUrl('assets/generated/module-icons-v1/module-spin-jackpot-v1.png'),
-  moduleRebirthGem: assetUrl('assets/generated/module-icons-v1/module-rebirth-gem-v1.png'),
-  moduleRebirthPortal: assetUrl('assets/generated/module-icons-v1/module-rebirth-portal-v1.png'),
   moduleRebirthTalent: assetUrl('assets/generated/module-icons-v1/module-rebirth-talent-v1.png'),
   moduleRebirthHourglass: assetUrl('assets/generated/module-icons-v1/module-rebirth-hourglass-v1.png'),
-  moduleVaultChest: assetUrl('assets/generated/module-icons-v1/module-vault-chest-v1.png'),
   moduleVaultRelic: assetUrl('assets/generated/module-icons-v1/module-vault-relic-v1.png'),
   moduleVaultDiamondPouch: assetUrl('assets/generated/module-icons-v1/module-vault-diamond-pouch-v1.png'),
-  moduleVaultEnergyPotion: assetUrl('assets/generated/module-icons-v1/module-vault-energy-potion-v1.png'),
   topHudGold: assetUrl('assets/generated/top-hud-icons-v1/top-hud-gold-v1.png'),
   topHudDiamond: assetUrl('assets/generated/top-hud-icons-v1/top-hud-diamond-blue-v1.png'),
   topHudSettings: assetUrl('assets/generated/home-icons-v4/quick-settings-v4.png'),
@@ -238,11 +219,9 @@ var UI_ASSETS = {
   // R129：五职业晨光 / 霜月各有一套独立生图造型（见 hero-skins-v2 登记）。
   heroMageDawn: assetUrl('assets/generated/hero-skins-v1/hero-mage-dawn-v1.png'),
   heroMageFrost: assetUrl('assets/generated/hero-skins-v1/hero-mage-frost-v1.png'),
-  heroMageVoid: assetUrl('assets/generated/hero-skins-v1/hero-mage-void-v1.png'),
   // R72：同造型裁出的近景头像（128x128），供 HUD / 升级栏与战场立绘保持同源。
   avatarMageDawn: assetUrl('assets/generated/hero-skins-v1/avatar-mage-dawn-v1.png'),
   avatarMageFrost: assetUrl('assets/generated/hero-skins-v1/avatar-mage-frost-v1.png'),
-  avatarMageVoid: assetUrl('assets/generated/hero-skins-v1/avatar-mage-void-v1.png'),
   heroBladeMage: assetUrl('assets/generated/hero-jobs-v1/hero-blade-mage-v1.png'),
   heroStarOracle: assetUrl('assets/generated/hero-jobs-v1/hero-star-oracle-v1.png'),
   heroSpiritGuard: assetUrl('assets/generated/hero-jobs-v1/hero-spirit-guard-v1.png'),
@@ -421,42 +400,28 @@ UI_ASSET_SIZES[UI_ASSETS.supportCone] = { w: 418, h: 418 };
 UI_ASSET_SIZES[UI_ASSETS.supportMochi] = { w: 418, h: 418 };
 UI_ASSET_SIZES[UI_ASSETS.supportPopsicle] = { w: 418, h: 418 };
 UI_ASSET_SIZES[UI_ASSETS.supportCake] = { w: 418, h: 418 };
-UI_ASSET_SIZES[UI_ASSETS.supportCandyR] = { w: 418, h: 418 };
-UI_ASSET_SIZES[UI_ASSETS.supportLocked] = { w: 44, h: 56 };
 UI_ASSET_SIZES[UI_ASSETS.supportHidden] = { w: 1254, h: 1254 };
-UI_ASSET_SIZES[UI_ASSETS.topCheckin] = { w: 248, h: 120 };
-UI_ASSET_SIZES[UI_ASSETS.topDailyTask] = { w: 248, h: 120 };
-UI_ASSET_SIZES[UI_ASSETS.topMail] = { w: 248, h: 120 };
-UI_ASSET_SIZES[UI_ASSETS.hudBoss] = { w: 1254, h: 1254 };
-UI_ASSET_SIZES[UI_ASSETS.hudCodex] = { w: 1254, h: 1254 };
-UI_ASSET_SIZES[UI_ASSETS.hudCheckin] = { w: 102, h: 84 };
-UI_ASSET_SIZES[UI_ASSETS.hudDailyTask] = { w: 102, h: 84 };
-UI_ASSET_SIZES[UI_ASSETS.hudMail] = { w: 1254, h: 1254 };
-UI_ASSET_SIZES[UI_ASSETS.hudAnnouncement] = { w: 1254, h: 1254 };
-UI_ASSET_SIZES[UI_ASSETS.hudRebirth] = { w: 102, h: 84 };
-UI_ASSET_SIZES[UI_ASSETS.hudEnergy] = { w: 1254, h: 1254 };
+UI_ASSET_SIZES[UI_ASSETS.hudCheckin] = { w: 128, h: 128 };
+UI_ASSET_SIZES[UI_ASSETS.hudDailyTask] = { w: 128, h: 128 };
+UI_ASSET_SIZES[UI_ASSETS.hudRebirth] = { w: 128, h: 128 };
 UI_ASSET_SIZES[UI_ASSETS.brandDmax] = { w: 1148, h: 730 };
 UI_ASSET_SIZES[UI_ASSETS.skillLightWand] = { w: 188, h: 192 };
 UI_ASSET_SIZES[UI_ASSETS.skillHeavySlash] = { w: 188, h: 192 };
-UI_ASSET_SIZES[UI_ASSETS.skillIceCombo] = { w: 188, h: 192 };
 UI_ASSET_SIZES[UI_ASSETS.skillSkullCritical] = { w: 188, h: 192 };
 UI_ASSET_SIZES[UI_ASSETS.skillGreenWhirlwind] = { w: 188, h: 192 };
-UI_ASSET_SIZES[UI_ASSETS.skillThunderbolt] = { w: 188, h: 192 };
 UI_ASSET_SIZES[UI_ASSETS.skillStarMeteor] = { w: 188, h: 192 };
 UI_ASSET_SIZES[UI_ASSETS.skillGuardShield] = { w: 188, h: 192 };
 UI_ASSET_SIZES[UI_ASSETS.skillGuardHeal] = { w: 188, h: 192 };
-UI_ASSET_SIZES[UI_ASSETS.navRecruit] = { w: 102, h: 84 };
+UI_ASSET_SIZES[UI_ASSETS.navRecruit] = { w: 128, h: 128 };
 // R51：构建脚本注入的皮肤覆盖表用的是裸路径（不带 ?v=），与 UI_ASSETS 的 key 不同。
 // 不单独登记就会走 _placeImageInBox 的 {w:boxW,h:boxH} 回退，把成套卡片拉伸变形。
 var _R51_SKILL_DIR = 'assets/image2-white-assets/layout-v2/';
 UI_ASSET_SIZES[_R51_SKILL_DIR + 'skill-light-wand-white.png'] = { w: 188, h: 192 };
 UI_ASSET_SIZES[_R51_SKILL_DIR + 'skill-heavy-slash-white.png'] = { w: 188, h: 192 };
-UI_ASSET_SIZES[_R51_SKILL_DIR + 'skill-ice-combo-white.png'] = { w: 188, h: 192 };
 UI_ASSET_SIZES[_R51_SKILL_DIR + 'skill-skull-critical-white.png'] = { w: 188, h: 192 };
 UI_ASSET_SIZES[_R51_SKILL_DIR + 'skill-green-whirlwind-white.png'] = { w: 188, h: 192 };
-UI_ASSET_SIZES[_R51_SKILL_DIR + 'skill-thunderbolt-white.png'] = { w: 188, h: 192 };
 UI_ASSET_SIZES[_R51_SKILL_DIR + 'skill-star-meteor-white.png'] = { w: 188, h: 192 };
-UI_ASSET_SIZES['assets/generated/home-icons-v3/nav-recruit-v3.png'] = { w: 102, h: 84 };
+UI_ASSET_SIZES['assets/generated/home-icons-v3/nav-recruit-v3.png'] = { w: 128, h: 128 };
 // R52：不登记会被 _placeImageInBox 回退成目标框尺寸，把角色拉扁。
 UI_ASSET_SIZES[UI_ASSETS.topHudStone] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.elemPhys] = { w: 160, h: 160 };
@@ -465,10 +430,8 @@ UI_ASSET_SIZES[UI_ASSETS.elemTrue] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.heroTraineeMage] = { w: 418, h: 418 };
 UI_ASSET_SIZES[UI_ASSETS.heroMageDawn] = { w: 418, h: 418 };
 UI_ASSET_SIZES[UI_ASSETS.heroMageFrost] = { w: 418, h: 418 };
-UI_ASSET_SIZES[UI_ASSETS.heroMageVoid] = { w: 418, h: 418 };
 UI_ASSET_SIZES[UI_ASSETS.avatarMageDawn] = { w: 128, h: 128 };
 UI_ASSET_SIZES[UI_ASSETS.avatarMageFrost] = { w: 128, h: 128 };
-UI_ASSET_SIZES[UI_ASSETS.avatarMageVoid] = { w: 128, h: 128 };
 // R82：隐藏款立绘 418x418 / 同裁头像 128x128。同时登记裸路径，
 // 防止产物层用不带版本号的路径查表时回退成目标框尺寸把角色拉扁。
 var R82_HIDDEN_PATHS = [
@@ -519,33 +482,25 @@ UI_ASSET_SIZES[UI_ASSETS.upgradeHero] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.upgradeSkill] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.upgradeSupport] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.upgradeEquipment] = { w: 160, h: 160 };
-UI_ASSET_SIZES[UI_ASSETS.upgradeLevelup] = { w: 160, h: 160 };
-UI_ASSET_SIZES[UI_ASSETS.upgradeBatch] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.upgradeArchive] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.upgradeGold] = { w: 160, h: 160 };
-UI_ASSET_SIZES[UI_ASSETS.codexBook] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.codexMonster] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.codexBoss] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.codexUnknown] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.codexResearch] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.codexWeakness] = { w: 160, h: 160 };
-UI_ASSET_SIZES[UI_ASSETS.codexKills] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.codexProgress] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.moduleSpinWheel] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.moduleSpinGift] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.moduleSpinTicket] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.moduleSpinJackpot] = { w: 160, h: 160 };
-UI_ASSET_SIZES[UI_ASSETS.moduleRebirthGem] = { w: 160, h: 160 };
-UI_ASSET_SIZES[UI_ASSETS.moduleRebirthPortal] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.moduleRebirthTalent] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.moduleRebirthHourglass] = { w: 160, h: 160 };
-UI_ASSET_SIZES[UI_ASSETS.moduleVaultChest] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.moduleVaultRelic] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.moduleVaultDiamondPouch] = { w: 160, h: 160 };
-UI_ASSET_SIZES[UI_ASSETS.moduleVaultEnergyPotion] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.topHudGold] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.topHudDiamond] = { w: 160, h: 160 };
-UI_ASSET_SIZES[UI_ASSETS.topHudSettings] = { w: 102, h: 84 };
+UI_ASSET_SIZES[UI_ASSETS.topHudSettings] = { w: 128, h: 128 };
 UI_ASSET_SIZES[UI_ASSETS.topHudBoss] = { w: 160, h: 160 };
 UI_ASSET_SIZES[UI_ASSETS.avatarStarMage] = { w: 192, h: 192 };
 UI_ASSET_SIZES[UI_ASSETS.avatarSwordApprentice] = { w: 192, h: 192 };
@@ -553,14 +508,14 @@ UI_ASSET_SIZES[UI_ASSETS.avatarForestArcher] = { w: 192, h: 192 };
 UI_ASSET_SIZES[UI_ASSETS.avatarShrineHealer] = { w: 192, h: 192 };
 UI_ASSET_SIZES[UI_ASSETS.avatarShadowRogue] = { w: 192, h: 192 };
 UI_ASSET_SIZES[UI_ASSETS.avatarCrystalKnight] = { w: 192, h: 192 };
-UI_ASSET_SIZES[UI_ASSETS.navUpgrade] = { w: 102, h: 84 };
-UI_ASSET_SIZES[UI_ASSETS.navCodex] = { w: 102, h: 84 };
+UI_ASSET_SIZES[UI_ASSETS.navUpgrade] = { w: 128, h: 128 };
+UI_ASSET_SIZES[UI_ASSETS.navCodex] = { w: 128, h: 128 };
 UI_ASSET_SIZES[UI_ASSETS.navSpinWheel] = { w: 232, h: 192 };
 UI_ASSET_SIZES[UI_ASSETS.navSupermarket] = { w: 232, h: 192 };
-UI_ASSET_SIZES[UI_ASSETS.navRanking] = { w: 102, h: 84 };
+UI_ASSET_SIZES[UI_ASSETS.navRanking] = { w: 128, h: 128 };
 UI_ASSET_SIZES[UI_ASSETS.navShop] = { w: 232, h: 192 };
-UI_ASSET_SIZES[UI_ASSETS.navCareer] = { w: 102, h: 84 };
-UI_ASSET_SIZES[UI_ASSETS.navVault] = { w: 102, h: 84 };
+UI_ASSET_SIZES[UI_ASSETS.navCareer] = { w: 128, h: 128 };
+UI_ASSET_SIZES[UI_ASSETS.navVault] = { w: 128, h: 128 };
 // R131：微信端 DMAX_WX_HOME_ICONS 用的是**不带 ?v= 的裸路径**。
 // 漏登记会让 _placeImageInBox 回退成目标框尺寸，把 102x84 的图硬拉成 40x26
 // —— 这正是号主说的「图标变形」的根因，不是素材本身画歪了。
@@ -576,8 +531,12 @@ var R131_ICON_PATHS = [
   'assets/generated/home-icons-v4/nav-codex-v4.png',
   'assets/generated/home-icons-v4/nav-ranking-v4.png'
 ];
+// R257-B：这 10 张（快捷 3 + 导航 7）已统一为 128×128 方图。
+// 旧值 102×84 只在微信端会命中（assetUrl 返回裸路径，与这里的裸路径同键），
+// 把 42×42 图标框算成 42×35 —— 真机底部导航「被压扁」的根因；H5 因为 assetUrl 带 ?v= 查询串
+// 查不到这组裸键，所以 H5 实拍一直正常。不要再改回非方形尺寸。
 for (var r131i = 0; r131i < R131_ICON_PATHS.length; r131i++) {
-  UI_ASSET_SIZES[R131_ICON_PATHS[r131i]] = { w: 102, h: 84 };
+  UI_ASSET_SIZES[R131_ICON_PATHS[r131i]] = { w: 128, h: 128 };
 }
 
 // R66：法师七技能图标一一对应技能名（整套 AI 重做，192x192 透明底）。
@@ -818,38 +777,22 @@ var SKILL_TIP_HOLD_MS = 420;   // 长按多久弹说明；短于常见误触，�
 // 顺时针冷却扇形：12 点起笔，随剩余 CD 收缩，图标按顺时针方向逐渐露出。
 // 用 40 段折线近似而非 drawArc —— Egret 各版本角度单位不一致，折线最稳。
 function drawCdSweep(g, ratio) {
-  // Egret Graphics 有 clear()；单测桩只记录 ops，没有这个方法 —— 两边都要能重绘。
+  // R257：真机上技能一进冷却，旧版「大圆盘扇形 + 金色圆环 + 白针」会把 42px 图标/卡片边框/标签
+  // 一起盖住（圆环半径 22 往下越过 y=43 的标签行），底部看着像被挤压变形；H5 验收图恰好没冷却。
+  // 改为只盖图标区域的圆角深色纱 + 图标底部剩余冷却条：卡片、图标轮廓、标签都完整露出。
   if (typeof g.clear === 'function') g.clear();
   else if (g.ops) g.ops.length = 0;
   if (!(ratio > 0)) return;
-  var r = Math.min(1, ratio), R = 22;
-  var a0 = -Math.PI / 2, a1 = a0 + Math.PI * 2 * r;
-  var steps = Math.max(3, Math.ceil(28 * r));
-  // 实拍订正：一整条 beginFill→连续 lineTo→endFill 的扇形在 Egret 5.2 下
-  // 只画出描边、填充不落地（屏幕上只剩一根竖线）。改成逐三角形独立闭合路径，
-  // 每片都 beginFill/endFill，填充才真的盖上图标。
-  for (var i = 0; i < steps; i++) {
-    var p = a0 + (a1 - a0) * i / steps;
-    var q = a0 + (a1 - a0) * (i + 1) / steps;
-    g.beginFill(0x050918, 0.72);
-    g.moveTo(0, 0);
-    g.lineTo(Math.cos(p) * R, Math.sin(p) * R);
-    g.lineTo(Math.cos(q) * R, Math.sin(q) * R);
-    g.lineTo(0, 0);
-    g.endFill();
-  }
-  // 实拍第二处订正：深底上光有填充读不出「扇形」，只像图标整体变暗。
-  // 沿外缘补一条金色弧，把「暗到哪 / 亮到哪」的分界画出来，方向才看得见。
-  g.lineStyle(2.2, 0xffd166, 0.92);
-  g.moveTo(Math.cos(a0) * R, Math.sin(a0) * R);
-  for (var k = 1; k <= steps; k++) {
-    var ak = a0 + (a1 - a0) * k / steps;
-    g.lineTo(Math.cos(ak) * R, Math.sin(ak) * R);
-  }
-  // 白色半径线 = 顺时针前进端，玩家能看出「它在往哪边走」
-  g.lineStyle(1.6, 0xffffff, 0.8);
-  g.moveTo(0, 0);
-  g.lineTo(Math.cos(a1) * R, Math.sin(a1) * R);
+  var r = Math.max(0.0001, Math.min(1, ratio));
+  g.beginFill(0x070b1c, 0.56);
+  g.drawRoundRect(4, 3, 38, 39, 8, 8);
+  g.endFill();
+  g.beginFill(0x121735, 0.92);
+  g.drawRoundRect(7, 35, 32, 5, 4, 4);
+  g.endFill();
+  g.beginFill(0xffd98a, 0.98);
+  g.drawRoundRect(7, 35, Math.max(2, 32 * r), 5, 4, 4);
+  g.endFill();
 }
 
 var UPGRADE_ICON_ASSETS = {
@@ -857,8 +800,6 @@ var UPGRADE_ICON_ASSETS = {
   skill: UI_ASSETS.upgradeSkill,
   support: UI_ASSETS.upgradeSupport,
   equipment: UI_ASSETS.upgradeEquipment,
-  levelup: UI_ASSETS.upgradeLevelup,
-  batch: UI_ASSETS.upgradeBatch,
   archive: UI_ASSETS.upgradeArchive,
   gold: UI_ASSETS.upgradeGold
 };
@@ -1095,12 +1036,12 @@ var ELEMENT_DEFS = {
 // 每秒伤害预算（CONFIG.manualDamageCapPerSec）共同管，前者由 softCap / intervalMs /
 // hitCount / ramps 管。分开的理由：手感可以大胆差异化，强度不能。
 var JOB_MANUAL_DEFAULT = {
-  softCap: 6,          // 1 秒窗口内有效点击上限 —— 「点几下会卡」的那个数
+  softCap: 5,          // 1 秒窗口内有效点击上限 —— 「点几下会卡」的那个数
   intervalMs: 0,       // 两次有效点击的最小间隔，慢节奏职业才有
   hitScale: 1,         // 单段伤害 = 一次平A × hitScale
   hitCount: 1,         // 一次点击结算几段（灵卫者是双击）
   costMult: 1,         // 单次耗能倍率
-  rampEvery: 3,        // 窗口内每 N 击，单次耗能 +1（0 = 不递增）
+  rampEvery: 2,        // 窗口内每 N 击，单次耗能 +1（0 = 不递增）
   capScale: 1,         // 每秒伤害预算倍率，默认 1（不打折也不加码）
   comboGain: 1,        // 连击加成的强度倍率（法师最陡，剑士几乎不要）
   critChance: 0,       // 本职业自带的额外暴击率（不进 buffs，只对手动生效）
@@ -1266,13 +1207,11 @@ function makeDefaultPlayerName() {
 }
 
 var CODEX_ICON_ASSETS = {
-  book: UI_ASSETS.codexBook,
   monster: UI_ASSETS.codexMonster,
   boss: UI_ASSETS.codexBoss,
   unknown: UI_ASSETS.codexUnknown,
   research: UI_ASSETS.codexResearch,
   weakness: UI_ASSETS.codexWeakness,
-  kills: UI_ASSETS.codexKills,
   progress: UI_ASSETS.codexProgress
 };
 
@@ -1281,14 +1220,10 @@ var MODULE_ICON_ASSETS = {
   spinGift: UI_ASSETS.moduleSpinGift,
   spinTicket: UI_ASSETS.moduleSpinTicket,
   spinJackpot: UI_ASSETS.moduleSpinJackpot,
-  rebirthGem: UI_ASSETS.moduleRebirthGem,
-  rebirthPortal: UI_ASSETS.moduleRebirthPortal,
   rebirthTalent: UI_ASSETS.moduleRebirthTalent,
   rebirthHourglass: UI_ASSETS.moduleRebirthHourglass,
-  vaultChest: UI_ASSETS.moduleVaultChest,
   vaultRelic: UI_ASSETS.moduleVaultRelic,
   vaultDiamondPouch: UI_ASSETS.moduleVaultDiamondPouch,
-  vaultEnergyPotion: UI_ASSETS.moduleVaultEnergyPotion
 };
 
 var NAV_ICON_ASSETS = {
@@ -1480,9 +1415,19 @@ var CONFIG = {
   // 现有 `DPS × 0.03` 是错的：金币/秒 ∝ DPS × w^-0.30，用 DPS 当基准会随波次漂移
   // （实测 30 波 9.3× / 150 波 22.3× / 1000 波 17.4× 在线产出）。改为锚定波次式，
   // 收益/秒 = η × (DPS ÷ 单只怪血) × 单只金币，三档波次恒定为在线的 η。
-  offlineEta: 0.50,         // 活着离开
-  nightwatchEta: 0.25,      // 死在面板上离开（号主：这一档要更低）
-  offlineAnchorGap: 9,      // 安全垫：锚定波 = min(历史最高, 当前) − 9
+  offlineEta: 0.50,         // 活着离开（0–2h 的基准档；结算按 offlineEtaBands 分段）
+  nightwatchEta: 0.25,      // 死在面板上离开（0–2h 的基准档；结算按 nightwatchEtaBands 分段）
+  offlineEtaBands: [
+    { endSec: 7200, eta: 0.50 },
+    { endSec: 28800, eta: 0.25 },
+    { endSec: 86400, eta: 0.125 }
+  ],
+  nightwatchEtaBands: [
+    { endSec: 7200, eta: 0.25 },
+    { endSec: 28800, eta: 0.125 },
+    { endSec: 86400, eta: 0.0625 }
+  ],
+  offlineAnchorGap: 12,     // 安全垫：锚定波 = min(历史最高, 当前) − 12
   reviveGraceSec: 3,
   reviveGraceReduce: 0.50,
   // R35 手动点击节流：全部纯会话态，零存档字段、不碰 Math.random。
@@ -1490,9 +1435,9 @@ var CONFIG = {
   // R59：8 → 6。人手连续点击的实测上限是 5~6 次/秒（12 秒窗口内平均 5 上下），
   // 8 给了连点器整整 60% 的额外结算空间。收到 6 之后：想点 5 次/秒的正常玩家仍有 20% 余量，
   // 连点器再快也只按 6 次结算 —— 这是「手速换伤害」这条路上最后一个可调闸门。
-  manualClickSoftCap: 6,          // 每秒有效点击上限；超出按上限结算，不加惩罚
-  manualEnergyRampEvery: 3,       // 窗口内每 3 次点击，单次耗能再 +1
-  manualEnergyCostMax: 4,         // 单次耗能封顶，避免高频瞬间清空
+  manualClickSoftCap: 5,          // 每秒有效点击上限；超出按上限结算，不加惩罚
+  manualEnergyRampEvery: 2,       // 窗口内每 2 次点击，单次耗能再 +1
+  manualEnergyCostMax: 5,         // 单次耗能封顶，避免高频瞬间清空
   manualExhaustCooldownMs: 1200,  // 能量归零后的强制冷却窗口
   // R58（号主：「人家用连点器一秒点几十上百次，攻击力不能无限，要有一个上限」）：
   // 手动伤害的**每秒硬上限**，单位 = 一次自动攻击的伤害。
@@ -1514,7 +1459,7 @@ var CONFIG = {
   // R67：5.5 → 4.0。手动从「主操作」降级为「爆发窗口的加持」。
   // 仍高于正常五连的约 2.4 倍平A/秒，所以 R60 六职业点击节奏（softCap / gimmick）不破，
   // 但连点器能拿到的总量砍掉 27%。单次伤害另有 manualHitScale 再降 30%。
-  manualDamageCapPerSec: 4.0,
+  manualDamageCapPerSec: 1.8,
   // ===== R67 输出重心迁移：一对必须一起调的倍率 =====
   // 挂机构成（probe:sources）：平A 14% / 队友 14% / 技能 72%。
   //   0.14×0.45 + 0.14×1.00 + 0.72×1.18 = 1.053 倍
@@ -1546,12 +1491,12 @@ var CONFIG = {
   // 技能的基础档现在是**完全不自动**，要玩家手动放；只有花时长的满档才由系统放。
   // 所以 `idleAutoCastMs` 这个常量连同那条节流分支一起下线（下面注释留档，不再有配置项）。
   skillPowerScale: 1.18,     // 技能伤害；号主「技能攻击力感受低」，Lv.1 就抬起来
-  manualHitScale: 0.70,      // 手动单次伤害；与上面的预算一起把手点降为加持
+  manualHitScale: 0.60,      // 手动单次伤害；与上面的预算一起把手点降为加持
   // 手动爆发窗口：只在关键目标上兑现。杂兵 0.65 让挂机期手点不划算，
   // BOSS 1.70 让 12 秒限时窗口里的干预有翻盘感。三个数均 [PLACEHOLDER]。
-  manualContextBoss: 1.70,
-  manualContextElite: 1.35,  // 精英血量 ×1.8~2.5，就是号主说的「血条高的怪」
-  manualContextTrash: 0.65,
+  manualContextBoss: 1.35,
+  manualContextElite: 1.15,  // 精英血量 ×1.8~2.5，就是号主说的「血条高的怪」
+  manualContextTrash: 0.50,
   // R59：撞到秒伤预算后，每一次「白点」仍然扣掉的能量。取 1 而不是满额 4 ——
   // 真人偶尔手快越界一两次只掉 1 点，无感；连点器每秒几十下就是每秒几十点，
   // 100 的池子两三秒见底，然后被 exhaust 冷却锁住。闸门交给能量，不交给惩罚。
@@ -1831,7 +1776,7 @@ var CONFIG = {
   skillSoftCapStep: 1.4,
   skillCost: function(level, idx, heroLevel) {
     var lv = Number(level); if (!isFinite(lv) || lv < 1) lv = 1;
-    var base = (260 + idx * 180) * Math.pow(lv, 1.88);
+    var base = (300 + idx * 200) * Math.pow(lv, 1.88);
     var over = lv - CONFIG.skillSoftCapLevel;
     if (over > 0) base *= Math.pow(CONFIG.skillSoftCapStep, over);
     // R59 第二批：技能伤害 = 主角伤害 × 技能倍率，主角伤害随等级（主要是击杀免费升级）一直涨，
@@ -1840,7 +1785,7 @@ var CONFIG = {
     // 指数取 0.28 而不是 1 —— 技能本身还要靠等级堆倍率，收太狠就直接被主角升级挤死了（实测 0.4 时金币占比掉到 4%）。
     // heroLevel 缺省时不缩放，旧调用点语义不变。
     var hl = Number(heroLevel);
-    if (isFinite(hl) && hl > 0) base *= Math.pow(Math.max(1, CONFIG.mainDmg(hl, 0) / 80), 0.18);
+    if (isFinite(hl) && hl > 0) base *= Math.pow(Math.max(1, CONFIG.mainDmg(hl, 0) / 80), 0.22);
     return Math.floor(base);
   },
   // R13：队友（8 个）原来的 DPS 是固定基数 15~600，**不随波次成长**。
@@ -1878,7 +1823,7 @@ var CONFIG = {
   // 前期仍是 10 杀一级（首升级手感不变）。
   killsNeeded: function(level) {
     var lv = Number(level); if (!isFinite(lv)) lv = 1; lv = Math.max(0, lv);
-    return Math.round(8 + 2.6 * Math.pow(lv, 0.55));
+    return Math.round(8 + 2.6 * Math.pow(lv, 0.62));
   },
 
   // ===== R4 新手前期体验曲线 =====
@@ -1911,8 +1856,8 @@ var CONFIG = {
     var c = Number(combo); if (!isFinite(c) || c < 1) return 1;
     var g = (gain === undefined || gain === null) ? 1 : Number(gain);
     if (!isFinite(g) || g < 0) g = 1;
-    if (g === 1) return 1 + Math.min(0.6, Math.floor(c / 5) * 0.08);
-    return 1 + Math.min(0.6 * g, Math.floor(c / 5) * 0.08 * g);
+    if (g === 1) return 1 + Math.min(0.36, Math.floor(c / 5) * 0.08);
+    return 1 + Math.min(0.36 * g, Math.floor(c / 5) * 0.08 * g);
   }
 };
 
@@ -1974,17 +1919,17 @@ var SKILLS = [
   // 奥术飞弹 0.488 / 裂空 0.262 / 糖风 0.076 / 霜印 0.039 / 星陨 0.071（合计 0.935），
   // 1 号占了 52%。所以玩家读到的就是「除了飞弹，别的招放不放都一样」。
   // 现在把 1 号的份额让出来，摊到 2/3/7 三个真伤害位，让每一招都有自己的输出身份。
-  { name: '裂空矛', role: '单点爆发', lv: 5, cd: 13, dmg: 3.60, hits: 1, type: 'magic', effect: 'boss',
+  { name: '裂空矛', role: '单点爆发', lv: 8, cd: 13, dmg: 3.60, hits: 1, type: 'magic', effect: 'boss',
     color: 0xef4444, icon: 'smash', glow: 0xffb5b5, grow: { power: 0.11, cd: 0.018, bossMult: 0.18 }, vsBoss: 2.15 },
-  { name: '糖霜旋风', role: '全屏清场', lv: 10, cd: 19, dmg: 1.55, hits: 0, type: 'magic', effect: 'aoe',
+  { name: '糖霜旋风', role: '全屏清场', lv: 18, cd: 19, dmg: 1.55, hits: 0, type: 'magic', effect: 'aoe',
     color: 0x7be8b7, icon: 'whirl', glow: 0xc5f5dd, grow: { power: 0.15, cd: 0.020 } },
-  { name: '霜印符文', role: '符文增益', lv: 16, cd: 26, dmg: 1.20, hits: 1, type: 'magic', effect: 'buff', kind: '增益',
+  { name: '霜印符文', role: '符文增益', lv: 30, cd: 26, dmg: 1.20, hits: 1, type: 'magic', effect: 'buff', kind: '增益',
     color: 0xfbbf24, icon: 'crit', glow: 0xfff1b0, grow: { power: 0.10, cd: 0.025 }, buff: { atk: 0.45, time: 10 } },
-  { name: '寒霜壁', role: '减伤 42%', lv: 24, cd: 28, dmg: 0, hits: 1, type: 'magic', effect: 'shield', kind: '护盾',
+  { name: '寒霜壁', role: '减伤 42%', lv: 44, cd: 28, dmg: 0, hits: 1, type: 'magic', effect: 'shield', kind: '护盾',
     color: 0x5ec8ff, icon: 'shield', glow: 0xa8e0ff, grow: { power: 0.12, cd: 0.028 }, shield: { reduce: 0.42, time: 8, perLv: 0.012 } },
-  { name: '生命回响', role: '治疗 · 持续', lv: 34, cd: 38, dmg: 0, hits: 1, type: 'magic', effect: 'heal', kind: '治疗',
+  { name: '生命回响', role: '治疗 · 持续', lv: 58, cd: 38, dmg: 0, hits: 1, type: 'magic', effect: 'heal', kind: '治疗',
     color: 0x7be8b7, icon: 'heal', glow: 0xc5f5dd, grow: { power: 0.16, cd: 0.026 }, heal: { pct: 0.18, perLv: 0.012, hot: 0.014, time: 6 } },
-  { name: '星陨', role: '全屏 · 终极', lv: 46, cd: 70, dmg: 5.10, hits: 0, type: 'true', effect: 'meteor',
+  { name: '星陨', role: '全屏 · 终极', lv: 72, cd: 70, dmg: 5.10, hits: 0, type: 'true', effect: 'meteor',
     color: 0xff7eb0, icon: 'meteor', glow: 0xffcfe2, grow: { power: 0.16, cd: 0.023, bossBonus: 0.05 }, vsBoss: 1.35 }
 ];
 
@@ -2756,12 +2701,22 @@ var SHIGUANG_PICK_GATE_MS = 170;     // 随行体捡钱动画节流，避免连�
 // 往中间插一件珍宝，下面所有稀有度会整体错位一级。现在进配置表。
 // cond 也必须如实：解锁判定是「四条路任一条达成」（wave / bossKills / kills / rebirth），
 // 旧文案只写了其中一条，玩家会以为没别的路。
+// ==================== R234：两件自动化珍宝的解锁门槛下调（号主 2026-12-09）====================
+// 号主原话：「把 自动攻击门槛降到 50 波。自动施法门槛降到 80 波。」
+// 于是 wave 门槛 100 → 50（第 1 章末）、250 → 80（第 2 章中段）。
+// 口径说明（避免后来人误读）：
+//   ① R222 起「普攻」是常开的，永动发条解锁的是**狂暴**（30 秒 1 秒 1 刀）这条爆发，
+//      所以「自动攻击门槛」= 狂暴可用的门槛，不是「不打怪 → 打怪」的开关；
+//   ② 星轨罗盘 = 技能冷却好自动释放，「自动施法门槛」就是它；
+//   ③ bossKills / kills / rebirth 这几条替代路线一字不动 —— 它们是「更早的另一条路」，
+//      wave 门槛降到 50 / 80 后通常先被波次线命中，其余的留着对高转生老档没有任何副作用；
+//   ④ 判定仍然只有 isAutoRelicUnlocked 一处，零新增存档字段、零新增开关。
 var AUTO_RELICS = [
   // R222：普攻已经常开，所以「永动发条」不再负责「自动攻击」，改为解锁**狂暴**。
-  { id: 'attack', name: '永动发条', icon: '⚡', rarity: '稀有', wave: 100, bossKills: 10, kills: 1200, rebirth: 0,
-    desc: '解锁狂暴：30 秒内 1 秒 1 刀', cond: 'BOSS 10 只 / 第 100 波' },
-  { id: 'skill', name: '星轨罗盘', icon: '✦', rarity: '史诗', wave: 250, bossKills: 25, kills: 4000, rebirth: 2,
-    desc: '技能冷却好自动释放', cond: '第 250 波 / 转生 2 次' }
+  { id: 'attack', name: '永动发条', icon: '⚡', rarity: '稀有', wave: 50, bossKills: 10, kills: 1200, rebirth: 0,
+    desc: '解锁狂暴：30 秒内 1 秒 1 刀', cond: 'BOSS 10 只 / 第 50 波' },
+  { id: 'skill', name: '星轨罗盘', icon: '✦', rarity: '史诗', wave: 80, bossKills: 25, kills: 4000, rebirth: 2,
+    desc: '技能冷却好自动释放', cond: '第 80 波 / 转生 2 次' }
 ];
 
 // tint:      染色参数（color 目标色相 / mix 混合比例 / gain 亮度增益）
@@ -3226,6 +3181,9 @@ var MAIL_REWARDS = [
 // 条数一律以本数组长度为准（R15 实测 11 条）：早期注释写死「9 条」，
 // 后来每轮加日志都没同步，直接导致更新日志按旧条数排版、真机尾部被裁 200px。
 var ANNOUNCEMENTS = [
+  // R235（号主 2026-12-18）：作者给玩家的留言。全文常驻「玩法与说明」顶部，
+  // 更新日志只放一条带红点摘要，提醒清缓存前备份，不把整封信用日志行撑破。
+  { tag: '作者', color: 0xffd166, text: '作者留言：DMAX 给玩家的话放在「玩法与说明」，请留意存档只保存在本机。' },
   // R225（号主 2026-12-09）：六职业攻速 + 离开后防御攻击 1 秒 1 刀。新的放在最上面。
   { tag: '战斗', color: 0xffd166, text: '六个职业攻速分开：法师 1.5 秒一刀、骑士 0.6 秒最快，贵的职业又快又强。' },
   { tag: '战斗', color: 0xffd166, text: '离开游戏后统一按「防御攻击」结算：1 秒 1 刀，不看你选的职业。' },
@@ -3597,6 +3555,17 @@ function Game(main) {
   this.runBestStage = 0;      // 本轮已打通的最高关卡（去重的锚点）
   // R119：本轮就地复活次数（会话态，不落盘）。真阵亡面板用它在战报里回答「之前怎么没见我死」。
   this._autoReviveCount = 0;
+
+  // --- R233：挂机守护的「人在不在」判定 ---
+  // 号主 2026-12-09：「0 次机会依然会自动复活，没有提示死亡、也没有界面」。
+  // 根因是 R126 的守护不分场合：只要永动发条没解锁（当时门槛 100 波 = 前两章，R234 已降到 50 波），
+  // 次数耗尽就无限补 1 次，人在跟前盯着也永远看不到阵亡面板。
+  // 现在只认两个信号：**最近一次真实输入**与**应用是否在后台**。
+  // 有输入 = 有人在看 → 0 次就走真阵亡面板；无输入够久 / 切后台才静默续战。
+  // 纯会话态，不落盘（换机、重启都从「刚开始」算，不会误判成挂机）。
+  this._lastInputAt = Date.now();
+  this._awayDeaths = 0;       // 挂机期间被守护吃掉的阵亡数，玩家回来时报一次
+  this._idleGuardRevives = 0;
 
   // --- R80：复活次数与守夜 ---
   // reviveCharges 是「还能自动满血复活几次」。死亡时先扣它；扣到 0 才停战弹面板。
@@ -6969,9 +6938,12 @@ Game.prototype.findPriorityTargetIndex = function() {
 Game.prototype.bindPressFeedback = function(host) {
   if (!host || !host.addEventListener || host._pressBound) return host;
   host._pressBound = true;
+  var game = this;
   var baseAlpha = host.alpha === undefined ? 1 : host.alpha;
   host._pressBaseAlpha = baseAlpha;
   var press = function() {
+    // R233：按任何一个用了这套反馈的按钮 = 人在看。放在早退之前，连点也算。
+    try { if (game && typeof game.markInput === 'function') game.markInput(); } catch (ePressInput) {}
     if (host._pressActive) return;
     host._pressActive = true;
     try { egret.Tween.removeTweens(host); } catch (e) {}
@@ -7116,7 +7088,29 @@ Game.prototype.fitHeroSprite = function(img, source) {
   img._heroArtX = x;
   img._heroArtY = y;
   img._heroFootAt = Math.round(y + box * m.fb);
+  // R233：主角立绘的**位姿基准只在这里拍一次**（与 R160 给怪物拍的 _poseBase 同一口径）。
+  // 病根：待机呼吸是把 y 拉低 3px 再拉回来的循环 tween，removeTweens 随时可能停在半路；
+  // 而 startHeroIdle / 复活登场 / 开场登场三处都拿「当下的 y」当新基准 ——
+  // 于是每次复活都把基准往上抬 0~3px，且只升不降（号主：「复活后人物位置上移了」）。
+  // 换皮肤会重走本函数，y 才会被拉回真值 —— 这也解释了它为什么时好时坏。
+  img._poseBase = { x: img.x, y: img.y, scaleX: 1, scaleY: 1, rotation: 0, alpha: 1 };
   return img;
+};
+
+// 主角立绘的位姿基准。永远读 _poseBase，绝不拿当下 y 现拍。
+// 老视图 / 探针替身没有 _poseBase 时，退回 fitHeroSprite 记下的 _heroArtY 再兜底。
+Game.prototype.getHeroSpriteBase = function() {
+  var sp = this._heroSprite;
+  if (!sp) return null;
+  var b = sp._poseBase;
+  if (b && isFinite(Number(b.y))) return b;
+  var artY = Number(sp._heroArtY);
+  b = sp._poseBase = {
+    x: Number(sp.x) || 0,
+    y: isFinite(artY) ? artY : (Number(sp.y) || 0),
+    scaleX: 1, scaleY: 1, rotation: 0, alpha: 1
+  };
+  return b;
 };
 
 Game.prototype.coverImageInBox = function(img, source, boxW, boxH, x, y) {
@@ -8049,9 +8043,16 @@ Game.prototype.startHeroIdle = function() {
   var sp = this._heroSprite;
   if (!sp || this._heroIdle === false) return;
   try { egret.Tween.removeTweens(sp); } catch (e) {}
-  var baseY = sp.y;
-  var baseSX = sp.scaleX || 1;
-  var baseSY = sp.scaleY || 1;
+  // R233：基准来自只拍一次的位姿基准（fitHeroSprite 的 _poseBase），不再拿当下 y 自拍。
+  // 旧写法直接读当下的 sp.y 当基准，就是「把半空当成地面」—— 在呼吸最高点被打断一次，
+  // 基准就永久抬高 3px，复活 n 次就爬 n×3px。
+  var base = this.getHeroSpriteBase();
+  var baseY = base ? Number(base.y) : (Number(sp.y) || 0);
+  var baseSX = base ? (Number(base.scaleX) || 1) : (Number(sp.scaleX) || 1);
+  var baseSY = base ? (Number(base.scaleY) || 1) : (Number(sp.scaleY) || 1);
+  sp.y = baseY;
+  sp.scaleX = baseSX;
+  sp.scaleY = baseSY;
   var loop = function() {
     if (!sp.parent) return;
     egret.Tween.get(sp)
@@ -8325,8 +8326,8 @@ Game.prototype.buildUI = function() {
   // （规范标准档 308 用的是 status65/skill48/nav48，H5 这三条保持原高度以免内部重排，差 1px 不影响分档）
   var TOP_H = 104;        // R132：126 → 104，省下的 22pt 全给战斗区（微信 band 同步 125 → 104）
   var STATUS_BAR_H = 72;  // R131：与微信 band 表 status.h 对齐，双端同为 72
-  var SKILL_H = 68;       // R129 技能栏高度（原 52）
-  var NAV_H = 50;         // 底部导航高度
+  var SKILL_H = 60;       // R129 技能栏高度（原 52）
+  var NAV_H = 58;         // 底部导航高度
   // R34：招募改到底部导航独立一格，首页常驻栏撤销，四带布局回到 R32 口径。
   var GAP_TB = 6, GAP_TS = 3, GAP_SN = 4, GAP_NB = 8;
   var stageH = this.main.stage ? this.main.stage.stageHeight : 667;
@@ -8551,7 +8552,7 @@ Game.prototype.buildUI = function() {
   // 用 Group 把热区撑到 44，视觉条仍是 24 —— 点击手感与金币 / 钻石一致。
   var stonePill = new eui.Group();
   stonePill.width = 72; stonePill.height = 44;
-  stonePill.x = 290; stonePill.y = 29;
+  stonePill.x = 292; stonePill.y = 29;
   stonePill.touchEnabled = true;
   var stoneBg = new eui.Rect();
   stoneBg.width = stonePill.width; stoneBg.height = 24; stoneBg.y = 10;
@@ -8610,6 +8611,9 @@ Game.prototype.buildUI = function() {
   actionPanel.fillColor = 0x0d0926; actionPanel.fillAlpha = 0.46;
   actionPanel.strokeColor = THEME.strokeGold; actionPanel.strokeWeight = 0.8; actionPanel.strokeAlpha = 0.58;
   topBar.addChild(actionPanel);
+  // R260：这一层是整行的父背景，与章节行 / 快捷卡各自圆角边框叠在一起会在
+  // 签到、今日下方露出第二道圆角线（真机看像重影）。父背景整层隐藏，保留两侧卡片描边。
+  actionPanel.visible = false;
 
   // --- BOSS 进度指示（原「挑战BOSS」按钮位）---
   // 这个位置原来是 112×36 的挑战按钮，和签到 / 任务 / 设置挤在同一排：它是主行动，
@@ -8690,15 +8694,15 @@ Game.prototype.buildUI = function() {
     qbg.strokeColor = THEME.strokeGold; qbg.strokeWeight = 1; qbg.strokeAlpha = 0.56;
     qg.addChild(qbg);
     var qiImg = new eui.Image();
-    // R131：10 张新图统一 102x84 透明底，等比塞进 26x20 的框，绝不拉伸。
-    this.fitImageToBox(qiImg, qd.asset, 26, 20, Math.floor((quickW - 26) / 2), 1 + HIT_PAD);
+    // R258：快捷图标保持 1:1；卡片内放大到 22×22（顶部 1px），下方标签留 1px 底边。
+    this.fitImageToBox(qiImg, qd.asset, 22, 22, Math.floor((quickW - 22) / 2), 1 + HIT_PAD);
     qg.addChild(qiImg);
     var qtLb = new eui.Label();
     qtLb.text = qd.text; qtLb.size = 12; qtLb.bold = true;
     qtLb.textColor = THEME.accentSoft;
     qtLb.width = quickW; qtLb.height = 14;
     qtLb.textAlign = 'center'; qtLb.verticalAlign = 'middle';
-    qtLb.x = 0; qtLb.y = 22 + HIT_PAD;   // R131：外框底 = 36，文字 14 高正好贴底不压图标
+    qtLb.x = 0; qtLb.y = 21 + HIT_PAD;   // R258：图标 22 + 标签 14，卡片底边留 1px
     qg.addChild(qtLb);
     (function(fn, label) {
       var lastTap = 0;
@@ -8718,7 +8722,7 @@ Game.prototype.buildUI = function() {
     // 预建了也永远不亮，白占 6 个显示对象。
     // R8：角标原来预建在 y=-6，实际落在 actionPanel 上边缘之外，把上面的进度条数字压住了
     // （窄屏下最明显：红点骑在「836/4.0K」上）。改到按钮自身区域内，只轻微露出顶端。
-    if (qd.text !== '公告' && qd.text !== '设置') this.attachBadge(qg, qd.text, quickW - 16, HIT_PAD - 2);
+    if (qd.text !== '公告' && qd.text !== '设置') this.attachBadge(qg, qd.text, quickW - 18, HIT_PAD - 2);
   }
   this.updateBossBtn();
 
@@ -9438,7 +9442,7 @@ Game.prototype.buildUI = function() {
   this.paceLabel.text = this.getPaceText();
   this.paceLabel.size = 12;
   this.paceLabel.textColor = 0x9fb4d8;
-  this.paceLabel.x = STATUS_X + 10; this.paceLabel.y = statusY + 2;
+  this.paceLabel.x = STATUS_X + 10; this.paceLabel.y = statusY + 5;
   this.paceLabel.width = STATUS_W - 20; this.paceLabel.height = 14;
   this.paceLabel.textAlign = 'left'; this.paceLabel.verticalAlign = 'middle';
   this.paceLabel.touchEnabled = false;
@@ -9451,7 +9455,7 @@ Game.prototype.buildUI = function() {
   this.goalLabel.size = 12; this.goalLabel.textColor = THEME.accentSoft; this.goalLabel.bold = true;
   // 44pt 热区是交互门禁（R5），不能为了排版收窄：把盒子整体上移，
   // 文字靠 verticalAlign 居中后正好落在第二行（statusY+24），与右侧 buffLabel 同一水平线。
-  this.goalLabel.x = STATUS_X + 10; this.goalLabel.y = statusY + 2;
+  this.goalLabel.x = STATUS_X + 10; this.goalLabel.y = statusY + 4;
   this.goalLabel.width = STATUS_W - 20; this.goalLabel.height = 44;
   this.goalLabel.wordWrap = false;   // R133：单行往右延伸，不折第二行
   this.goalLabel.textAlign = 'left'; this.goalLabel.verticalAlign = 'middle';
@@ -9464,8 +9468,8 @@ Game.prototype.buildUI = function() {
   var CARD_GAP = 8;
   var CARD_W = Math.floor((STATUS_W - 16 - CARD_GAP * 2) / 3);
   var CARD_X0 = STATUS_X + 8;
-  var CARD_Y = statusY + 34;
-  var BAR_H = 9, VAL_H = 15, TAG_H = 12;
+  var CARD_Y = statusY + 33;
+  var BAR_H = 8, VAL_H = 13, TAG_H = 12;
   // R141（号主 2026-11-15）：「体力的颜色我建议用黄色，法力就用这个蓝色就可以，生命用红色」。
   // 只把第 1 列由天蓝改成金黄（条用 accent、数值用 accentSoft 保证在深底上仍够亮），
   // 法力蓝 0x4b7bff / 生命红 0xef4444 及其数值色一字不动。三列语义色从此互不撞色。
@@ -9491,7 +9495,7 @@ Game.prototype.buildUI = function() {
     var val = new eui.Label();
     val.size = 12; val.bold = true; val.textColor = VITAL_TEXT[vc];
     val.width = CARD_W; val.height = VAL_H;
-    val.x = cx; val.y = CARD_Y + BAR_H;
+    val.x = cx; val.y = CARD_Y + BAR_H + 1;
     val.textAlign = 'center'; val.verticalAlign = 'middle';
     statusBar.addChild(val);
     vitalVals.push(val);
@@ -9499,7 +9503,7 @@ Game.prototype.buildUI = function() {
     tag.text = VITAL_NAMES[vc];
     tag.size = 12; tag.textColor = 0xa9a0c9;
     tag.width = CARD_W; tag.height = TAG_H;
-    tag.x = cx; tag.y = CARD_Y + BAR_H + VAL_H;
+    tag.x = cx; tag.y = CARD_Y + BAR_H + 1 + VAL_H + 1;
     tag.textAlign = 'center'; tag.verticalAlign = 'middle';
     statusBar.addChild(tag);
   }
@@ -9525,7 +9529,7 @@ Game.prototype.buildUI = function() {
   buffTap.name = 'buffDetailTap';
   buffTap.width = BUFF_W; buffTap.height = UI.HIT;
   buffTap.x = STATUS_X + STATUS_W - 10 - BUFF_W;
-  buffTap.y = statusY;
+  buffTap.y = statusY + 3;
   buffTap.touchEnabled = true;
   var buffHit = new eui.Rect();
   buffHit.width = BUFF_W; buffHit.height = UI.HIT;
@@ -9706,8 +9710,8 @@ Game.prototype.buildUI = function() {
   skillLayout.gap = HOME_GRID.gap;
   skillLayout.paddingLeft = HOME_GRID.pad;   // R131：5，与底部导航 / 微信端 band 表逐格对齐
   skillLayout.paddingRight = HOME_GRID.pad;
-  skillLayout.paddingTop = 2;
-  skillLayout.paddingBottom = 2;
+  skillLayout.paddingTop = 1;
+  skillLayout.paddingBottom = 1;
   skillBar.layout = skillLayout;
   var skillBg = new eui.Rect();
   skillBg.percentWidth = 100; skillBg.percentHeight = 100; skillBg.fillColor = 0x050918;
@@ -9949,7 +9953,7 @@ Game.prototype.createSupportSlot = function(idx, faceRight) {
 Game.prototype.createNavBtn = function(text, icon, fn) {
   var g = new eui.Group();
   // R131：格宽与技能格统一为 47（HOME_GRID.cell），高仍 48。
-  g.width = HOME_GRID.cell; g.height = 48;
+  g.width = HOME_GRID.cell; g.height = 58;
   g.touchEnabled = true;
   // 导航是「切面板」而不是「执行动作」：连点两次会把已经建好的面板拆了重建，
   // 既闪一下又浪费一次全量重建。200ms 之内的重复点击直接吞掉（不吞连点升级那种动作按钮）。
@@ -9963,17 +9967,17 @@ Game.prototype.createNavBtn = function(text, icon, fn) {
     fn(e);
   }, this);
   var bg = new eui.Rect();
-  bg.width = HOME_GRID.cell - 1; bg.height = 44;
-  bg.ellipseWidth = 8; bg.ellipseHeight = 8;
+  bg.width = HOME_GRID.cell - 1; bg.height = 58;
+  bg.ellipseWidth = 12; bg.ellipseHeight = 12;
   bg.fillColor = 0x120b2a; bg.fillAlpha = 0.96;
   bg.strokeColor = THEME.strokeGold; bg.strokeWeight = 1; bg.strokeAlpha = 0.56;
-  bg.horizontalCenter = 0; bg.verticalCenter = 0;
+  bg.x = 0; bg.y = 0;
   g.addChild(bg);
   var navAsset = NAV_ICON_ASSETS[icon];
   if (navAsset) {
     var navImg = new eui.Image();
-    // R131：新图 102x84 已登记尺寸 → 等比缩放，绝不拉成 40x26 的扁方块。
-    this.fitImageToBox(navImg, navAsset, 40, 26, Math.floor((HOME_GRID.cell - 40) / 2), 1);
+    // R251：与技能格统一：46×56 卡片内 36×36 方图标 + 底部标签。
+    this.fitImageToBox(navImg, navAsset, 42, 42, 2, 1);
     navImg.name = 'navIconImage';
     g.addChild(navImg);
   } else {
@@ -9984,19 +9988,13 @@ Game.prototype.createNavBtn = function(text, icon, fn) {
     iconShape.name = 'navIcon';
     g.addChild(iconShape);
   }
-  var labelBg = new eui.Rect();
-  labelBg.width = HOME_GRID.cell - 1; labelBg.height = 16;
-  labelBg.horizontalCenter = 0; labelBg.y = 30;
-  labelBg.ellipseWidth = 8; labelBg.ellipseHeight = 8;
-  labelBg.fillColor = 0x050918; labelBg.fillAlpha = 0.72;
-  labelBg.name = 'labelBg';
-  g.addChild(labelBg);
   var textLb = new eui.Label();
   textLb.text = text; textLb.size = 12; textLb.textColor = THEME.accent; textLb.bold = true;
-  textLb.width = HOME_GRID.cell; textLb.height = 16;
+  textLb.wordWrap = false;
+  textLb.strokeColor = 0x0a0724; textLb.stroke = 2;
+  textLb.width = HOME_GRID.cell - 1; textLb.height = 14;
   textLb.textAlign = 'center';
-  textLb.horizontalCenter = 0;
-  textLb.top = 30;
+  textLb.x = 0; textLb.y = 43;
   g.addChild(textLb);
   this.bindPressFeedback(g);
   return g;
@@ -10092,14 +10090,14 @@ Game.prototype.createSkillBtn = function(idx) {
   // 图标 30 → 40px，名牌 10 → 12 号，格间隙 4 → 6。
   // 微信端由 DMAX_WX_HOME_LAYOUT.bottom.skillCards 的 h=64 同步放大，双端同源。
   var g = new eui.Group();
-  g.width = 47; g.height = 64;
+  g.width = 47; g.height = 58;
   // R129：交互门禁按「函数签名后 4000 字符」字面扫描，按下反馈必须留在窗口内，
   // 所以绑定前移到 slot 之后，不跟着末尾的角标代码越界。
   this.bindPressFeedback(g);
   var slot = new eui.Rect();
-  slot.width = 45; slot.height = 62;
-  slot.x = 1; slot.y = 1;
-  slot.ellipseWidth = 8; slot.ellipseHeight = 8;
+  slot.width = HOME_GRID.cell - 1; slot.height = 58;
+  slot.x = 0; slot.y = 0;
+  slot.ellipseWidth = 12; slot.ellipseHeight = 12;
   slot.fillColor = unlocked ? 0x120b2a : 0x0c1024;
   slot.fillAlpha = 0.96;
   slot.strokeColor = unlocked ? THEME.strokeGold : 0x4a4566;
@@ -10137,11 +10135,12 @@ Game.prototype.createSkillBtn = function(idx) {
   iconChip.strokeWeight = 1; iconChip.strokeAlpha = unlocked ? 0.5 : 0.3;
   iconChip.x = 2; iconChip.y = 0;
   iconChip.name = 'iconChip';
+  iconChip.visible = false;   // R251：技能格改单层卡片，去掉内层第二框
   g.addChild(iconChip);
   var skillAsset = SKILL_ICON_ASSETS[idx];
   if (skillAsset) {
     var skillImg = new eui.Image();
-    this.fitImageToBox(skillImg, skillAsset, 40, 40, 3, 2);
+    this.fitImageToBox(skillImg, skillAsset, 42, 42, 2, 1);
     skillImg.name = 'iconImage';
     skillImg.alpha = unlocked ? 1 : 0.42;
     g.addChild(skillImg);
@@ -10160,27 +10159,22 @@ Game.prototype.createSkillBtn = function(idx) {
   g.addChild(cdLb);
   // R66：顺时针扇形冷却罩，盖在图标之上、名牌之下；冷却时图标不再隐藏。
   var cdSweep = new egret.Shape();
-  cdSweep.x = 23; cdSweep.y = 24;
+  cdSweep.x = 0; cdSweep.y = 0;
   cdSweep.name = 'cdSweep';
   cdSweep.touchEnabled = false;
   g.addChild(cdSweep);
-  var labelBg = new eui.Rect();
-  labelBg.width = HOME_GRID.cell; labelBg.height = 17;
-  labelBg.x = 0; labelBg.y = 45;
-  labelBg.ellipseWidth = 8; labelBg.ellipseHeight = 8;
-  labelBg.fillColor = 0x050918; labelBg.fillAlpha = 0.74;
-  labelBg.name = 'labelBg';
-  g.addChild(labelBg);
   var lb = new eui.Label();
   lb.text = unlocked ? s.name : 'Lv' + s.lv;
   // R131：「奥义飞弹」这类四字名在 12 号字下要 48pt，45pt 的名牌只能显示三个字。
   // 号主「改小也行」→ 名牌专用 11 号（4 字 44pt < 47pt 满格宽），名字一字不删。
   // 版式门禁按新语义同步：全站仍 12 起，只此一处 11 号，门禁锁死不得扩散。
-  lb.size = 11; lb.textColor = unlocked ? THEME.accentSoft : THEME.textFaint;
+  lb.size = 11; lb.textColor = unlocked ? THEME.accentSoft : 0xbfb9e8;
   lb.bold = true;
-  lb.width = HOME_GRID.cell; lb.height = 17;
+  lb.wordWrap = false;   // R245：4 字技能名不折行、不被挤到第二行裁掉
+  lb.strokeColor = 0x0a0724; lb.stroke = 2;   // 去掉底板后给文字加深色描边，任何场景底色都读得清
+  lb.width = HOME_GRID.cell - 1; lb.height = 14;
   lb.textAlign = 'center';
-  lb.x = 0; lb.y = 45;
+  lb.x = 0; lb.y = 43;
   lb.name = 'lb';
   g.addChild(lb);
 
@@ -10225,44 +10219,46 @@ Game.prototype.createSkillBtn = function(idx) {
   // R31：克制角标。本波主打色系正好被这个技能的伤害类型克制时点亮。
   // R129：随技能格放大到 18×16，仍压在右上角、纯装饰不吃点击。
   var counterChip = new eui.Rect();
-  counterChip.width = 18; counterChip.height = 16;
-  counterChip.ellipseWidth = 4; counterChip.ellipseHeight = 4;
-  counterChip.fillColor = 0xffd166; counterChip.fillAlpha = 0.95;
+  // R260：缩小成 12×12 正圆，固定在右上角；不再因等级角标变宽而下移到图标中间。
+  counterChip.width = 12; counterChip.height = 12;
+  counterChip.ellipseWidth = 12; counterChip.ellipseHeight = 12;
+  counterChip.fillColor = 0xffd166; counterChip.fillAlpha = 0.96;
   counterChip.strokeColor = 0x2a1030; counterChip.strokeWeight = 1;
-  counterChip.x = 28; counterChip.y = 0;
+  counterChip.x = 33; counterChip.y = 1;
   counterChip.name = 'counterChip';
   counterChip.visible = false;
   counterChip.touchEnabled = false;
   g.addChild(counterChip);
   var counterTxt = new eui.Label();
   counterTxt.text = '克';
-  counterTxt.size = 12; counterTxt.bold = true;
+  counterTxt.size = 11; counterTxt.bold = true;
   counterTxt.textColor = 0x2a1030;
-  counterTxt.width = 18; counterTxt.height = 16;
+  counterTxt.width = 12; counterTxt.height = 12;
   counterTxt.textAlign = 'center'; counterTxt.verticalAlign = 'middle';
-  counterTxt.x = 28; counterTxt.y = 0;
+  counterTxt.x = 33; counterTxt.y = 1;
   counterTxt.name = 'counterTxt';
   counterTxt.visible = false;
   counterTxt.touchEnabled = false;
   g.addChild(counterTxt);
   // R67：技能等级角标，放左上角，与右上角克制角标分列。
   var lvChip = new eui.Rect();
-  lvChip.width = 30; lvChip.height = 16;
-  lvChip.ellipseWidth = 4; lvChip.ellipseHeight = 4;
+  // R260：等级角标 13 高 / 11 号字，量字定宽但封顶 30，给右上角「克」让出 2px 缝。
+  lvChip.width = 24; lvChip.height = 13;
+  lvChip.ellipseWidth = 8; lvChip.ellipseHeight = 8;
   lvChip.fillColor = 0xffd166; lvChip.fillAlpha = 0.94;
   lvChip.strokeColor = 0x2a1030; lvChip.strokeWeight = 1;
-  lvChip.x = 1; lvChip.y = 0;
+  lvChip.x = 1; lvChip.y = 1;
   lvChip.name = 'lvChip';
   lvChip.visible = false;
   lvChip.touchEnabled = false;
   g.addChild(lvChip);
   var lvTxt = new eui.Label();
   lvTxt.text = 'Lv.1';
-  lvTxt.size = 12; lvTxt.bold = true;
+  lvTxt.size = 11; lvTxt.bold = true;
   lvTxt.textColor = 0x2a1030;
-  lvTxt.width = 30; lvTxt.height = 16;
+  lvTxt.width = 24; lvTxt.height = 13;
   lvTxt.textAlign = 'center'; lvTxt.verticalAlign = 'middle';
-  lvTxt.x = 1; lvTxt.y = 0;
+  lvTxt.x = 1; lvTxt.y = 1;
   lvTxt.name = 'lvTxt';
   lvTxt.visible = false;
   lvTxt.touchEnabled = false;
@@ -10797,8 +10793,8 @@ Game.prototype.handleGoalTap = function() {
 //     全都不在这块里。等于把「左侧那条一直空着的中段」用起来，不动任何既有控件与 band 表。
 // 热区 44 高、视觉 30 高居中：与「签到 / 今日 / 设置」同一口径（UI 规范 §8.1 下限 44）。
 //
-// 解锁口径：**完全复用** AUTO_RELICS / isAutoRelicUnlocked（attack = 第 100 波 / 10 BOSS；
-// skill = 第 250 波 / 转生 2 次），不新增第二套门槛、不新增存档字段。
+// 解锁口径：**完全复用** AUTO_RELICS / isAutoRelicUnlocked（R234：attack = 第 50 波 / 10 BOSS；
+// skill = 第 80 波 / 转生 2 次），不新增第二套门槛、不新增存档字段。
 // 未解锁 = 整组 visible=false（号主要的「空着」）；解锁那一刻给一次 toast，告诉玩家入口在哪。
 // 生效口径：唯一写入口仍是 setAutoEnabled（R35 / R164），这里只负责「按一下」和「显示状态」。
 var AUTO_QUICK_DEFS = [
@@ -11060,6 +11056,17 @@ Game.prototype.bindEvents = function() {
   // 小游戏适配层不保证实现 document / window 的事件接口；缺了就跳过。
   // 关页面存档不是玩法必需；键盘改走 bindKeyboard（H5 + 微信 PC 双通道）。
   this.bindKeyboard();
+  // R233：舞台级「有没有人碰过屏幕」。挂机守护的判定只认这一个信号 ——
+  // 放在 stage 上是因为它覆盖战斗区 / 按钮 / 面板遮罩的所有触摸，不用逐个补挂钩。
+  try {
+    var st = this.main && this.main.stage;
+    if (st && st.addEventListener && !this._inputTouchBound) {
+      this._inputTouchBound = true;
+      st.addEventListener(egret.TouchEvent.TOUCH_BEGIN, function() {
+        try { self.markInput(); } catch (eTouchInput) {}
+      }, this);
+    }
+  } catch (eBindInput) {}
   if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
     window.addEventListener('beforeunload', function() { self.saveGame(); });
   }
@@ -11131,6 +11138,8 @@ Game.prototype.bindKeyboard = function() {
     if (isEditable(ev.target)) return;
     if (code && self._lastKeyCode === code && now - (self._lastKeyAt || 0) < 90) return;
     if (code) { self._lastKeyCode = code; self._lastKeyAt = now; }
+    // R233：键盘也算「人在看」。挂机守护只用无输入 / 后台来判定，比看波次更诚实。
+    try { self.markInput(); } catch (eKeyInput) {}
     var isPanel = !!(self._panelOverlay && self._panelOverlay.parent);
 
     // 全局：键位表。放在 Esc 与面板保护之前 —— 看任何面板时都能随时查键，不叠层。
@@ -11236,6 +11245,8 @@ Game.prototype.openKeyboardHelp = function() {
 };
 
 Game.prototype.onBattleTouch = function(e) {
+  // R233：先记账再判早退 ——「这一下已经结算过」也是玩家在点，不能算挂着。
+  try { this.markInput(); } catch (eTouchInput) {}
   if (this._justHitMonster) { this._justHitMonster = false; return; }
   this.battleAreaClick();
 };
@@ -16186,7 +16197,7 @@ Game.prototype.showGuide = function() {
   var sh = this.main.stage.stageHeight || 667;
   // R125：高度保持 R70 的 62，三行在原有盒子里重排 —— 加高会让第 3 步多盖 16px
   // 状态条读数（R86 就是专门修「演出压读数」的），实拍复核后定为几何零回归。
-  var bw = 252, bh = 62;
+  var bw = 252, bh = 82;   // R257：上下留白，三行文字不再贴边框
   var bx = Math.floor((sw - bw) / 2);
   var by;
   if (isStep && this.guideStep === 0) by = Math.floor(sh * 0.40);
@@ -16209,14 +16220,14 @@ Game.prototype.showGuide = function() {
   g.addChild(bg);
   var lb = new eui.Label();
   lb.text = text; lb.size = 12; lb.bold = true; lb.textColor = 0xffffff;
-  lb.x = 14; lb.y = 6; lb.width = bw - 56; lb.height = 30; lb.lineSpacing = 2;
+  lb.x = 14; lb.y = 10; lb.width = bw - 60; lb.height = 30; lb.lineSpacing = 2;
   lb.touchEnabled = false;
   g.addChild(lb);
   // R125：兜底说明。做不到那一步时给一句解释，不改推进条件、不加超时定时器。
   if (hint) {
     var hintLb = new eui.Label();
     hintLb.text = hint; hintLb.size = 12; hintLb.textColor = 0xb9c6e6;
-    hintLb.x = 14; hintLb.y = 36; hintLb.width = bw - 28; hintLb.height = 13;
+    hintLb.x = 14; hintLb.y = 43; hintLb.width = bw - 28; hintLb.height = 16;
     hintLb.touchEnabled = false;
     g.addChild(hintLb);
   }
@@ -16224,7 +16235,7 @@ Game.prototype.showGuide = function() {
   meta.text = isStep ? ('引导 ' + (this.guideStep + 1) + '/3')
     : ('玩法提示 · ' + this._guideTipQueue.length + ' 条待看');
   meta.size = 12; meta.textColor = THEME.textGold;
-  meta.x = 14; meta.y = 50; meta.width = 170; meta.height = 12; meta.touchEnabled = false;
+  meta.x = 14; meta.y = 61; meta.width = 170; meta.height = 15; meta.touchEnabled = false;
   g.addChild(meta);
   // 唯一的可点元素：✕。主链 = 跳过整个引导；首次提示 = 只关掉这一条。
   var skip = new eui.Label();
@@ -16328,9 +16339,13 @@ Game.prototype.dismissGuideTip = function() {
 
 // L3：只读目录。跳过引导 / 老档玩家也能查全部步骤与提示全文。
 // 不写 guideStep、不写存档、不重新触发气泡；关闭走既有 closePanel 冻结收口。
-Game.prototype.openGuideIndex = function() {
+Game.prototype.openGuideIndex = function(options) {
+  options = options || {};
   var overlay = this.createPanelOverlay({ name: 'guide_index' });
-  var panel = this.addPanelContent(overlay);
+  var panel = this.addPanelContent(overlay, {
+    backText: options.backText || '返回',
+    onBack: options.onBack
+  });
   var title = new eui.Label();
   title.text = '新手指引'; title.size = 20; title.textColor = 0xffffff; title.bold = true;
   title.horizontalCenter = 0; title.top = 13;
@@ -16990,6 +17005,41 @@ Game.prototype.refreshReviveCharges = function() {
   return this.reviveCharges;
 };
 
+// ===== R233：挂机守护的「人在不在」判定（唯一真值）=====
+// 守护只解决一个场景：**没人看屏幕时，挂着挂着被一张要点击的面板焊死**。
+// 所以它必须由「有没有人」来开关，而不是由「打到第几波 / 有没有某件珍宝」来决定。
+// 旧判据（永动发条未解锁，当时门槛 100 波）在数值上刚好等于前两章 —— 玩家读起来就是「新手保护、
+// 第三章突然正常」，而号主的原话是「这是 bug」。现在判据换成两个物理信号：
+//   ① 应用在后台（onVisibilityChange 维护的 _appHidden）；
+//   ② 距离最近一次真实输入 ≥ IDLE_GUARD_AWAY_MS。
+// 两个都是会话态，不落盘、不消耗随机数、不碰任何数值链路。
+var IDLE_GUARD_AWAY_MS = 60000;
+
+// 任何触摸 / 按键 / 按钮都该调它。玩家回来时把「你不在时倒了几次」如实报一次。
+Game.prototype.markInput = function(nowTs) {
+  var now = Number(nowTs) || Date.now();
+  var awayDeaths = Number(this._awayDeaths) || 0;
+  this._lastInputAt = now;
+  if (awayDeaths > 0) {
+    this._awayDeaths = 0;
+    try {
+      this.showToast('✦ 你不在的时候倒了 ' + awayDeaths + ' 次 · 已自动续战上来了', 'battle');
+    } catch (eAwayToast) {}
+  }
+  return now;
+};
+
+// 现在是不是「人不在」。**宁可按在看处理**：没有输入记录就当作有人在，
+// 这样任何一处漏挂钩最多退回 R71/R73 的阵亡面板，而不是又变成无限复活。
+Game.prototype.isPlayerAway = function(nowTs) {
+  if (this._appHidden === true) return true;
+  var now = Number(nowTs) || Date.now();
+  var last = Number(this._lastInputAt) || 0;
+  if (!(last > 0)) return false;
+  if (now < last) return false;      // 系统时间被回拨，不算挂着
+  return (now - last) >= IDLE_GUARD_AWAY_MS;
+};
+
 // 死亡入口的**第一道闸**：有次数就地复活（不弹面板、不退波、不刷怪），
 // 返回 true 表示这次死亡已经被吃掉，onPlayerDefeated 后面的停战流程一律不执行。
 // 关键取舍：自动复活**不退波**。退波会让「每 10 波补 1 次」的节奏永远追不上推进，
@@ -17002,14 +17052,13 @@ Game.prototype.tryAutoRevive = function(lostWave) {
   // R126 无尽挂机守护（号主：这是长期挂机游戏、本身就是无尽模式）：
   // 3 分钟静置实测 playerHp=0 / frozen=true / wave 2→1 —— 复活次数一耗尽，
   // 一张要点击确认的全屏冻结面板就把无人看管的挂机永久卡住，波次还倒退。
-  // 基础自动档期间（永动发条未解锁）次数耗尽时补一次就地续战，不弹面板、不退波；
-  // 持有珍宝进入满速档后，R71/R73「阵亡→冻结→确认」完整契约一字不动。
-  // 不新增存档字段、不改伤害/经济/掉落，只复用既有 tryAutoRevive 复活流程。
-  if (left <= 0 && !this.isAutoRelicUnlocked('attack')) {
+  // R233 订正：守护**只对「人不在」生效**（见 isPlayerAway）。人在看的时候次数耗尽
+  // 一律走真阵亡面板 —— 那才是号主要看的「死了、给你几次机会、机会用完就结算」。
+  // 仍不新增存档字段、不改伤害/经济/掉落，只复用既有 tryAutoRevive 复活流程。
+  if (left <= 0 && this.isPlayerAway()) {
     this._idleGuardRevives = (this._idleGuardRevives || 0) + 1;
-    if (this._idleGuardRevives <= 2) {
-      this.showToast('✦ 挂机守护：自动站起来继续推波', 'battle');
-    }
+    // 挂机期间没人看，提示留给「玩家回来」那一拍统一报（markInput）。
+    this._awayDeaths = (Number(this._awayDeaths) || 0) + 1;
     left = 1;
   }
   if (left <= 0) return false;
@@ -17064,7 +17113,14 @@ Game.prototype.tryAutoRevive = function(lostWave) {
   var self = this;
   this.safeTimeout('reviveUnfreeze', function() { self.finishRevive(); }, REVIVE_ENTRANCE_MS);
   this.saveGame();
-  this.showToast('✦ 就地复活 · 还剩 ' + this.reviveCharges + '/' + this.getReviveChargeMax() + ' 次', 'battle');
+  // R233：次数是 0 的时候不许再印「还剩 0/N 次」——那种文案本身就是「我还有次数吗」的错觉源。
+  // 「有次数」是玩家的复活配额，「0 次 + 守护」是「你不在，系统替你续的」，两者话术必须分开。
+  if (Number(this.reviveCharges) > 0) {
+    this.showToast('✦ 就地复活 · 还剩 ' + this.reviveCharges + '/' + this.getReviveChargeMax() + ' 次', 'battle');
+  } else {
+    // R112 合规口径：玩家可见字面量里不许出现「阵亡 / 死 / 血」这类词，沿用「倒下」写法。
+    this.showToast('✦ 倒下 · 挂机守护自动续战（第 ' + (Number(this._idleGuardRevives) || 0) + ' 次）', 'battle');
+  }
   return true;
 };
 
@@ -17108,6 +17164,52 @@ Game.prototype.getOfflineRatePerSec = function(eta, atWave) {
   return Math.max(0, killsPerSec * perGold);
 };
 
+// P0-a 数值再平衡：离线/守夜按时间分段衰减，并给金币与击杀设硬上限。
+// 0–2h 保持原来的高回报；2–8h、8–24h 逐段降低；单次金币最多抵 3/4/5 个当前升级价，
+// 离线击杀最多只够升 1 级（≤8h）/ 2 级（>8h）。不改变 getOfflineRatePerSec 的旧口径，
+// 只让结算路径使用加权结果，避免把旧探针/旧测试的比率口径一起打漂。
+Game.prototype.getOfflineWeightedSeconds = function(seconds, nightMode) {
+  var sec = Math.max(0, Number(seconds) || 0);
+  var bands = nightMode ? CONFIG.nightwatchEtaBands : CONFIG.offlineEtaBands;
+  if (!bands || !bands.length) {
+    var fallback = nightMode ? (Number(CONFIG.nightwatchEta) || 0.25) : (Number(CONFIG.offlineEta) || 0.5);
+    return sec * fallback;
+  }
+  var out = 0, prev = 0;
+  for (var i = 0; i < bands.length; i++) {
+    var end = Math.min(sec, Number(bands[i].endSec) || 0);
+    if (end > prev) out += (end - prev) * (Number(bands[i].eta) || 0);
+    prev = end;
+    if (prev >= sec) break;
+  }
+  return out;
+};
+
+Game.prototype.getOfflineGoldCapMultiplier = function(seconds) {
+  var h = Math.max(0, Number(seconds) || 0) / 3600;
+  if (h > 16) return 5;
+  if (h > 8) return 4;
+  return 3;
+};
+
+Game.prototype.getOfflineGoldCap = function(seconds) {
+  return Math.floor(this.getMainUpgradeCost(this.mainLevel) * this.getOfflineGoldCapMultiplier(seconds));
+};
+
+Game.prototype.getOfflineGoldReward = function(seconds, nightMode) {
+  var raw = Math.floor(this.getOfflineRatePerSec(1) * this.getOfflineWeightedSeconds(seconds, nightMode));
+  var cap = this.getOfflineGoldCap(seconds);
+  return { raw: Math.max(0, raw), cap: cap, reward: Math.min(Math.max(0, raw), cap) };
+};
+
+Game.prototype.getOfflineKillBudget = function(seconds) {
+  var sec = Math.max(0, Number(seconds) || 0);
+  var maxLevels = sec > 8 * 3600 ? 2 : 1;
+  var need = 0;
+  for (var i = 0; i < maxLevels; i++) need += CONFIG.killsNeeded(this.mainLevel + i);
+  return Math.max(0, Math.min(480, Math.floor(sec / 60), need));
+};
+
 // 面板读数：从守夜起点到现在已经攒了多少（只算不落袋，落袋在 settleNightWatch）。
 Game.prototype.getNightWatchGold = function(nowTs) {
   var from = Number(this.nightWatchFrom) || 0;
@@ -17121,7 +17223,7 @@ Game.prototype.getNightWatchGold = function(nowTs) {
   // 上限口径与离线一致（默认 8h、商店可买至 24h），面板读数 / toast 也随封顶值走。
   var capSec = Math.max(1, Number(this.offlineCap) || 8) * 3600;
   if (sec > capSec) sec = capSec;
-  return Math.floor(this.getOfflineRatePerSec(CONFIG.nightwatchEta) * sec);
+  return this.getOfflineGoldReward(sec, true).reward;
 };
 
 // 玩家点复活时把守夜收益结进金币（一次性、幂等：结完就把起点清掉）。
@@ -17220,7 +17322,10 @@ Game.prototype.playHeroEntranceFx = function() {
   if (sp) {
     try {
       egret.Tween.removeTweens(sp);
-      var baseY = sp.y;
+      // R233：基准读位姿基准，不读当下的 y —— 待机若停在呼吸最高点，
+      // 拿它当基准就会把这次登场变成一次「永久上移 3px」的搬迁。
+      var heroBase = this.getHeroSpriteBase();
+      var baseY = heroBase ? Number(heroBase.y) : (Number(sp.y) || 0);
       sp.alpha = 0.15; sp.y = baseY + 24; sp.scaleX = 0.86; sp.scaleY = 0.86;
       egret.Tween.get(sp)
         .to({ alpha: 1, y: baseY, scaleX: 1, scaleY: 1 }, Math.round(REVIVE_ENTRANCE_MS * 0.6), egret.Ease.quadOut)
@@ -17331,7 +17436,9 @@ Game.prototype.playHeroBootIntro = function() {
   if (sp) {
     try {
       egret.Tween.removeTweens(sp);
-      var baseY = sp.y;
+      // R233：同样只认位姿基准；开场是第一眼，落了 24px 偏差再也回不来。
+      var bootBase = this.getHeroSpriteBase();
+      var baseY = bootBase ? Number(bootBase.y) : (Number(sp.y) || 0);
       sp.alpha = 0.1; sp.y = baseY - 46; sp.scaleX = 0.9; sp.scaleY = 0.9;
       egret.Tween.get(sp)
         .to({ alpha: 1, y: baseY, scaleX: 1, scaleY: 1 }, Math.round(ms * 0.5), egret.Ease.quadOut)
@@ -19099,6 +19206,41 @@ Game.prototype.buildDeathHeadline = function(report, opts) {
   return { headline: headline, hook: hook, hit: hit, move: move, name: name };
 };
 
+// R233：面板内文字高度的唯一量法。
+// 为什么需要它：这张失败面板以前是靠「假定正文 3 行 / 死因卡 134px」摆位的，
+// 正文一折到 4~5 行就压住下一块，卡内 headline 一折行就吃掉钩子那行 ——
+// 号主看到的「文字全部错位和遮挡」就是这两件事。要根治只能**先量后摆**。
+// 两级来源：
+//   ① 真实浏览器里读 Label 自己的 textHeight（Egret 已经排好版，最准）；
+//   ② Node 桩 / 未排版时按字符宽度估行数（CJK = 1em，ASCII ≈ 0.56em）。
+// 两级都不返回 0，所以「上一块多高、下一块从哪起」永远有解，不会退化回魔数。
+Game.prototype.estimatePanelTextLines = function(text, width, size) {
+  var w = Math.max(24, Number(width) || 0);
+  var s = Math.max(8, Number(size) || 12);
+  var rows = String(text === undefined || text === null ? '' : text).split('\n');
+  var total = 0;
+  for (var i = 0; i < rows.length; i++) {
+    var lineW = 0;
+    var t = rows[i];
+    for (var j = 0; j < t.length; j++) {
+      var code = t.charCodeAt(j);
+      // 全角 / 中文 / 常用标点 ≈ 1em；ASCII 按 0.56em 估（等宽字体里的平均值）。
+      lineW += (code > 0x2e7f ? s : s * 0.56);
+    }
+    total += Math.max(1, Math.ceil(lineW / w));
+  }
+  return Math.max(1, total);
+};
+
+Game.prototype.measurePanelTextHeight = function(lb, width, size, lineSpacing) {
+  var sp = Math.max(0, Number(lineSpacing) || 0);
+  var measured = lb ? Number(lb.textHeight) : NaN;
+  if (isFinite(measured) && measured > 1) return Math.ceil(measured);
+  var lines = this.estimatePanelTextLines(lb && lb.text, width, size);
+  // 行高取 UI.LH 的统一阶梯（12 → 17），再叠行距 —— 与 egret 的默认行高基本一致。
+  return Math.round(lines * (uiLH(Number(size) || 12) + sp));
+};
+
 Game.prototype.openBossFailPanel = function(hpPct, bossWave, opts) {
   opts = opts || {};
   // P0-1 · 点位 2：只有「BOSS 挑战失败」才给复活；普通战败已经退到本轮起点，
@@ -19117,7 +19259,10 @@ Game.prototype.openBossFailPanel = function(hpPct, bossWave, opts) {
   // 面板内有复活 / 双倍抉择，锁掉点遮罩关闭，避免误触直接放弃奖励。
   // R37：阵亡面板只是提示 + 强化建议、没有奖励抉择，允许点遮罩直接关掉。
   var overlay = this.createPanelOverlay({ dismissible: !!opts.normalDefeat });
-  var panel = this.addPanelContent(overlay);
+  // R233：失败 / 结算面板一律不画标题栏右侧的金币钻石读数（R195 里写明「纯对话框、
+  // 标题长且不涉及消费」该让开）。旧版没传这一项，资源条正好压在居中的标题上 ——
+  // 号主截图里「挑战未通过，退回重来」被金币 / 钻石盖掉小半个字，就是这里来的。
+  var panel = this.addPanelContent(overlay, { wallet: false });
   // R110：失败面板统一给「这一场最重的一击」战报 —— 真阵亡读 _lastDeath，
   // BOSS 限时耗尽读 onBossFail 传进来的 fightReport。改前只有 opts.playerDead 才有这块，
   // 所以号主截图里那张「BOSS挑战未通过」只剩血量 / 战力 / 打法三行体检数据。
@@ -19135,19 +19280,18 @@ Game.prototype.openBossFailPanel = function(hpPct, bossWave, opts) {
   // R110：新增一行「再战钩子」，块高 +16。判定仍必须在建块之前算好 ——
   // 块里的 y 偏移和 rowShift 都读同一个变量，不许两处各判一次。
   var headSrc = deathReport ? (deathReport.killer || deathReport.topRaw || deathReport.top || {}) : {};
-  var deathTall = !!(deathReport && (String(headSrc.name || '').length > 8 ||
-    String(headSrc.move || '').length > 5));
-  var deathH = deathReport ? (deathTall ? 148 : 134) : 0;
-  var deathTop = 118;
-  // R110 实拍：BOSS 超时 / 章末守卫面板比阵亡面板多一整行「打法 · 弱点…」，
-  // 窄面板里正文会折到 6~7 行（强化建议更长时还要多），按 118 起画战报会贴住甚至压住正文。
-  // 这两类面板把战报起点下移 36px；阵亡面板沿用 R76 已验收的 118。
-  // rowShift 读同一个 deathTop，下方的行与按钮自动跟着走，不许另算第二处。
-  if (deathReport && !opts.playerDead) deathTop += 36;
-  var rowShift = deathReport ? (deathTop + deathH + 8 - 136) : 0;
-  // R57：守卫失败多一行「转生可兑换多少钻石」，面板要同步让出这一行的高度。
-  var gateShift = opts.gate ? 16 : 0;
-  this.setPanelContentHeight(panel, 368 + (canRevive ? 56 : 0) + rowShift + gateShift);
+  // ==================== R233 · 失败面板重排（号主 2026-12-09「文字全部错位和遮挡」）====================
+  // 病根是这张面板的纵向全是**写死的魔数**：
+  //   ① 正文 y=56 起、块高按 12px×3 行假定，但「战力 … / 建议 …（为推荐的 N 倍）· 建议…」
+  //      一折行就变 4~5 行 → 直接压到死因卡（死因卡 y 写死 118）；
+  //   ② 死因卡高度按「凶手名字 > 8 字」猜 148 / 134，猜小 → 卡片里的第三行与第二行重叠，
+  //      猜大 → 卡底撑出一大片空白；
+  //   ③ 卡内 headline / 钩子 / 总结三行的 y 也只按 18px 单行排，headline 一折行就吃掉钩子那行。
+  // 现在改成**流式递推**：每块先写文字，再量它真实需要多高（浏览器读 TextField.textHeight，
+  // Node 桩按字符宽度估算），下一块从「上一块的底 + 间距」起。谁也不再假设别人有多高。
+  var cx = panel._contentX;
+  var cw = panel._contentW;
+  var cursor = 56;                      // 标题栏 50 + 分隔金线，再留 6 的呼吸
 
   var title = new eui.Label();
   // R76：标题去掉 💔。emoji 的字形高度大于文字行高，会顶出标题区、压到面板上沿
@@ -19159,7 +19303,13 @@ Game.prototype.openBossFailPanel = function(hpPct, bossWave, opts) {
         (opts.normalDefeat ? '✦ 连续战败，先强化一下' : '✦ BOSS挑战未通过')));
   title.size = 20; title.textColor = opts.playerDead ? 0xffb3c0 : 0xffffff;
   title.height = 28; title.verticalAlign = 'middle';
-  title.horizontalCenter = 0; title.top = 12;
+  // R233：标题原来用 horizontalCenter 居中，而标题栏左右各有控件（左「返回」84 宽、
+  // 右上资源条），长标题会压到返回按钮上。这里改成「让开左返回按钮的那条带」，
+  // 在这条带里居中 + 自动测宽，标题再长也在自己的框内折行，不会骑到别人身上。
+  title.x = 100;
+  title.width = Math.max(120, panel.width - 112);
+  title.textAlign = 'center';
+  title.top = 11;
   panel.addChild(title);
 
   var remain = Math.max(0, Math.round(hpPct * 100));
@@ -19186,8 +19336,10 @@ Game.prototype.openBossFailPanel = function(hpPct, bossWave, opts) {
   } else if (opts.playerDead) {
     // R37：号主要「有提示的失败弹窗」+「回退到某个进度重新来」。
     // R119：补「本轮已就地复活 N 次」——之前的死亡被自动复活悄悄处理了。
-    // R123：号主「结算画面上一堆信息不知道是什么」——正文从 4 行砍到 3 行，
-    // 只回答「退到哪重来 / 复活恢复多少 / 战力差多少」；删掉连败次数与减伤时长等堆叠。
+    // R123：号主「结算画面上一堆信息不知道是什么」——正文只回答「退到哪重来 /
+    // 复活恢复多少 / 战力差多少 / 下次先做什么」四件事。
+    // R233：战力与建议**拆成两行**。原来拼在第三行里，行宽一超就把「战力 80.1K」折成
+    // 「战力 / 80.1K」两截，数字被腰斩是这张面板最刺眼的一处错位。
     info.text = '本轮未通过 · 从第 ' + (opts.lostWave || this.wave) + ' 波退回第 ' +
       (opts.retreatWave || this.wave) + ' 波重新来' +
       ((opts.autoRevives || 0) > 0 ? '（本轮已就地复活 ' + opts.autoRevives + ' 次）' : '') + '\n' +
@@ -19195,7 +19347,8 @@ Game.prototype.openBossFailPanel = function(hpPct, bossWave, opts) {
       Math.round(this.getReviveProfile().energyPct * 100) + '% / 法力' +
       Math.round(this.getReviveProfile().manaPct * 100) + '% · 技能冷却重置\n' +
       '战力 ' + this.fmt(power.current) + ' / 下个BOSS建议 ' +
-      this.fmt(power.recommended) + pctLabel + ' · ' + this.getBossPowerAdvice(power);
+      this.fmt(power.recommended) + pctLabel + '\n' +
+      this.getBossPowerAdvice(power);
   } else if (opts.normalDefeat) {
     // 普通战败没有 BOSS 血量百分比，改为说明「退了多少」+ 可执行的强化建议。
     info.text = '已连续战败 ' + (opts.streak || 2) + ' 次，从第 ' + (opts.lostWave || this.wave) +
@@ -19216,22 +19369,32 @@ Game.prototype.openBossFailPanel = function(hpPct, bossWave, opts) {
       pctLabel + '\n' + this.getBossFailAdvice(hpPct, power.wave) + '\n' + strategy;
   }
   info.size = 12; info.textColor = 0xcccccc;
-  info.x = panel._contentX; info.y = 56; info.width = panel._contentW; info.lineSpacing = 3;
+  info.x = cx; info.width = cw; info.lineSpacing = 3;
   info.wordWrap = true;
+  // 先把文字写进去再量高度，然后**显式把 height 定成量出来的值** ——
+  // 这样正文自己知道自己多高，下面的死因卡不可能再被它压住。
+  var infoH = this.measurePanelTextHeight(info, cw, 12, 3);
+  info.y = cursor; info.height = infoH;
   panel.addChild(info);
+  cursor = info.y + infoH + 12;
 
   // R68：死因诊断。号主原话：「要有一个死亡的原因，比如最致命的一击是由哪个怪物杀死的，
   // 然后承受了多少伤害，哪个怪物输出的伤害比较多」。四行，一行一个答案。
   if (deathReport) {
+    var cardTop = cursor;
+    var portraitSize = opts.playerDead ? 40 : 30;
+    var cardPad = 9;
+    // 底板先入层（高度等文字量完再回填）：文字必须压在它上面，否则一整块紫底会盖住战报。
     var dBox = new eui.Rect();
-    dBox.width = panel._contentW; dBox.height = deathH - 6;
+    dBox.width = cw; dBox.height = portraitSize + cardPad * 2;
     dBox.fillColor = 0x2a1030; dBox.alpha = 0.92;
-    dBox.x = panel._contentX; dBox.y = deathTop;
+    dBox.x = cx; dBox.y = cardTop;
     dBox.ellipseWidth = 8; dBox.ellipseHeight = 8;
     panel.addChild(dBox);
     var dBar = new eui.Rect();
-    dBar.width = 3; dBar.height = deathH - 20; dBar.fillColor = 0xff5b6e;
-    dBar.x = panel._contentX + 8; dBar.y = deathTop + 7;
+    dBar.width = 3; dBar.height = portraitSize + cardPad * 2 - 16;
+    dBar.fillColor = 0xff5b6e;
+    dBar.x = cx + 8; dBar.y = cardTop + 7;
     panel.addChild(dBar);
 
     var killer = deathReport.killer || deathReport.topRaw || deathReport.top;
@@ -19270,28 +19433,45 @@ Game.prototype.openBossFailPanel = function(hpPct, bossWave, opts) {
       panel.addChild(box);
       return box;
     }
-    var liked = panel._contentX + 16;
 
     // R123：号主「结算画面就是看不懂……为什么一堆讲解」。真阵亡（playerDead）的诊断块
-    // 从「头像 + 4 行 + 最多 3 行伤害榜」砍成「一个大头像 + 2 行」：
+    // 从「头像 + 4 行 + 最多 3 行伤害榜」砍成「一个大头像 + 3 行」：
     //   headline：谁、用什么招、攻击力多少、实扣多少血 —— 一句人话。
-    //   总结行：本波共挨了多少、历时多久。
+    //   钩子：下次先做什么（一句，可执行）。
+    //   总结行：本场共挨了多少、历时多久。
     // 伤害榜（好几个怪 + 小头像）只在「BOSS 超时 / 守卫没挡住 / 连败」面板保留——
     // 那些场景确实是多怪围殴，榜有信息量；真阵亡在 BOSS 波里它就是同一只怪拆成几行的噪音。
-    portrait(kType, kBoss, opts.playerDead ? 40 : 30, liked, deathTop + 4);
+    // R233：三行的 y 全部改成「上一行量出来的高度 + 间距」，headline 折两行也不会再压住钩子。
+    var textX = cx + 12 + portraitSize + 10;
+    var textW = cw - (textX - cx) - 12;
+    portrait(kType, kBoss, portraitSize, cx + 12, cardTop + cardPad);
+
     var headline = this.buildDeathHeadline(deathReport, {
       wasKilled: wasKilled,
       remain: remain,
       bossFight: (!opts.normalDefeat || !!opts.inBossWave)
     });
+    var ty = cardTop + cardPad - 1;
     var dk = new eui.Label();
     dk.text = headline.headline;
-    // R123：headline 是面板上最重要的句子——从 12px 提到 14px、颜色更亮。
+    // R123：headline 是面板上最重要的句子——14px、颜色更亮。
     dk.size = 14; dk.textColor = 0xff9b6b; dk.bold = true;
-    dk.x = liked + (opts.playerDead ? 48 : 36); dk.y = deathTop + 12;
-    dk.width = panel._contentW - (opts.playerDead ? 70 : 58); dk.height = deathTall ? 32 : 18;
-    dk.wordWrap = true; dk.lineSpacing = 2;
+    dk.x = textX; dk.width = textW; dk.wordWrap = true; dk.lineSpacing = 2;
+    var dkH = this.measurePanelTextHeight(dk, textW, 14, 2);
+    dk.y = ty; dk.height = dkH;
     panel.addChild(dk);
+    ty += dkH + 4;
+
+    // 再战钩子（一句，可执行）。R233：开 wordWrap 并量高 ——
+    // 旧版写死 height=14 且不折行，长钩子直接被右边缘裁成「下次留一…」。
+    var hookLb = new eui.Label();
+    hookLb.text = '✦ ' + (headline.hook || '先把状态稳住，再上');
+    hookLb.size = 12; hookLb.textColor = 0xffd166; hookLb.bold = true;
+    hookLb.x = textX; hookLb.width = textW; hookLb.wordWrap = true; hookLb.lineSpacing = 2;
+    var hookH = this.measurePanelTextHeight(hookLb, textW, 12, 2);
+    hookLb.y = ty; hookLb.height = hookH;
+    panel.addChild(hookLb);
+    ty += hookH + 4;
 
     // R123：总结行只留「这一场总共挨了多少 / 打了多久」，砍掉「N 种怪」这种没人读的字段。
     var maxHpNow = Math.max(1, this.getMaxPlayerHp());
@@ -19299,23 +19479,18 @@ Game.prototype.openBossFailPanel = function(hpPct, bossWave, opts) {
     var ds = new eui.Label();
     ds.text = '本场共挨 ' + this.fmt(deathReport.total) + '（上限的 ' + takenPct + '%）· 历时 ' + deathReport.seconds + ' 秒';
     ds.size = 12; ds.textColor = 0xd8c8e8;
-    ds.x = liked + (opts.playerDead ? 48 : 36); ds.y = deathTop + (deathTall ? 62 : 47);
-    ds.width = panel._contentW - (opts.playerDead ? 70 : 58); ds.height = 14;
+    ds.x = textX; ds.width = textW; ds.wordWrap = true;
+    var dsH = this.measurePanelTextHeight(ds, textW, 12, 0);
+    ds.y = ty; ds.height = dsH;
     panel.addChild(ds);
-
-    // 再战钩子（一句，可执行）。
-    var hookLb = new eui.Label();
-    hookLb.text = '✦ ' + (headline.hook || '先把状态稳住，再上');
-    hookLb.size = 12; hookLb.textColor = 0xffd166; hookLb.bold = true;
-    hookLb.x = liked + (opts.playerDead ? 48 : 36); hookLb.y = deathTop + (deathTall ? 46 : 31);
-    hookLb.width = panel._contentW - (opts.playerDead ? 70 : 58); hookLb.height = 14;
-    panel.addChild(hookLb);
+    ty += dsH;
 
     if (ranks.length && !opts.playerDead) {
-      var rankY = deathTop + (deathTall ? 80 : 64);
+      // R233：榜接在总结行下面逐行排，不再按 deathTall 猜一个起始 y。
+      var rankY = ty + 6;
       var rankMax = Math.min(ranks.length, 3);
       for (var ri = 0; ri < rankMax; ri++) {
-        portrait(ranks[ri].type, !!ranks[ri].isBoss, 16, liked, rankY + 2);
+        portrait(ranks[ri].type, !!ranks[ri].isBoss, 16, cx + 12, rankY + 1);
         var rl = new eui.Label();
         // R75：榜按原始伤害展示（排序与实扣一致，只是数字读得出来）。
         // R76：去掉「原始」前缀——数字与上面那行「一击 N」同口径，多写一个词只是噪音。
@@ -19329,19 +19504,25 @@ Game.prototype.openBossFailPanel = function(hpPct, bossWave, opts) {
           (rRaw > 0 ? (this.fmt(rRaw) + '（' + rPct + '%）')
             : (this.fmt(ranks[ri].dmg) + '（' + ranks[ri].pct + '%）'));
         rl.size = 12; rl.textColor = ri === 0 ? 0xffc9d2 : 0xb9c6e6;
-        rl.x = liked + 22; rl.y = rankY + 2;
-        rl.width = panel._contentW - 44; rl.height = 14;
+        rl.x = cx + 12 + 22; rl.y = rankY; rl.width = cw - 46; rl.height = 17;
         panel.addChild(rl);
         rankY += 20;
       }
+      ty = rankY;
     } else if (!opts.playerDead) {
       var rn = new eui.Label();
       rn.text = '伤害榜 · 本场没有记录到逐只伤害';
       rn.size = 12; rn.textColor = 0x8d86a8;
-      rn.x = liked + 22; rn.y = deathTop + (deathTall ? 80 : 64);
-      rn.width = panel._contentW - 44; rn.height = 14;
+      rn.x = cx + 12 + 22; rn.y = ty + 6; rn.width = cw - 46; rn.height = 17;
       panel.addChild(rn);
+      ty += 6 + 20;
     }
+
+    // 卡片高度 = 内容实际底边 + 下内边距；头像比文字高时以头像为准。
+    var cardH = Math.max(portraitSize + cardPad * 2, (ty - cardTop) + cardPad);
+    dBox.height = cardH;
+    dBar.height = Math.max(20, cardH - 16);
+    cursor = cardTop + cardH + 12;
   }
 
   // R76：删掉这条无标签的「战力比例」细条。同一屏的正文已经写了
@@ -19349,7 +19530,8 @@ Game.prototype.openBossFailPanel = function(hpPct, bossWave, opts) {
   // 只会被读成一条多余的分隔线（号主截图里它正好贴在诊断块下方，像块没画完的元件）。
   // 百分比信息不丢：正文那行本身就是它的读数。
 
-  var y = 157 + rowShift;
+  // R233：下面所有块都从这个 cursor 起，谁也不再写死 157 / +18 / +38 这类绝对坐标。
+  var y = cursor + 4;
   var self = this;
   y = this.addPanelRow(panel, y, '升', 0x3498db, '提升主角\n技能伤害跟随主角等级成长', '去升级', 0x27ae60, function() {
     self.closePanel(); self.openUpgrade();
@@ -19391,10 +19573,13 @@ Game.prototype.openBossFailPanel = function(hpPct, bossWave, opts) {
     var reviveNote = new eui.Label();
     reviveNote.text = '状态全满后继续挑战，首领保留当前进度 · 每场限 1 次';
     reviveNote.size = 12; reviveNote.textColor = THEME.textDim;
-    reviveNote.x = panel._contentX; reviveNote.y = y + 38; reviveNote.width = panel._contentW;
+    reviveNote.x = panel._contentX; reviveNote.y = y + 40;
+    reviveNote.width = panel._contentW; reviveNote.wordWrap = true;
     reviveNote.textAlign = 'center';
+    var reviveNoteH = this.measurePanelTextHeight(reviveNote, panel._contentW, 12, 0);
+    reviveNote.height = reviveNoteH;
     panel.addChild(reviveNote);
-    y += 56;
+    y += 40 + reviveNoteH + 6;
   }
 
   // 有复活入口时给足看广告的时间；其它（含连续战败）保持 4 秒。
@@ -19423,16 +19608,22 @@ Game.prototype.openBossFailPanel = function(hpPct, bossWave, opts) {
       autoHint.text = '✦ 战斗已暂停 · 看完再关，随时继续';
     }
     autoHint.size = 12; autoHint.textColor = THEME.textDim;
-    autoHint.x = panel._contentX; autoHint.y = y + 2; autoHint.width = panel._contentW; autoHint.height = 14;
-    autoHint.textAlign = 'center';
+    autoHint.x = panel._contentX; autoHint.width = panel._contentW;
+    autoHint.wordWrap = true; autoHint.textAlign = 'center';
+    var hintH = this.measurePanelTextHeight(autoHint, panel._contentW, 12, 0);
+    autoHint.y = y + 6; autoHint.height = hintH;
     panel.addChild(autoHint);
+    y = autoHint.y + hintH + 8;
   } else {
     autoHint = new eui.Label();
     autoHint.text = count + '秒后自动关闭，继续刷怪';
     autoHint.size = 12; autoHint.textColor = THEME.textDim;
-    autoHint.x = panel._contentX; autoHint.y = y + 2; autoHint.width = panel._contentW; autoHint.height = 14;
-    autoHint.textAlign = 'center';
+    autoHint.x = panel._contentX; autoHint.width = panel._contentW;
+    autoHint.wordWrap = true; autoHint.textAlign = 'center';
+    var hintH2 = this.measurePanelTextHeight(autoHint, panel._contentW, 12, 0);
+    autoHint.y = y + 6; autoHint.height = hintH2;
     panel.addChild(autoHint);
+    y = autoHint.y + hintH2 + 8;
   }
 
   var btn = this.createButton(noCountdown ? '继续刷怪' : ('继续刷怪(' + count + ')'),
@@ -19442,8 +19633,10 @@ Game.prototype.openBossFailPanel = function(hpPct, bossWave, opts) {
       // 真阵亡面板不置这个标记（beginRevive 自己 startBgm），不会重复启动。
       self.resumeMusicAfterSettlement();
     }, this);
-  btn.horizontalCenter = 0; btn.y = y + 18;
+  btn.horizontalCenter = 0; btn.y = y + 4;
   panel.addChild(btn);
+  // 内容高度按真实底边收口：以后再加一行，面板自己会长高，不用记着改魔数。
+  this.setPanelContentHeight(panel, Math.round(btn.y + 34 + 16));
 
   var btnLabel = btn.getChildAt ? btn.getChildAt(1) : null;
   var startAutoClose = function() {
@@ -20178,13 +20371,6 @@ Game.prototype.checkLevelUp = function() {
     this.showToast('↑ 主角升级！Lv.' + this.mainLevel + ' 伤害: ' + this.fmt(CONFIG.mainDmg(this.mainLevel, this.rebirthGems)));
     this.grantLevelMails();
     this.checkAchievements();
-    for (var i = 0; i < SKILLS.length; i++) {
-      if (this.mainLevel >= SKILLS[i].lv && !this.skillUnlocked[i]) {
-        this.skillUnlocked[i] = true;
-        this.sfxUnlock();
-        this.showToast('🔓【' + SKILLS[i].name + '】解锁！');
-      }
-    }
   }
 };
 
@@ -20222,7 +20408,7 @@ Game.prototype.upgradeSupport = function(idx) {
 };
 
 Game.prototype.upgradeSkill = function(idx) {
-  if (!this.skillUnlocked[idx]) { this.showToast('技能未解锁！'); return; }
+  if (!this.skillUnlocked[idx]) { this.showToast('技能未点亮，先去升级面板点亮！'); return; }
   if (!this.skillLevels) this.skillLevels = [1,1,1,1,1,1,1];
   var level = this.skillLevels[idx] || 1;
   var cost = CONFIG.skillCost(level, idx, this.mainLevel);
@@ -20235,6 +20421,35 @@ Game.prototype.upgradeSkill = function(idx) {
   this.saveGame();
   this.updateUI();
   this.refreshUpgradePanel('skills');
+};
+
+// P0-a：技能不再随主角等级自动解锁；达标后要在升级面板一次性金币点亮（1 号位免费）。
+Game.prototype.getSkillUnlockCost = function(idx) {
+  idx = Math.max(0, Math.floor(Number(idx) || 0));
+  if (idx === 0) return 0;
+  return Math.max(1, Math.floor(this.getMainUpgradeCost(this.mainLevel) * 0.8));
+};
+
+Game.prototype.unlockSkill = function(idx) {
+  idx = Math.floor(Number(idx) || 0);
+  if (idx < 0 || idx >= SKILLS.length) return false;
+  if (this.skillUnlocked[idx]) return false;
+  if (this.mainLevel < SKILLS[idx].lv) {
+    this.showToast('主角 Lv.' + SKILLS[idx].lv + ' 后开放');
+    return false;
+  }
+  var cost = this.getSkillUnlockCost(idx);
+  if (cost > 0 && this.gold < cost) { this.showToast('金币不足！'); return false; }
+  if (cost > 0) this.gold -= cost;
+  this.skillUnlocked[idx] = true;
+  this.sfxUnlock();
+  this.showToast('🔓【' + SKILLS[idx].name + '】已点亮！');
+  this.trackOnce('first_skill_unlock', { idx: idx });
+  this.checkAchievements();
+  this.saveGame();
+  this.updateUI();
+  this.refreshUpgradePanel('skills');
+  return true;
 };
 
 Game.prototype.recruitSupport = function(idx) {
@@ -20265,13 +20480,7 @@ Game.prototype.recruitSupport = function(idx) {
 };
 
 Game.prototype.checkLevelUpSkills = function() {
-  for (var i = 0; i < SKILLS.length; i++) {
-    if (this.mainLevel >= SKILLS[i].lv && !this.skillUnlocked[i]) {
-      this.skillUnlocked[i] = true;
-      this.sfxUnlock();
-      this.showToast('🔓【' + SKILLS[i].name + '】解锁！');
-    }
-  }
+  // P0-a：达标只代表「可点亮」，点亮由玩家在升级面板付费完成。
   this.updateUI();
 };
 
@@ -20354,7 +20563,7 @@ Game.prototype.reportSkillBlocked = function(reason, msg, silent) {
 Game.prototype.useSkill = function(idx, silent) {
   var self = this;
   var say = silent ? function() {} : function(m) { self.showToast(m); };
-  if (!this.skillUnlocked[idx]) { this.reportSkillBlocked('locked', '技能未解锁！', silent); return; }
+  if (!this.skillUnlocked[idx]) { this.reportSkillBlocked('locked', '技能未点亮，先去升级面板点亮！', silent); return; }
   if (this.skillCD[idx] > 0) { this.reportSkillBlocked('cooldown', '冷却中！', silent); return; }
   var s = SKILLS[idx];
   if (!s) return;
@@ -20697,20 +20906,22 @@ Game.prototype.attachBadge = function(host, key, x, y) {
   if (!host) return;
   var badge = new eui.Group();
   badge.name = 'badge';
-  badge.width = 18; badge.height = 16;
+  // R260：单数字 = 16×16 正圆；两位数（9+/10…）= 22×16 圆角胶囊，右缘锚定不动。
+  badge.width = 16; badge.height = 16;
   badge.x = x; badge.y = y;
+  badge._anchorX = x;
   badge.visible = false;
   badge.touchEnabled = false;
   badge.touchChildren = false; // 角标不能吞掉入口按钮的点击
   var dot = new eui.Rect();
-  dot.width = 18; dot.height = 16;
+  dot.width = 16; dot.height = 16;
   dot.ellipseWidth = 16; dot.ellipseHeight = 16;
   dot.fillColor = THEME.danger; dot.fillAlpha = 0.98;
   dot.strokeColor = 0xffffff; dot.strokeWeight = 1; dot.strokeAlpha = 0.9;
   badge.addChild(dot);
   var num = new eui.Label();
   num.text = '1'; num.size = 12; num.bold = true; num.textColor = 0xffffff;
-  num.width = 18; num.height = 16;
+  num.width = 16; num.height = 16;
   num.textAlign = 'center'; num.verticalAlign = 'middle';
   num.touchEnabled = false;
   badge.addChild(num);
@@ -20771,7 +20982,19 @@ Game.prototype.refreshBadges = function() {
     if (!badge) continue;
     var n = counts[key] || 0;
     setVisual(badge, 'visible', n > 0);
-    if (badge._numLabel) setVisual(badge._numLabel, 'text', n > 9 ? '9+' : String(n));
+    if (n > 0) {
+      var txt = n > 9 ? '9+' : String(n);
+      var badgeW = txt.length > 1 ? 22 : 16;
+      if (badge.width !== badgeW) {
+        badge.width = badgeW; badge.height = 16;
+        var dot = badge.getChildAt(0);
+        if (dot) { dot.width = badgeW; dot.height = 16; dot.ellipseWidth = 16; dot.ellipseHeight = 16; }
+        var num = badge._numLabel;
+        if (num) { num.width = badgeW; num.height = 16; }
+        badge.x = (badge._anchorX !== undefined ? badge._anchorX : badge.x) - (badgeW - 16);
+      }
+      if (badge._numLabel) setVisual(badge._numLabel, 'text', txt);
+    }
   }
 };
 
@@ -22023,16 +22246,12 @@ Game.prototype.updateSkillBtns = function() {
       // 现在改成**量字定宽**：30 起步、最多 44（技能格 45 的可用宽）；
       // 连 44 都放不下（Lv.1000 这种）就退回纯数字（不要 'Lv.' 前缀），保证永远读得全。
       // 用等级字符串当 key：只有真升级才重新量一次，HUD 刷新不排版（守 R36）。
-      var lvStr = 'Lv.' + skillLv;
+      // R260：10 级以上直接写数字（Lv.123 在 30 宽里会被裁掉最后一位）；两位数仍保留 Lv.xx。
+      var lvStr = skillLv >= 100 ? String(skillLv) : ('Lv.' + skillLv);
       if (btn._lvKey !== lvStr) {
         btn._lvKey = lvStr;
-        var lvNeed = Math.ceil(this.measureLabelWidth(lvStr, 12)) + 6;
-        var lvW = Math.max(30, Math.min(44, lvNeed));
-        if (lvNeed > 44) {
-          lvStr = String(skillLv);
-          lvNeed = Math.ceil(this.measureLabelWidth(lvStr, 12)) + 8;
-          lvW = Math.max(24, Math.min(44, lvNeed));
-        }
+        var lvNeed = Math.ceil(this.measureLabelWidth(lvStr, 11)) + 4;
+        var lvW = Math.max(20, Math.min(30, lvNeed));
         lvTxt.text = lvStr;
         lvTxt.width = lvW;
         if (lvChip) lvChip.width = lvW;
@@ -22043,14 +22262,14 @@ Game.prototype.updateSkillBtns = function() {
     // R200：宽角标（两位数以上）会一直顶到右上角的「克」角标上（克在 28..46）。
     // 两个都留着读得全：等级在左上、克字下移到图标右下角；克制的高亮描边不受影响，
     // 所以就算这一格没画「克」，玩家仍看得出「这波被这招克制」。
-    var chipY = (btn._lvW > 26 && isCounter) ? 17 : 0;
-    if (chip) setVisual(chip, 'y', chipY);
-    if (chipTxt) setVisual(chipTxt, 'y', chipY);
+    // R260：「克」永远固定在右上角 y=1，不再随等级宽度下移；等级角标封顶 30 宽不与其相交。
+    if (chip) setVisual(chip, 'y', 1);
+    if (chipTxt) setVisual(chipTxt, 'y', 1);
     if (lb) {
       // R64：技能名从两个多到四个字（奥术飞弹 / 寒霜壁 / 饮血刻印），43px 的标签
       // 再带「 Lv.1」就会被裁成半截 —— 等级本来就在升级页里，战斗栏只留名字。
       setVisual(lb, 'text', unlocked ? s.name : 'Lv' + s.lv);
-      setVisual(lb, 'textColor', cd ? THEME.textFaint : (unlocked ? THEME.accentSoft : THEME.textFaint));
+      setVisual(lb, 'textColor', cd ? THEME.textFaint : (unlocked ? THEME.accentSoft : 0xbfb9e8));
     }
     // R66：数字倒计时改成顺时针扇形。比例按「剩余 / 总 CD」算，
     // 量化到 1/90 圈再重绘，避免每帧 clear+40 段折线（R36 幂等口径）。
@@ -23322,14 +23541,19 @@ Game.prototype.openUpgrade = function(tabName) {
       var skillLv = this.skillLevels && this.skillLevels[sk] ? this.skillLevels[sk] : 1;
       if (!unlocked) {
         var lockedPos = placeCard();
-        this.addUpgradeCard(contentList, lockedPos.x, lockedPos.y, cardW, 'Lv' + skill.lv, 0x4a4566,
-          skill.name + ' · ' + (skill.kind || this.getDamageTypeName(skill.type)),
-          '未解锁\n主角Lv.' + skill.lv + '后开放',
-          '', BTN.disabled,
-          function() {},
-          true,
-          SKILL_ICON_ASSETS[sk], true
-        );
+        (function(si, sd, pos) {
+          var unlockCost = self.getSkillUnlockCost(si);
+          var canUnlock = self.mainLevel >= sd.lv;
+          self.addUpgradeCard(contentList, pos.x, pos.y, cardW, 'Lv' + sd.lv, canUnlock ? 0x6d5a2e : 0x4a4566,
+            sd.name + ' · ' + (sd.kind || self.getDamageTypeName(sd.type)),
+            canUnlock ? ('达标 · 点亮后解锁\n点亮费 ' + self.fmt(unlockCost) + ' 金') : ('未解锁\n主角Lv.' + sd.lv + '后开放'),
+            canUnlock ? (self.fmt(unlockCost) + '金') : '',
+            canUnlock ? 0x27ae60 : BTN.disabled,
+            function() { self.unlockSkill(si); },
+            !canUnlock || self.gold < unlockCost,
+            SKILL_ICON_ASSETS[si], !canUnlock
+          );
+        })(sk, skill, lockedPos);
         // 原来这里 break：只显示「已解锁 + 第一个待解锁」两张卡，
         // 玩家 Lv.1 时面板下半屏整片空白，也看不到后面的技能目标。
         // 改成 continue，后续技能照样出卡（灰色 + 解锁等级），列表本身可滚动。
@@ -23562,7 +23786,8 @@ Game.prototype.openGoldInfo = function() {
     '③ 拾光金袋：累计通过每满 12 只掉一袋',
     '④ 每日任务：完成即领，每天 0 点重置',
     '⑤ 等级里程碑：主角到级自动到账，不用领',
-    '⑥ 离线 / 守夜：关掉游戏也按秒累计，单次上限 ' + this.offlineCap + ' 小时'
+    '⑥ 离线 / 守夜：关掉也按秒累计，单次上限 ' + this.offlineCap + ' 小时',
+    '多天未登录也只按一次上限结算，不会按天叠加'
   ];
   this.addPanelFooterCard(list, 0, '💰 六条获取途径', srcLines, 0xffd36e);
 
@@ -23765,7 +23990,10 @@ Game.prototype.openVault = function() {
     // 抽奖 / 抽卡 / 转盘 / 摇奖 / 开奖 全都在列（提审被驳回后加的硬护栏，字面量零命中），
     // 所以只能换成「星盘」这个名字动作 —— 既不碰禁词，玩家也知道点进去是什么。
     canSpin ? '开启星盘' : '查看', canSpin ? 0x27ae60 : 0x3498db,
-    function() { self.closePanel(); self.openSpinWheel(); },
+    function() {
+      self.closePanel();
+      self.openSpinWheel({ backText: '宝库', onBack: function() { self.openVault(); } });
+    },
     false,
     MODULE_ICON_ASSETS.spinWheel
   );
@@ -24118,7 +24346,8 @@ Game.prototype.setSpinFast = function(v) {
   return on;
 };
 
-Game.prototype.openSpinWheel = function() {
+Game.prototype.openSpinWheel = function(options) {
+  options = options || {};
   this.resetSpinDaily();
   // R93：上一次开奖的动画属于上一张面板，重开这一页时那个 settle 已经不可能回来了
   // （显示对象连同 Tween 一起被丢掉）。标记必须在这里清，否则一进页面拉杆就是死的。
@@ -24127,8 +24356,11 @@ Game.prototype.openSpinWheel = function() {
   var hasSpinAd = this.hasRewardAdEntry('spin');
   var spinAdRowH = hasSpinAd ? 44 : 0;
 
-  var overlay = this.createPanelOverlay();
-  var panel = this.addPanelContent(overlay);
+  var overlay = this.createPanelOverlay({ name: 'spinWheel' });
+  var panel = this.addPanelContent(overlay, {
+    backText: options.backText || '返回',
+    onBack: options.onBack
+  });
 
   var title = new eui.Label();
   title.text = '星盘'; title.size = 20; title.textColor = 0xffffff;
@@ -24669,7 +24901,7 @@ Game.prototype.openLeaderboard = function(options) {
       self.openUpgrade(options.tab || self.upgradePanelTab || 'skills');
     } : (options.returnTo === 'records' ? function() {
       // R219：从成就页进来的，返回键就回成就页 —— 别把玩家丢回主界面。
-      self.openPersonalRecords();
+      self.openPersonalRecords(self._personalRecordsOptions || {});
     } : null)
   });
 
@@ -24686,7 +24918,12 @@ Game.prototype.openLeaderboard = function(options) {
 
   var reportBtn = this.createButton('本局战报', BTN.action, 82, 30, function() {
     self.closePanel();
-    self.openSessionReportPanel();
+    self.openSessionReportPanel('current', {
+      backText: '我的档案',
+      onBack: function() {
+        self.openLeaderboard({ returnTo: options.returnTo, tab: options.tab });
+      }
+    });
   }, this);
   reportBtn.x = panel._contentX + panel._contentW - 82;
   reportBtn.y = 8;
@@ -25214,9 +25451,13 @@ Game.prototype.getSessionBlocker = function(report, sessionOverride) {
   };
 };
 
-Game.prototype.openSessionReportPanel = function(viewMode) {
+Game.prototype.openSessionReportPanel = function(viewMode, options) {
+  options = options || {};
   var overlay = this.createPanelOverlay();
-  var panel = this.addPanelContent(overlay);
+  var panel = this.addPanelContent(overlay, {
+    backText: options.backText || '返回',
+    onBack: options.onBack
+  });
   this.setPanelContentHeight(panel, 470);
   var self = this;
   var hasLast = !!this.lastSession;
@@ -25235,8 +25476,8 @@ Game.prototype.openSessionReportPanel = function(viewMode) {
   if (hasLast) {
     var tabBtn = this.createButton(showLast ? '↩ 看本局' : '📄 看上一局',
       BTN.neutral, 96, UI.HIT, function() {
-        self.closePanel();
-        self.openSessionReportPanel(showLast ? 'current' : 'last');
+      self.closePanel();
+      self.openSessionReportPanel(showLast ? 'current' : 'last', options);
       }, this);
     tabBtn.x = panel.width - 96 - UI.M;
     tabBtn.y = 3;
@@ -25520,10 +25761,13 @@ Game.prototype.readShareArrival = function(explicitQuery) {
 };
 
 Game.prototype.onBootReady = function() {
+  this._bootReady = true;
   // 纯本地解析 + 两次极轻写盘，不 await、不联网、不进启动关键路径的失败分支。
   try { this.readShareArrival(); } catch (e) {}
   try { this.markVisit(); } catch (e2) {}
   try { this.ensureDailyTarget(); } catch (e3) {}
+  // R238：从「存档备份卡」进入时，在这里接管 query；普通分享卡不会命中。
+  try { this.handleSaveBackupArrival(); } catch (eBackup) {}
   // 长线节奏预览：H5 用 ?calendar=1 直接开面板，?day=N 跳到第 N 天（仅当次运行，不写存档）。
   try {
     var selfCal = this;
@@ -25621,7 +25865,7 @@ Game.prototype.getRankModeHintText = function() {
 };
 
 // 旧名保留：入口别名，老的调用点（导航 / 快捷键 / 诊断）不改也不会崩。
-Game.prototype.openFriendRanking = function() { this.openPersonalRecords(); };
+Game.prototype.openFriendRanking = function(options) { this.openPersonalRecords(options); };
 
 // ---- 每日首次查看奖励（原好友榜「每日首看」，与好友数据无关，原样保留） ----
 Game.prototype.getRankDailyGold = function() {
@@ -25857,7 +26101,9 @@ Game.prototype.getCategoryRanks = function () {
 };
 
 
-Game.prototype.openPersonalRecords = function() {
+Game.prototype.openPersonalRecords = function(options) {
+  options = options || {};
+  this._personalRecordsOptions = options;
   // R180：沿用原好友榜的首次引导接线（引导系统按 id 记录已读，id 保持 'ranking'）。
   try { this.queueGuideTip('ranking'); } catch (eGuideTip) {}
   // R23：从好友分享卡回切时给一次社交回执。纯本机解析分享链接里的 query。
@@ -25870,7 +26116,10 @@ Game.prototype.openPersonalRecords = function() {
     } catch (eShareToast) {}
   }
   var overlay = this.createPanelOverlay();
-  var panel = this.addPanelContent(overlay);
+  var panel = this.addPanelContent(overlay, {
+    backText: options.backText || '返回',
+    onBack: options.onBack
+  });
   var self = this;
 
   var title = new eui.Label();
@@ -26356,9 +26605,15 @@ Game.prototype.mailLevelGate = function(mail) {
 
 // ==================== 公告系统 ====================
 
-Game.prototype.openAnnouncement = function() {
-  var overlay = this.createPanelOverlay();
-  var panel = this.addPanelContent(overlay);
+Game.prototype.openAnnouncement = function(options) {
+  options = options || {};
+  var overlay = this.createPanelOverlay({ name: 'announcement' });
+  // R236：更新日志是纯阅读页，不展示金币 / 钻石等资源条；返回按传入路径回到上一页。
+  var panel = this.addPanelContent(overlay, {
+    wallet: false,
+    backText: options.backText || '返回',
+    onBack: options.onBack
+  });
 
   var title = new eui.Label();
   title.text = '更新日志'; title.size = 20; title.textColor = 0xffffff;
@@ -26385,38 +26640,77 @@ Game.prototype.openAnnouncement = function() {
   body._contentW = panel._contentW;
   list.addChild(body);
 
-  // 版本号原来放在 top=40 —— 正好骑在标题栏的分隔金线（y=49）上，实拍时上半截
-  // 被压在金线里，像被裁掉一行。挪到列表页尾当落款：既不再和金线打架，
-  // 也符合「更新日志」的读法（先看内容，最后看版本）。
+  // R236（号主 2026-12-18）：旧版每条一块高饱和色 tag 底 + 白色粗字太刺眼。
+  // 改成纵向时间线：左侧细轨 + 柔和小圆点，tag 只留低饱和文字；文字区从 tag 右侧起排。
+  // 行高按真实换行估算，长条目不再和下一行挤在一起。
   var anns = ANNOUNCEMENTS;
-  var y = 58;
+  var START_Y = 58;
+  var tagX = panel._contentX + 22;
+  var textX = panel._contentX + 72;
+  var textW = Math.max(120, panel._contentW - 72);
+  function estimateLines(str, maxW) {
+    var lines = 1, w = 0;
+    for (var ci = 0; ci < str.length; ci++) {
+      var code = str.charCodeAt(ci);
+      var cw = code > 0x2e7f ? 12 : (code === 32 ? 4 : 7);
+      if (w + cw > maxW) { lines++; w = cw; } else w += cw;
+    }
+    return lines;
+  }
+  var rowHeights = [];
+  var totalRowsH = 0;
   for (var i = 0; i < anns.length; i++) {
-    var a = anns[i];
-    var rowBg = new eui.Rect();
-    rowBg.width = panel._contentW; rowBg.height = 54; rowBg.fillColor = 0x1a153f;
-    rowBg.ellipseWidth = 8; rowBg.ellipseHeight = 8;
-    rowBg.x = panel._contentX; rowBg.y = y;
-    body.addChild(rowBg);
+    var lineCount = estimateLines(String(anns[i].text || ''), textW);
+    var rh = Math.max(46, 8 + lineCount * 17 + 9);
+    rowHeights.push(rh);
+    totalRowsH += rh;
+  }
+  var rail = new eui.Rect();
+  rail.name = 'annTimelineRail';
+  rail.width = 1;
+  rail.height = Math.max(1, totalRowsH - rowHeights[rowHeights.length - 1]);
+  rail.x = panel._contentX + 8;
+  rail.y = START_Y + 16;
+  rail.fillColor = 0x554a82; rail.fillAlpha = 0.55;
+  body.addChild(rail);
 
-    var tagBg = new eui.Rect();
-    tagBg.width = 28; tagBg.height = 16; tagBg.fillColor = a.color;
-    tagBg.ellipseWidth = 4; tagBg.ellipseHeight = 4;
-    tagBg.x = panel._contentX + 8; tagBg.y = y + 8;
-    body.addChild(tagBg);
+  var y = START_Y;
+  for (var j = 0; j < anns.length; j++) {
+    var a = anns[j];
+    var isFirst = j === 0;
+    var dot = new eui.Rect();
+    dot.name = 'annTimelineDot';
+    dot.width = 8; dot.height = 8;
+    dot.ellipseWidth = 8; dot.ellipseHeight = 8;
+    dot.x = panel._contentX + 4; dot.y = y + 12;
+    dot.fillColor = isFirst ? 0xd6b56a : 0x6a5e94;
+    dot.fillAlpha = isFirst ? 0.95 : 0.8;
+    body.addChild(dot);
 
     var tagLb = new eui.Label();
-    tagLb.text = a.tag; tagLb.size = 12; tagLb.textColor = 0xffffff; tagLb.bold = true;
-    tagLb.x = panel._contentX + 12; tagLb.y = y + 10;
+    tagLb.name = 'annTimelineTag';
+    tagLb.text = a.tag; tagLb.size = 12;
+    tagLb.textColor = isFirst ? 0xd6b56a : 0xa59ac6;
+    tagLb.x = tagX; tagLb.y = y + 7;
     body.addChild(tagLb);
 
     var textLb = new eui.Label();
-    textLb.text = a.text; textLb.size = 12; textLb.textColor = 0xcccccc;
-    textLb.x = panel._contentX + 44; textLb.y = y + 9;
-    textLb.width = panel._contentW - 54;
+    textLb.name = 'annTimelineText';
+    textLb.text = a.text; textLb.size = 12; textLb.textColor = 0xc9c4dc;
+    textLb.x = textX; textLb.y = y + 7;
+    textLb.width = textW;
     textLb.wordWrap = true; textLb.lineSpacing = 3;
     body.addChild(textLb);
 
-    y += 60;
+    var rowH = rowHeights[j];
+    if (j < anns.length - 1) {
+      var sep = new eui.Rect();
+      sep.width = textW; sep.height = 1;
+      sep.x = textX; sep.y = y + rowH - 1;
+      sep.fillColor = 0x2a2448; sep.fillAlpha = 0.5;
+      body.addChild(sep);
+    }
+    y += rowH;
   }
   var version = new eui.Label();
   version.text = '版本：' + (window.DMAX_GAME_VERSION || ASSET_VERSION || 'local-dev') + '  ·  随版本发布，不联网更新';
@@ -26786,10 +27080,15 @@ Game.prototype.openRebirth = function() {
 Game.prototype.openRebirthConfirm = function(gemsGain) {
   var plan = this.getRebirthPlan();
   if (!plan.canRebirth) { this.showToast(plan.reason); return; }
+  var self = this;
   var overlay = this.createPanelOverlay();
   // R195：这是一张纯确认卡（8 字标题 + 一段说明 + 两个按钮），没有消费入口，
   // 标题又长，让开标题栏右侧 —— 传 wallet:false 不放资源条。
-  var panel = this.addPanelContent(overlay, { wallet: false });
+  var panel = this.addPanelContent(overlay, {
+    wallet: false,
+    backText: '转生',
+    onBack: function() { self.openRebirth(); }
+  });
   this.setPanelContentHeight(panel, 300);
 
   var title = new eui.Label();
@@ -27025,7 +27324,8 @@ Game.prototype.checkDailyCheckin = function() {
   }
 };
 
-Game.prototype.openCheckin = function(auto) {
+Game.prototype.openCheckin = function(auto, options) {
+  options = options || {};
   var today = new Date().toDateString();
   var alreadyChecked = this.checkinDate === today;
   var day = alreadyChecked ? this.checkinDay : (this.checkinDay % 7);
@@ -27034,7 +27334,11 @@ Game.prototype.openCheckin = function(auto) {
   var overlay = this.createPanelOverlay();
   // R195：签到页不显示金币/钻石 —— 号主口径「签到、今日、设置里不要显示」。
   // 这三页要么是纯领取、要么是纯开关，没有消费入口，多一条余额只是干扰。
-  var panel = this.addPanelContent(overlay, { wallet: false });
+  var panel = this.addPanelContent(overlay, {
+    wallet: false,
+    backText: options.backText || '返回',
+    onBack: options.onBack
+  });
   this.setPanelContentHeight(panel, 366);
 
   // R49：标题与转盘 / 宝库同构 —— 纯文字 + 白色线性图标，不再用彩色 emoji。
@@ -27389,12 +27693,18 @@ Game.prototype.openDailyTasks = function() {
   var signedToday = this.checkinDate === new Date().toDateString();
   var checkinBtn = this.createButton('📅 签到' + (signedToday ? '已签' : '未签'),
     signedToday ? 0x555555 : 0x8e44ad, halfW, 34,
-    function() { self.closePanel(); self.openCheckin(); }, this);
+    function() {
+      self.closePanel();
+      self.openCheckin(undefined, { backText: '今日', onBack: function() { self.openDailyTasks(); } });
+    }, this);
   checkinBtn.x = panel._contentX; checkinBtn.y = gotoY;
   body.addChild(checkinBtn);
   var achBtn = this.createButton('🏆 成就 ' + this.achievements.length + '/' + ACHIEVEMENTS.length,
     0xf39c12, halfW, 34,
-    function() { self.closePanel(); self.openAchievements(); }, this);
+    function() {
+      self.closePanel();
+      self.openAchievements({ backText: '今日', onBack: function() { self.openDailyTasks(); } });
+    }, this);
   achBtn.x = panel._contentX + halfW + 22; achBtn.y = gotoY;
   body.addChild(achBtn);
   y = gotoY + 42;
@@ -27817,7 +28127,7 @@ Game.prototype.openLongTermPanel = function() {
 // R181：旧的「成就」徽章面板并入统一的「成就」页（见 openPersonalRecords），
 // 这里只留别名 —— 键盘 G、战报里的 🏆 按钮、以及任何老调用点都落到同一页，
 // 玩家不会再看到两个都叫「成就」的界面。
-Game.prototype.openAchievements = function() { this.openPersonalRecords(); };
+Game.prototype.openAchievements = function(options) { this.openPersonalRecords(options); };
 
 // ==================== R183：称号系统（100 级） ====================
 // 号主口径：「21 个等级不够，起码要 100 个；不然他玩很长时间，等级都拉不开。」
@@ -28636,9 +28946,11 @@ Game.prototype.checkOfflineReward = function() {
     // ↑ 上面这段是 R8 的历史口径，**已被 R80 覆盖**（R8 的「2~3 倍」只在 Lv10 成立）：
     //   实测 30 波 9.3× / 150 波 22.3× / 1000 波 17.4×，随波次一路漂。
     //   根因是金币/秒 ∝ DPS × w^-0.30，拿 DPS 当基准必然爆。现在改锚定波次式。
-    var eta = nightMode ? (Number(CONFIG.nightwatchEta) || 0.25)
-                        : (Number(CONFIG.offlineEta) || 0.5);
-    var reward = Math.max(1, Math.floor(this.getOfflineRatePerSec(eta) * seconds));
+    var goldPlan = this.getOfflineGoldReward(seconds, nightMode);
+    var reward = Math.max(1, goldPlan.reward);
+    var rewardCap = goldPlan.cap;
+    // P0-a：双倍不穿透封顶。基础收益与额外收益之和最多到 rewardCap。
+    var doubleExtra = Math.max(0, Math.min(reward, rewardCap - reward));
     // R80：这段守夜/离线已经结清，清掉起点，避免下次启动重复补发。
     this.nightWatchFrom = 0;
     this.diedOffline = false;
@@ -28647,7 +28959,8 @@ Game.prototype.checkOfflineReward = function() {
     // 现在按「一局会话的量级」折算，且都是封顶的：
     //   击杀 1 分钟 1 只（8 小时 480 只 ≈ 半局），锻造石 30 分钟 1 颗（上限 8），
     //   幸运券 2 小时 1 张（上限 3）。金币系数 0.03 原样不动（它仍是唯一可被广告翻倍的部分）。
-    var offKills = Math.floor(Math.min(seconds / 60, 480));
+    // P0-a：离线击杀只够升 1 级（≤8h）/ 2 级（>8h），不再把 480 只全塞进等级。
+    var offKills = this.getOfflineKillBudget(seconds);
     var offStones = Math.floor(Math.min(seconds / 1800, 8));
     var offTickets = Math.floor(Math.min(seconds / 7200, 3));
     var offLevels = this.applyOfflineProgress(offKills, offStones, offTickets);
@@ -28672,92 +28985,120 @@ Game.prototype.checkOfflineReward = function() {
     var hours = Math.floor((elapsed % 86400) / 3600);
     var mins = Math.floor((elapsed % 3600) / 60);
     var timeStr = days > 0 ? (days + '天' + hours + '小时')
-      : (hours > 0 ? hours + '小时' + mins + '分钟' : mins + '分钟');
+      : (hours > 0 ? (hours + '小时' + (mins > 0 ? mins + '分钟' : '')) : mins + '分钟');
     var timeHint = elapsed >= 60 ? '你离开了 ' + timeStr : '本次登录奖励，按1分钟计算';
     if (capped) timeHint += ' · 按上限' + this.offlineCap + 'h结算';
+    var creditedSec = Math.max(0, Math.floor(seconds));
+    var creditedHours = Math.floor(creditedSec / 3600);
+    var creditedMins = Math.floor((creditedSec % 3600) / 60);
+    var creditedText = creditedHours > 0
+      ? (creditedHours + '小时' + (creditedMins > 0 ? creditedMins + '分钟' : ''))
+      : (creditedMins > 0 ? creditedMins + '分钟' : '不足1分钟');
+    var capLine = '本次计入 ' + creditedText + (capped ? '（已达上限）' : '');
+    var capNote = '离线上限 ' + this.offlineCap + ' 小时 · ' +
+      (capped ? '多天未登录也只按一次上限结算' : '超过上限后只按上限结算');
 
     var self = this;
     self.safeTimeout('offlineReward', function() {
       try {
       self.postAudio('reward.offline');
-      var overlay = self.createPanelOverlay({ dismissible: false });
+﻿      var overlay = self.createPanelOverlay({ dismissible: false });
       var panel = new eui.Group();
-      panel.width = 300; panel.height = 220;
+      panel.width = 336; panel.height = 414;
       panel.horizontalCenter = 0; panel.verticalCenter = 0;
       var pBg = new eui.Rect();
       pBg.percentWidth = 100; pBg.percentHeight = 100;
       pBg.fillColor = 0x2a1f5c; pBg.ellipseWidth = 12; pBg.ellipseHeight = 12;
+      pBg.strokeColor = THEME.strokeGold; pBg.strokeWeight = 1; pBg.strokeAlpha = 0.42;
       panel.addChild(pBg);
 
       var t1 = new eui.Label();
-      t1.text = '💤 离线收益'; t1.size = 20; t1.textColor = 0xffffff;
-      t1.horizontalCenter = 0; t1.top = 20;
+      t1.text = nightMode ? '🌙 守夜收益' : '💤 离线收益';
+      t1.size = 20; t1.bold = true; t1.textColor = 0xffffff;
+      t1.horizontalCenter = 0; t1.top = 16;
       panel.addChild(t1);
 
       var t2 = new eui.Label();
-      t2.text = timeHint; t2.size = 12; t2.textColor = 0xaaaaaa;
-      t2.horizontalCenter = 0; t2.top = 55;
+      t2.text = timeHint; t2.size = 12; t2.textColor = 0xc6bedc; t2.textAlign = 'center';
+      t2.width = 312; t2.height = 18; t2.horizontalCenter = 0; t2.top = 47;
       panel.addChild(t2);
 
+      // R242：把「实际离开多久」「这次计入多久」「上限」分开写清楚。
+      var tCap = new eui.Label();
+      tCap.text = capLine; tCap.size = 14; tCap.bold = true; tCap.textColor = 0xffd166; tCap.textAlign = 'center';
+      tCap.width = 312; tCap.height = 20; tCap.horizontalCenter = 0; tCap.top = 69;
+      panel.addChild(tCap);
+
+      var tCapNote = new eui.Label();
+      tCapNote.text = capNote; tCapNote.size = 12; tCapNote.textColor = 0xa99acb; tCapNote.textAlign = 'center';
+      tCapNote.width = 312; tCapNote.height = 18; tCapNote.horizontalCenter = 0; tCapNote.top = 91;
+      panel.addChild(tCapNote);
+
       var t3 = new eui.Label();
-      t3.text = '+' + self.fmt(reward) + ' 💰'; t3.size = UI.D; t3.textColor = 0xffd700;
-      t3.horizontalCenter = 0; t3.top = 85;
+      t3.text = '+' + self.fmt(reward) + ' 💰'; t3.size = UI.D; t3.textColor = 0xffd700; t3.bold = true;
+      t3.horizontalCenter = 0; t3.top = 114;
       panel.addChild(t3);
 
-      // R13：金币之外的成长收益必须写在面板上（UI-SPEC §15「口径要写在面板上」），
-      // 否则玩家只看到金币变多，不知道等级 / 锻造石 / 券也涨了。
-      var tExtra = new eui.Label();
-      tExtra.text = '额外：+' + offKills + ' 击败' +
-        (offLevels > 0 ? '（连升 ' + offLevels + ' 级）' : '') +
-        (offStones > 0 ? ' · 锻造石 +' + offStones : '') +
-        (offTickets > 0 ? ' · 幸运券 +' + offTickets : '');
-      tExtra.size = 12; tExtra.textColor = 0x7be8b7;
-      tExtra.horizontalCenter = 0; tExtra.top = 118;
-      panel.addChild(tExtra);
+      var tExtraTitle = new eui.Label();
+      tExtraTitle.text = '额外成长'; tExtraTitle.size = 12; tExtraTitle.bold = true; tExtraTitle.textColor = THEME.textGold;
+      tExtraTitle.textAlign = 'center'; tExtraTitle.width = 312; tExtraTitle.height = 18;
+      tExtraTitle.horizontalCenter = 0; tExtraTitle.top = 157;
+      panel.addChild(tExtraTitle);
 
+      var tExtra1 = new eui.Label();
+      tExtra1.text = '累计通过 +' + offKills + (offLevels > 0 ? ' · 等级 +' + offLevels : '');
+      tExtra1.size = 12; tExtra1.textColor = 0x7be8b7; tExtra1.textAlign = 'center';
+      tExtra1.width = 312; tExtra1.height = 18; tExtra1.horizontalCenter = 0; tExtra1.top = 177;
+      panel.addChild(tExtra1);
+
+      var tExtra2 = new eui.Label();
+      tExtra2.text = '锻造石 +' + offStones + ' · 幸运券 +' + offTickets;
+      tExtra2.size = 12; tExtra2.textColor = 0x7be8b7; tExtra2.textAlign = 'center';
+      tExtra2.width = 312; tExtra2.height = 18; tExtra2.horizontalCenter = 0; tExtra2.top = 197;
+      panel.addChild(tExtra2);
+
+      // R86/R225 口径：锚定波折算 + 固定每秒 1 刀，不能让玩家误以为按当前职业攻速。
       var t4 = new eui.Label();
-      // R86：改前写 'DPS × 3%'，那是 R8 已作废的公式；R80 起实算是
-      // η × (DPS ÷ 锚定波怪血) × (锚定波金币 ÷ 平均怪数) × 秒数。
-      // 注释早就承认口径作废，玩家可见文案却一直没跟着改 —— 等于系统对自己到账的钱说谎。
-      // 这里只陈述口径与秒数，不报第二个数字，也不动 reward 的计算。
       var offAnchor = self.getOfflineAnchorWave();
       var offMode = nightMode ? '守夜' : '离线';
-      t4.text = offMode + ' · 按第 ' + offAnchor + ' 波产出折算 × ' + seconds + 's' +
-        ' · 防御攻击 1 秒 1 刀' + (capped ? '（已达上限）' : '');
-      t4.size = 12; t4.textColor = 0x666666;
-      t4.horizontalCenter = 0; t4.top = 140;
+      t4.text = offMode + ' · 按第 ' + offAnchor + ' 波产出折算（本次计入 ' + creditedText + '）\n' +
+        '防御攻击 1 秒 1 刀（不看职业攻速）';
+      t4.size = 12; t4.textColor = 0x8d86a8; t4.textAlign = 'center'; t4.lineSpacing = 3;
+      t4.width = 312; t4.height = 36; t4.horizontalCenter = 0; t4.top = 222;
       panel.addChild(t4);
 
-      // S1/H-3：H5 无真实激励视频 SDK，按钮点一下就直接翻倍。文案必须说真话，
-      // 但奖励逻辑（grantDoubleReward 的 doubled 单次守卫）一行不动。
+      // S1/H-3：H5 无真实激励视频 SDK，按钮点一下就直接翻倍；文案必须说清只翻金币。
       var canShowWxAd = false;
       try {
-        // 必须走闭包里的 self：这里位于 setTimeout 回调中，this 已不是 Game 实例，
-        // 用 this 会静默抛错并落到 false，导致真机上永远只显示 H5 的「领取双倍收益」。
+        // 必须走闭包里的 self：这里位于 setTimeout 回调中，this 已不是 Game 实例。
         canShowWxAd = self.canShowRewardAd('offline');
       } catch (e) { canShowWxAd = false; }
-
-      var t5 = new eui.Label();
-      // 三段而不是二段：微信小游戏里没配广告位 ID 时，原来说「浏览器版无需广告」
-      // 是错的（用户明明在微信里），而且照样发双倍，等于白送还看不懂。
       var isWxEnv = typeof wx !== 'undefined' && !!wx && typeof wx.createRewardedVideoAd === 'function';
-      t5.text = canShowWxAd ? '完成额外步骤后收益翻倍'
-        : (isWxEnv ? '广告位未配置，本次直接发放双倍' : '点击直接领取双倍（无需额外步骤）');
-      t5.size = 12; t5.textColor = 0x8f86c9;
-      t5.horizontalCenter = 0; t5.top = 158;
+      var t5 = new eui.Label();
+      var doubleDeny = doubleExtra > 0 ? '双倍不突破金币封顶' : '本次金币已达封顶';
+      t5.text = canShowWxAd
+        ? ('看完额外步骤，本次金币 ×2\n' + doubleDeny)
+        : (isWxEnv ? ('广告位未配置，本次金币直接 ×2\n' + doubleDeny)
+          : ('点击领取本次金币 ×2（无需额外步骤）\n' + doubleDeny));
+      t5.size = 12; t5.textColor = 0x8f86c9; t5.textAlign = 'center'; t5.lineSpacing = 2;
+      t5.width = 312; t5.height = 34; t5.horizontalCenter = 0; t5.top = 266;
       panel.addChild(t5);
 
       var doubled = false;
       var grantDoubleReward = function() {
         if (doubled) return;
         doubled = true;
+        if (doubleExtra <= 0) {
+          self.showToast('本次金币已达封顶，不能继续翻倍');
+          return;
+        }
         self.track('offline_claim', { ad: canShowWxAd ? 1 : 0, amount: reward });
         // write-ahead：先把「还欠玩家一份 reward」落盘，再发奖，最后清账落盘。
         // 任意一步被杀，重开时 checkOfflineReward() 只补这一份，不丢奖也不二次发奖。
-        self.offlineDoubleDue = reward;
+        self.offlineDoubleDue = doubleExtra;
         self.saveGame();
-        self.gold += reward; // 再加一次，等效 ×2
-        t3.text = '+' + self.fmt(reward * 2) + ' 💰 (×2)';
+        self.gold += doubleExtra; // 只补差额；与基础收益相加不超过封顶
+        t3.text = '+' + self.fmt(reward + doubleExtra) + ' 💰' + (doubleExtra < reward ? ' (封顶)' : ' (×2)');
         // S1/H-3：不再关闭 touchEnabled，置灰后仍可点击，由回调给出「已翻倍」反馈。
         adBtn.alpha = 0.4;
         var adLb = adBtn.getChildAt(1);
@@ -28767,32 +29108,28 @@ Game.prototype.checkOfflineReward = function() {
         self.updateUI();
         self.saveGame();
       };
-      var adBtn = self.createButton(canShowWxAd ? '✦ 额外步骤 ×2' : '🎁 领取双倍收益', 0x27ae60, 150, 36, function() {
-        // S1/H-3：二次点击给明确 toast，不再默默无响应；不重复发奖。
+      var adBtn = self.createButton(canShowWxAd ? '✦ 额外步骤 ×2' : (doubleExtra > 0 ? '🎁 领取双倍收益' : '已达封顶'), 0x27ae60, 150, 36, function() {
+        // S1/H-3：二次点击给明确 toast，不再默默无响应，不重复发奖。
         if (doubled) { self.showToast('本次离线收益已翻倍'); return; }
         if (canShowWxAd) {
-          // P0-1：改走公共播放层，H5 / 未配广告位的直接发放分支保持原样。
-          // P0-3：微信路径下任何失败（SDK 报错 / 超时 / 不可用）都不再白送。
-          // H5 / 未配广告位 ID 的降级分支仍是下面的 grantDoubleReward()，逐字不变。
           self.playRewardAd('offline', grantDoubleReward, function(reason) {
-            if (reason === 'aborted') self.showToast('看完广告可获得2倍收益');
-            else if (reason === 'timeout') self.showToast('广告加载超时，本次未发放奖励');
-            else if (reason === 'unavailable') self.showToast('广告暂不可用，本次未发放奖励');
-            // 'error' 已由播放层给出「额度未消耗」提示，这里不重复 toast、更不发奖。
+            if (reason === 'aborted') self.showToast('看完广告可获得2倍金币');
+            else if (reason === 'timeout') self.showToast('广告加载超时，本次未发放金币翻倍');
+            else if (reason === 'unavailable') self.showToast('广告暂不可用，本次未发放金币翻倍');
           });
         } else {
           grantDoubleReward();
         }
       }, self);
-      adBtn.horizontalCenter = 0; adBtn.top = 178;
+      adBtn.horizontalCenter = 0; adBtn.top = 312;
       panel.addChild(adBtn);
 
       var btn = self.createButton('领取', BTN.confirm, 100, 36, function() { self.closePanel(); }, self);
-      btn.horizontalCenter = 0; btn.top = 226;
-      panel.height = 276;
+      btn.horizontalCenter = 0; btn.top = 358;
       panel.addChild(btn);
 
       overlay.addChild(panel);
+
       } catch (e) {
         // 异步回调不受外层 try 保护：中途抛错会让遮罩永久停留（与 §12 同类）。
         try { self.closePanel(); } catch (e2) {}
@@ -29784,13 +30121,8 @@ Game.prototype.openSettingsPanel = function() {
     function() { return self.powerSaveMode; },
     function(v) { self.setPowerSave(v, 'manual'); });
 
-  // R93：摇奖过场 3.6s，连开几次就得干等半分钟。这一行是号主原话要的「勾选去掉过场动画」：
-  // 开了以后点完立刻出结果，保底、奖池、扣券全部不变，只是不演滚动。
-  // 没开的人也能在动画期间点机器上的「跳过 ▶」临时跳一次。
-  addToggle(394, '⏩', '跳过动画', '点完直接出结果，不播滚动过场',
-    function() { return self.spinFast === true; },
-    // 走 setSpinFast 这个唯一写入口：星盘页那颗快捷开关用的是同一个方法，两边永不漂移。
-    function(v) { self.setSpinFast(v); });
+  // R236（号主 2026-12-18）：设置里的「跳过动画」和星盘页那颗开关完全重复，整行撤掉。
+  // 能力不删：spinFast 字段、setSpinFast 写入口与星盘页快捷开关继续保留。
 
   // R100（号主「底部的那些写的都是啥呀？跟这个设置没啥关系，这些都去了」）：
   // 撤掉「分享与版本」整块（分享战绩 / 更新日志 / 本机回访）、「挂机小贴士」、
@@ -29814,10 +30146,11 @@ Game.prototype.openSettingsPanel = function() {
   var infoBtnW = panel._contentW;
   var pairGap = 8;
   var pairW = Math.floor((infoBtnW - pairGap) / 2);
-  var pairY = 458;
+  // R236：撤掉「跳过动画」一行（54 高）后，下方整组上移 56，不留空档。
+  var pairY = 402;
 
   var logBtn = self.createButton('更新日志', 0x2a2450, pairW, 30, function() {
-    self.openAnnouncement();
+    self.openAnnouncement({ backText: '设置', onBack: function() { self.openSettingsPanel(); } });
   }, self);
   logBtn.name = 'settingsUpdateLogBtn';
   logBtn.x = panel._contentX;
@@ -29829,42 +30162,50 @@ Game.prototype.openSettingsPanel = function() {
   // R211（号主「关于改一个名字，比如叫其他名字，里面加上键盘快捷操作说明」）：
   // 「关于」太泛，玩家不会点。改名「玩法与说明」—— 名字本身就是内容目录。
   var aboutBtn = self.createButton('玩法与说明', 0x3a3358, pairW, 30, function() {
-    self.openAboutPanel();
+    self.openAboutPanel({ backText: '设置', onBack: function() { self.openSettingsPanel(); } });
   }, self);
   aboutBtn.name = 'settingsAboutBtn';
   aboutBtn.x = panel._contentX + pairW + pairGap;
   aboutBtn.y = pairY;
   body.addChild(aboutBtn);
 
-  // 存档说明卡紧接在这一行下面（458 + 30 + 8 = 496），整页不再有断层。
-  self.addPanelFooterCard(body, 496, '◇ 存档只在这台手机', [
+  // 存档说明卡紧接在这一行下面（402 + 30 + 8 = 440），整页不再有断层。
+  // R238：改为「存档备份卡」（微信分享卡片 query），不再使用剪贴板。
+  self.addPanelFooterCard(body, 440, '◇ 存档备份卡', [
     // R221（号主 2026-12-09「打开之后全都变成 0 级」）：这行改成**自检读数**。
     // 以前这张卡只说「存本机」，玩家分不清「档没了」和「档还在但没读进来」；
     // 现在直接把本机读到的等级 / 最高波 / 读档结果摆出来，一眼就能判断。
     self.getSaveStatusLine(),
-    '游戏没有云端存档，也不提供存档导出或导入',
-    '想长期玩就别卸载，也别清微信的缓存'
+    '进度只保存在本机，清理缓存会清空',
+    '点下方把备份卡发到聊天，以后点卡片恢复'
   ], THEME.textGold);
   var aboutY = 0;   // R216：按钮已并入上面那一行，这里不再需要第二颗整行按钮的 y
 
+  // R238：独立的存档备份卡入口，和「分享战绩 / 分享游戏」分开，名称也分开。
+  var backupBtn = self.createButton('存档备份卡', 0x3a3358, panel._contentW, 34, function() {
+    self.openSaveBackupPanel({ backText: '设置', onBack: function() { self.openSettingsPanel(); } });
+  }, self);
+  backupBtn.name = 'settingsSaveBackupBtn';
+  backupBtn.x = panel._contentX;
+  backupBtn.y = 536;
+  body.addChild(backupBtn);
+
   var verLb = new eui.Label();
   verLb.name = 'settingsVersionLine';
-  // R103：末尾挂一句键位入口。不新增行、不动几何、不新增节点 —— 触屏 / 鼠标玩家
-  // 也能知道 PC 上有键盘，而设置页仍是 R100 定的「6 行开关 + 一行版本号」。
-  // R129：完整串 gameplay-YYYYMMDD-rN-M 在 12 号字下会把整行顶出面板，
-  // 只显示短标签 rN-M（egret-game.html 早已按同一规则推导短标签），
-  // R41「扫码确认拿到新版」的凭据不变，R103 的两段字面量逐字保留。
+  // R236（号主 2026-12-18）：设置页最底下只显示当前版本号，不再附带存档格式 / 平台 /
+  // 键位 / 引导等无关文字。短标签 rN-M 仍是扫码确认新版的唯一凭据。
   var verRaw = String(window.DMAX_GAME_VERSION || ASSET_VERSION || 'local-dev');
   var verShort = verRaw.replace(/^gameplay-\d+-/, '');
-  verLb.text = '版本 ' + verShort + '  ·  存档格式 v1  ·  ' + ((typeof wx !== 'undefined' && wx) ? '本机存档' : '不联网') +
-    '  ·  按 ? 键位' + '  ·  新手指引';
+  verLb.text = '版本 ' + verShort;
   // R125：回看入口只挂在既有版本行上，不新增行、不新增节点、不动几何（R103 口径）。
   // 内容与 R100 撤掉的「挂机小贴士」不同：这里只是入口，内容住在引导系统自己的目录面板。
   verLb.touchEnabled = true;
-  verLb.addEventListener(egret.TouchEvent.TOUCH_TAP, function() { self.openGuideIndex(); }, this);
+  verLb.addEventListener(egret.TouchEvent.TOUCH_TAP, function() {
+    self.openGuideIndex({ backText: '设置', onBack: function() { self.openSettingsPanel(); } });
+  }, this);
   verLb.size = 12; verLb.textColor = 0x8f8aa8;
   verLb.textAlign = 'center';
-  verLb.x = panel._contentX; verLb.y = 596;   // R216：存档卡 496 + 88 高 + 12 间距
+  verLb.x = panel._contentX; verLb.y = 582;   // R238：存档卡 440..528 + 备份按钮 536..570 + 12 间距
   verLb.width = panel._contentW;
   body.addChild(verLb);
 
@@ -29877,7 +30218,7 @@ Game.prototype.openSettingsPanel = function() {
   // R210：「更新日志」放在 458（开关区与说明卡之间的空档，一屏可见），页尾几何不变 → 总高仍 736。
   // R211：去掉两行自动化开关后底部本来空 118px，整段上移 88 → 总高 648，页面不再拖一截空尾。
   // R216：更新日志与玩法与说明并成同一行，省下一颗整行按钮（38）→ 版本行 596、总高 624。
-  var contentBottom = 624;
+  var contentBottom = 610;
   list.height = contentBottom - panel._headerH;
   this.setPanelContentHeight(panel, contentBottom);
 };
@@ -29891,9 +30232,13 @@ Game.prototype.openSettingsPanel = function() {
 //   · 游戏名只读 GAME_TITLE（R113 备案名单一真值），不另抄一份；
 //   · 署名逐字为 'DMAX'，是号主个人署名，不写成旧游戏名、不冒充备案主体。
 // 全部玩家可见文案逐字避开 R112 备案禁词表（表在 _test_run.js，此处不列举以免误入全文扫描）。
-Game.prototype.openAboutPanel = function() {
+Game.prototype.openAboutPanel = function(options) {
+  options = options || {};
   var overlay = this.createPanelOverlay({ name: 'about' });
-  var panel = this.addPanelContent(overlay);
+  var panel = this.addPanelContent(overlay, {
+    backText: options.backText || '返回',
+    onBack: options.onBack
+  });
   panel._about = true;
   var title = new eui.Label();
   // R211（号主：「关于改一个名字，比如叫其他名字」）：改成「玩法与说明」——
@@ -29920,6 +30265,20 @@ Game.prototype.openAboutPanel = function() {
     self.addPanelFooterCard(list, y, cardTitle, lines, accent);
     y += 34 + lines.length * 18 + 10;   // 与 addPanelFooterCard 的 h 同源
   }
+  // R235（号主 2026-12-18）：作者给玩家的留言常驻在玩法与说明最上方，
+  // 不随版本更新被冲掉；R238 起改为「微信分享卡片」式存档备份卡（不使用剪贴板）。
+  addCard('✎ 作者的话', [
+    '大家好，我是 DMAX，欢迎来到《萌宠守卫挂机》。',
+    '这款游戏早在 2016 年就有了构思，直到 2026 年，',
+    '借着 AI 的助力，才终于独立开发完成。',
+    '受限于条件，本作无法做成联网版本。',
+    '重点提醒：清理微信缓存时，如果勾选了小程序选项，',
+    '游戏进度会被清空；清理前请先在设置页生成存档备份卡。',
+    '备份卡可发到文件传输助手保存，点开卡片可恢复。',
+    '祝大家游玩愉快！游戏后续还会持续迭代优化，',
+    '欢迎到游戏圈子留言提建议，我都会认真看，',
+    '一起交流探讨。'
+  ], THEME.textGold);
   // R211：文案整体重写。原则（沿用全站口径）：
   //   ① 先说玩家能做什么，不写宣传词；
   //   ② 每个数字都必须是真值（50 波一章、自动一段 5 分钟 / 冷却 3 小时、离线也推进）；
@@ -29938,7 +30297,9 @@ Game.prototype.openAboutPanel = function() {
     '左侧两颗：狂暴（30 秒 1 秒 1 刀）与自动施法（5 分钟）',
     '两颗都要你自己点一下才开；用完进冷却，回满再点一次',
     '六个职业攻速不同：法师 1.5 秒一刀，骑士 0.6 秒最快',
-    '离开游戏后统一按「防御攻击」1 秒 1 刀结算，不看职业',
+    '离开游戏按「防御攻击」1 秒 1 刀结算，不看职业',
+    '离线 / 守夜单次按 ' + this.offlineCap + ' 小时封顶，多天未登录也不叠加',
+    '离线额外最多：击败 480 只、锻造石 8 颗、幸运券 3 张',
     // R229：免疫关的三条解法必须写在说明页（号主要「有办法绕过」）。
     'BOSS 免疫物理/法术时：换职业、破界护符、或等破绽',
     '金币升主角、招募队友、锻造装备；钻石来自转生',
@@ -30351,7 +30712,7 @@ Game.prototype.reportRuntimeError = function(err, tag) {
     // 提示本身也可能因 UI 未就绪而失败：延后一拍并再包一层，绝不让兜底逻辑二次抛错。
     try {
       setTimeout(function() {
-        try { self.showToast('⚠ 遇到小问题已自动恢复，建议到设置页导出存档'); } catch (e2) {}
+      try { self.showToast('⚠ 遇到小问题已自动恢复，请留意本机存档状态'); } catch (e2) {}
       }, 0);
     } catch (e3) {}
   }
@@ -30468,6 +30829,8 @@ Game.prototype.installGlobalErrorHooks = function() {
         try { self.onVisibilityChange(false); } catch (eShow) { self.reportRuntimeError(eShow, 'wxOnShow'); }
         // R23：从分享卡回切时读归因（同一 sid 不重复弹回执）。
         try { self.readShareArrival(options && options.query); } catch (eShare) {}
+        // R238：若这次回切来自「存档备份卡」，弹出导入确认；普通分享卡不会命中。
+        try { self.handleSaveBackupArrival(options && options.query); } catch (eBackup) {}
       });
     }
   } catch (eLife) {}
@@ -30553,6 +30916,9 @@ Game.prototype.onVisibilityChange = function(forceHidden) {
   // 回到前台立刻补一次，不必等下一次被节流的 interval；共用 _lastTickAt 防止重复补算。
   // R194：回前台重新热身 3 秒再开始采样 —— 刚回来的前几帧要重新上传纹理 / 补动画，读数偏低。
   this._appHidden = false;
+  // R233：回到前台本身就是「有人在」的证据 —— 立刻记账，并把挂机期间被守护吃掉的
+  // 阵亡次数一次性报给玩家（markInput 内部只在有账时才说话）。
+  try { this.markInput(Date.now()); } catch (eResumeInput) {}
   this._fpsWinStart = 0; this._fpsWinFrames = 0;
   try { this._fpsWarmUntil = (typeof egret !== 'undefined' && egret.getTimer ? egret.getTimer() : 0) + 3000; } catch (eWarm) {}
   var now = Date.now();
@@ -30583,7 +30949,7 @@ Game.prototype.warnSaveFailure = function(err) {
   var self = this;
   try {
     setTimeout(function() {
-      try { self.showToast('⚠ 本地存储不可用，进度可能丢失，请到设置页导出存档'); } catch (e) {}
+      try { self.showToast('⚠ 本地存储不可用，进度可能丢失，请确保微信存储空间充足'); } catch (e) {}
     }, 0);
   } catch (e2) {}
   try { if (typeof console !== 'undefined' && console.error) console.error('[DMAX][saveGame] ' + ((err && err.message) ? err.message : String(err))); } catch (e3) {}
@@ -30804,6 +31170,183 @@ Game.prototype.startLoop = function() {
   // 每15秒自动存档
   self.safeInterval('autoSave', function() { self.saveGame(); }, 15000);
 };
+
+// ==================== R238：存档备份卡（微信分享 query 携带存档） ====================
+// 仅使用普通分享接口 wx.shareAppMessage 与启动参数 query；不调用剪贴板 / 相机 / 联网。
+// 压缩库 fflate 0.8.2（MIT，https://github.com/101arrowz/fflate）仅负责把存档压缩短。
+// 原生分享卡和存档备份卡必须分开：普通分享 query 用 from=share / from=invite；
+// 备份卡 query 用 from=save_backup，并带 id / p / n / d 四个字段，二者互不识别。
+var DMAX_BACKUP_QUERY_FROM = 'save_backup';
+var DMAX_BACKUP_QUERY_VERSION = '1';
+var DMAX_BACKUP_PART_CHARS = 900;
+var DMAX_BACKUP_MAX_PARTS = 8;
+var DMAX_BACKUP_MAX_TOKEN_CHARS = DMAX_BACKUP_PART_CHARS * DMAX_BACKUP_MAX_PARTS;
+var DMAX_BACKUP_MAX_INFLATED_BYTES = 65536;
+var DMAX_BACKUP_STAGE_KEY = 'gujiyouxi_egret_backup_stage';
+// 存档在 localStorage 里是 object；备份卡只带 value 序列（字段名存在代码里），
+// 这样同一份档压缩后能明显更短。只排除 _chk 与 sessionStamp，其余进度 / 设置全部保留。
+var DMAX_BACKUP_FIELDS = [
+  'v','gold','energy','playerHp','mainLevel','wave','totalCleared','killCount',
+  'skillCD','skillUnlocked','skillLevels','supports','ownedSupports','foods',
+  'freeSpins','spinDate','equipmentLevels','forgeStones','coreWeapon','spinTickets',
+  'spinPity','totalSpins','lastSpinPrize','spinHistory','stats','checkinDay',
+  'checkinDate','dailyTaskDate','dailyTaskDone','dailyTaskClaimed','mailClaimed',
+  'achievements','bossRewards','pendingBossStage','lastBossGold','bossGoldAdClaimed',
+  'supportShopVersion','offlineCap','offlineDoubleDue','offlineSettledAt',
+  'autoAttackEnabled','autoSkillEnabled','rebirthGems','maxWaveReached','rebirthTalents',
+  'lastRebirthBossStage','rebirthCount','runBossKills','runNewBossKills','runPeakWave',
+  'runBestStage','bossRetryLock','monsterCodex','avatarIdx','skinId','unlockedSkins',
+  'playerName','jobId','unlockedJobs','avatarUnlockV2','musicMuted','sfxMuted',
+  'musicVol','sfxVol','detailMode','guideStep','guideTipsSeen','powerSaveMode',
+  'powerSaveManual','spinFast','annSeenCount','reviveCharges','reviveSlot',
+  'nightWatchFrom','diedOffline'
+];
+var DMAX_BACKUP_FIELD_SET = (function() {
+  var m = {};
+  for (var i = 0; i < DMAX_BACKUP_FIELDS.length; i++) m[DMAX_BACKUP_FIELDS[i]] = true;
+  return m;
+})();
+var DMAX_BACKUP_B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+var DMAX_BACKUP_B64_MAP = (function() {
+  var m = {};
+  for (var i = 0; i < DMAX_BACKUP_B64.length; i++) m[DMAX_BACKUP_B64.charAt(i)] = i;
+  return m;
+})();
+
+function dmaxPad2Backup(n) {
+  n = Math.floor(Number(n) || 0);
+  return n < 10 ? '0' + n : String(n);
+}
+
+// 备份卡可见时间：标题用 MM-DD HH:mm，确认页用 YYYY-MM-DD HH:mm:ss。
+function dmaxFormatBackupTime(ms, withYear) {
+  var n = Number(ms);
+  if (!isFinite(n) || n <= 0) return '';
+  var d = new Date(n);
+  if (!isFinite(d.getTime())) return '';
+  var h = d.getHours(), mi = d.getMinutes(), s = d.getSeconds();
+  var base = dmaxPad2Backup(d.getMonth() + 1) + '-' + dmaxPad2Backup(d.getDate()) +
+    ' ' + dmaxPad2Backup(h) + ':' + dmaxPad2Backup(mi);
+  if (!withYear) return base;
+  return d.getFullYear() + '-' + base + ':' + dmaxPad2Backup(s);
+}
+
+function dmaxFormatBackupNumber(n) {
+  var raw = String(Math.max(0, Math.round(Number(n) || 0)));
+  var out = '';
+  for (var i = 0; i < raw.length; i++) {
+    if (i > 0 && (raw.length - i) % 3 === 0) out += ',';
+    out += raw.charAt(i);
+  }
+  return out;
+}
+
+function dmaxPackBackupSave(obj) {
+  var arr = [];
+  for (var i = 0; i < DMAX_BACKUP_FIELDS.length; i++) arr.push(obj[DMAX_BACKUP_FIELDS[i]]);
+  var extras = null;
+  for (var k in obj) {
+    if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+    if (DMAX_BACKUP_FIELD_SET[k]) continue;
+    if (!extras) extras = {};
+    extras[k] = obj[k];
+  }
+  if (extras) arr.push(extras);
+  return arr;
+}
+
+function dmaxUnpackBackupSave(arr) {
+  if (!Array.isArray(arr) || !arr.length) return null;
+  var obj = {};
+  var normalLen = DMAX_BACKUP_FIELDS.length;
+  for (var i = 0; i < normalLen && i < arr.length; i++) obj[DMAX_BACKUP_FIELDS[i]] = arr[i];
+  if (arr.length > normalLen) {
+    var extra = arr[normalLen];
+    if (extra && typeof extra === 'object' && !Array.isArray(extra)) {
+      for (var k in extra) {
+        if (Object.prototype.hasOwnProperty.call(extra, k)) obj[k] = extra[k];
+      }
+    }
+  }
+  return obj;
+}
+
+function dmaxBackupB64UrlEncode(u8) {
+  var out = '';
+  var len = u8 ? u8.length : 0;
+  var i = 0;
+  for (; i + 2 < len; i += 3) {
+    var n = (u8[i] << 16) | (u8[i + 1] << 8) | u8[i + 2];
+    out += DMAX_BACKUP_B64.charAt((n >>> 18) & 63) +
+      DMAX_BACKUP_B64.charAt((n >>> 12) & 63) +
+      DMAX_BACKUP_B64.charAt((n >>> 6) & 63) +
+      DMAX_BACKUP_B64.charAt(n & 63);
+  }
+  var rem = len - i;
+  if (rem === 1) {
+    var n1 = u8[i] << 16;
+    out += DMAX_BACKUP_B64.charAt((n1 >>> 18) & 63) +
+      DMAX_BACKUP_B64.charAt((n1 >>> 12) & 63);
+  } else if (rem === 2) {
+    var n2 = (u8[i] << 16) | (u8[i + 1] << 8);
+    out += DMAX_BACKUP_B64.charAt((n2 >>> 18) & 63) +
+      DMAX_BACKUP_B64.charAt((n2 >>> 12) & 63) +
+      DMAX_BACKUP_B64.charAt((n2 >>> 6) & 63);
+  }
+  return out;
+}
+
+function dmaxBackupB64UrlDecode(text) {
+  if (typeof text !== 'string') return null;
+  var s = text.replace(/\s+/g, '');
+  if (!s || (s.length % 4) === 1) return null;
+  var outLen = Math.floor(s.length * 3 / 4);
+  var out = new Uint8Array(outLen);
+  var pos = 0;
+  var buf = 0;
+  var bits = 0;
+  for (var i = 0; i < s.length; i++) {
+    var v = DMAX_BACKUP_B64_MAP[s.charAt(i)];
+    if (v === undefined) return null;
+    buf = (buf << 6) | v;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out[pos++] = (buf >>> bits) & 255;
+      buf = bits > 0 ? (buf & ((1 << bits) - 1)) : 0;
+    }
+  }
+  if (bits > 0 && (buf & ((1 << bits) - 1)) !== 0) return null;
+  if (pos !== outLen) return out.subarray(0, pos);
+  return out;
+}
+
+var DMAX_FFLATE = (function () {
+  var module = { exports: {} };
+  var exports = module.exports;
+/*
+ * fflate 0.8.2 - https://github.com/101arrowz/fflate
+ * MIT License
+ * Copyright (c) 2023 Arjun Barrett
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+!function(f){typeof module!='undefined'&&typeof exports=='object'?module.exports=f():typeof define!='undefined'&&define.amd?define(f):(typeof self!='undefined'?self:this).fflate=f()}(function(){var _e={};"use strict";var t=(typeof module!='undefined'&&typeof exports=='object'?function(_f){"use strict";var e,t=";var __w=require('worker_threads');__w.parentPort.on('message',function(m){onmessage({data:m})}),postMessage=function(m,t){__w.parentPort.postMessage(m,t)},close=process.exit;self=global";try{e=require("worker_threads").Worker}catch(e){}exports.default=e?function(r,n,o,a,s){var u=!1,i=new e(r+t,{eval:!0}).on("error",(function(e){return s(e,null)})).on("message",(function(e){return s(null,e)})).on("exit",(function(e){e&&!u&&s(Error("exited with code "+e),null)}));return i.postMessage(o,a),i.terminate=function(){return u=!0,e.prototype.terminate.call(i)},i}:function(e,t,r,n,o){setImmediate((function(){return o(Error("async operations unsupported - update to Node 12+ (or Node 10-11 with the --experimental-worker CLI flag)"),null)}));var a=function(){};return{terminate:a,postMessage:a}};return _f}:function(_f){"use strict";var e={};_f.default=function(r,t,s,a,n){var o=new Worker(e[t]||(e[t]=URL.createObjectURL(new Blob([r+';addEventListener("error",function(e){e=e.error;postMessage({$e$:[e.message,e.code,e.stack]})})'],{type:"text/javascript"}))));return o.onmessage=function(e){var r=e.data,t=r.$e$;if(t){var s=Error(t[0]);s.code=t[1],s.stack=t[2],n(s,null)}else n(null,r)},o.postMessage(s,a),o};return _f})({}),n=Uint8Array,r=Uint16Array,e=Int32Array,i=new n([0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0,0,0,0]),o=new n([0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13,0,0]),s=new n([16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15]),a=function(t,n){for(var i=new r(31),o=0;o<31;++o)i[o]=n+=1<<t[o-1];var s=new e(i[30]);for(o=1;o<30;++o)for(var a=i[o];a<i[o+1];++a)s[a]=a-i[o]<<5|o;return{b:i,r:s}},u=a(i,2),h=u.b,f=u.r;h[28]=258,f[258]=28;for(var l=a(o,0),c=l.b,p=l.r,v=new r(32768),d=0;d<32768;++d){var g=(43690&d)>>1|(21845&d)<<1;v[d]=((65280&(g=(61680&(g=(52428&g)>>2|(13107&g)<<2))>>4|(3855&g)<<4))>>8|(255&g)<<8)>>1}var y=function(t,n,e){for(var i=t.length,o=0,s=new r(n);o<i;++o)t[o]&&++s[t[o]-1];var a,u=new r(n);for(o=1;o<n;++o)u[o]=u[o-1]+s[o-1]<<1;if(e){a=new r(1<<n);var h=15-n;for(o=0;o<i;++o)if(t[o])for(var f=o<<4|t[o],l=n-t[o],c=u[t[o]-1]++<<l,p=c|(1<<l)-1;c<=p;++c)a[v[c]>>h]=f}else for(a=new r(i),o=0;o<i;++o)t[o]&&(a[o]=v[u[t[o]-1]++]>>15-t[o]);return a},m=new n(288);for(d=0;d<144;++d)m[d]=8;for(d=144;d<256;++d)m[d]=9;for(d=256;d<280;++d)m[d]=7;for(d=280;d<288;++d)m[d]=8;var b=new n(32);for(d=0;d<32;++d)b[d]=5;var w=y(m,9,0),x=y(m,9,1),z=y(b,5,0),k=y(b,5,1),M=function(t){for(var n=t[0],r=1;r<t.length;++r)t[r]>n&&(n=t[r]);return n},S=function(t,n,r){var e=n/8|0;return(t[e]|t[e+1]<<8)>>(7&n)&r},A=function(t,n){var r=n/8|0;return(t[r]|t[r+1]<<8|t[r+2]<<16)>>(7&n)},T=function(t){return(t+7)/8|0},D=function(t,r,e){return(null==r||r<0)&&(r=0),(null==e||e>t.length)&&(e=t.length),new n(t.subarray(r,e))};_e.FlateErrorCode={UnexpectedEOF:0,InvalidBlockType:1,InvalidLengthLiteral:2,InvalidDistance:3,StreamFinished:4,NoStreamHandler:5,InvalidHeader:6,NoCallback:7,InvalidUTF8:8,ExtraFieldTooLong:9,InvalidDate:10,FilenameTooLong:11,StreamFinishing:12,InvalidZipData:13,UnknownCompressionMethod:14};var C=["unexpected EOF","invalid block type","invalid length/literal","invalid distance","stream finished","no stream handler",,"no callback","invalid UTF-8 data","extra field too long","date not in range 1980-2099","filename too long","stream finishing","invalid zip data"],I=function(t,n,r){var e=Error(n||C[t]);if(e.code=t,Error.captureStackTrace&&Error.captureStackTrace(e,I),!r)throw e;return e},U=function(t,r,e,a){var u=t.length,f=a?a.length:0;if(!u||r.f&&!r.l)return e||new n(0);var l=!e,p=l||2!=r.i,v=r.i;l&&(e=new n(3*u));var d=function(t){var r=e.length;if(t>r){var i=new n(Math.max(2*r,t));i.set(e),e=i}},g=r.f||0,m=r.p||0,b=r.b||0,w=r.l,z=r.d,C=r.m,U=r.n,F=8*u;do{if(!w){g=S(t,m,1);var E=S(t,m+1,3);if(m+=3,!E){var Z=t[(J=T(m)+4)-4]|t[J-3]<<8,q=J+Z;if(q>u){v&&I(0);break}p&&d(b+Z),e.set(t.subarray(J,q),b),r.b=b+=Z,r.p=m=8*q,r.f=g;continue}if(1==E)w=x,z=k,C=9,U=5;else if(2==E){var O=S(t,m,31)+257,G=S(t,m+10,15)+4,L=O+S(t,m+5,31)+1;m+=14;for(var H=new n(L),j=new n(19),N=0;N<G;++N)j[s[N]]=S(t,m+3*N,7);m+=3*G;var P=M(j),B=(1<<P)-1,Y=y(j,P,1);for(N=0;N<L;){var J,K=Y[S(t,m,B)];if(m+=15&K,(J=K>>4)<16)H[N++]=J;else{var Q=0,R=0;for(16==J?(R=3+S(t,m,3),m+=2,Q=H[N-1]):17==J?(R=3+S(t,m,7),m+=3):18==J&&(R=11+S(t,m,127),m+=7);R--;)H[N++]=Q}}var V=H.subarray(0,O),W=H.subarray(O);C=M(V),U=M(W),w=y(V,C,1),z=y(W,U,1)}else I(1);if(m>F){v&&I(0);break}}p&&d(b+131072);for(var X=(1<<C)-1,$=(1<<U)-1,_=m;;_=m){var tt=(Q=w[A(t,m)&X])>>4;if((m+=15&Q)>F){v&&I(0);break}if(Q||I(2),tt<256)e[b++]=tt;else{if(256==tt){_=m,w=null;break}var nt=tt-254;tt>264&&(nt=S(t,m,(1<<(it=i[N=tt-257]))-1)+h[N],m+=it);var rt=z[A(t,m)&$],et=rt>>4;if(rt||I(3),m+=15&rt,W=c[et],et>3){var it=o[et];W+=A(t,m)&(1<<it)-1,m+=it}if(m>F){v&&I(0);break}p&&d(b+131072);var ot=b+nt;if(b<W){var st=f-W,at=Math.min(W,ot);for(st+b<0&&I(3);b<at;++b)e[b]=a[st+b]}for(;b<ot;++b)e[b]=e[b-W]}}r.l=w,r.p=_,r.b=b,r.f=g,w&&(g=1,r.m=C,r.d=z,r.n=U)}while(!g);return b!=e.length&&l?D(e,0,b):e.subarray(0,b)},F=function(t,n,r){var e=n/8|0;t[e]|=r<<=7&n,t[e+1]|=r>>8},E=function(t,n,r){var e=n/8|0;t[e]|=r<<=7&n,t[e+1]|=r>>8,t[e+2]|=r>>16},Z=function(t,e){for(var i=[],o=0;o<t.length;++o)t[o]&&i.push({s:o,f:t[o]});var s=i.length,a=i.slice();if(!s)return{t:N,l:0};if(1==s){var u=new n(i[0].s+1);return u[i[0].s]=1,{t:u,l:1}}i.sort((function(t,n){return t.f-n.f})),i.push({s:-1,f:25001});var h=i[0],f=i[1],l=0,c=1,p=2;for(i[0]={s:-1,f:h.f+f.f,l:h,r:f};c!=s-1;)h=i[i[l].f<i[p].f?l++:p++],f=i[l!=c&&i[l].f<i[p].f?l++:p++],i[c++]={s:-1,f:h.f+f.f,l:h,r:f};var v=a[0].s;for(o=1;o<s;++o)a[o].s>v&&(v=a[o].s);var d=new r(v+1),g=q(i[c-1],d,0);if(g>e){o=0;var y=0,m=g-e,b=1<<m;for(a.sort((function(t,n){return d[n.s]-d[t.s]||t.f-n.f}));o<s;++o){var w=a[o].s;if(!(d[w]>e))break;y+=b-(1<<g-d[w]),d[w]=e}for(y>>=m;y>0;){var x=a[o].s;d[x]<e?y-=1<<e-d[x]++-1:++o}for(;o>=0&&y;--o){var z=a[o].s;d[z]==e&&(--d[z],++y)}g=e}return{t:new n(d),l:g}},q=function(t,n,r){return-1==t.s?Math.max(q(t.l,n,r+1),q(t.r,n,r+1)):n[t.s]=r},O=function(t){for(var n=t.length;n&&!t[--n];);for(var e=new r(++n),i=0,o=t[0],s=1,a=function(t){e[i++]=t},u=1;u<=n;++u)if(t[u]==o&&u!=n)++s;else{if(!o&&s>2){for(;s>138;s-=138)a(32754);s>2&&(a(s>10?s-11<<5|28690:s-3<<5|12305),s=0)}else if(s>3){for(a(o),--s;s>6;s-=6)a(8304);s>2&&(a(s-3<<5|8208),s=0)}for(;s--;)a(o);s=1,o=t[u]}return{c:e.subarray(0,i),n:n}},G=function(t,n){for(var r=0,e=0;e<n.length;++e)r+=t[e]*n[e];return r},L=function(t,n,r){var e=r.length,i=T(n+2);t[i]=255&e,t[i+1]=e>>8,t[i+2]=255^t[i],t[i+3]=255^t[i+1];for(var o=0;o<e;++o)t[i+o+4]=r[o];return 8*(i+4+e)},H=function(t,n,e,a,u,h,f,l,c,p,v){F(n,v++,e),++u[256];for(var d=Z(u,15),g=d.t,x=d.l,k=Z(h,15),M=k.t,S=k.l,A=O(g),T=A.c,D=A.n,C=O(M),I=C.c,U=C.n,q=new r(19),H=0;H<T.length;++H)++q[31&T[H]];for(H=0;H<I.length;++H)++q[31&I[H]];for(var j=Z(q,7),N=j.t,P=j.l,B=19;B>4&&!N[s[B-1]];--B);var Y,J,K,Q,R=p+5<<3,V=G(u,m)+G(h,b)+f,W=G(u,g)+G(h,M)+f+14+3*B+G(q,N)+2*q[16]+3*q[17]+7*q[18];if(c>=0&&R<=V&&R<=W)return L(n,v,t.subarray(c,c+p));if(F(n,v,1+(W<V)),v+=2,W<V){Y=y(g,x,0),J=g,K=y(M,S,0),Q=M;var X=y(N,P,0);for(F(n,v,D-257),F(n,v+5,U-1),F(n,v+10,B-4),v+=14,H=0;H<B;++H)F(n,v+3*H,N[s[H]]);v+=3*B;for(var $=[T,I],_=0;_<2;++_){var tt=$[_];for(H=0;H<tt.length;++H)F(n,v,X[rt=31&tt[H]]),v+=N[rt],rt>15&&(F(n,v,tt[H]>>5&127),v+=tt[H]>>12)}}else Y=w,J=m,K=z,Q=b;for(H=0;H<l;++H){var nt=a[H];if(nt>255){var rt;E(n,v,Y[257+(rt=nt>>18&31)]),v+=J[rt+257],rt>7&&(F(n,v,nt>>23&31),v+=i[rt]);var et=31&nt;E(n,v,K[et]),v+=Q[et],et>3&&(E(n,v,nt>>5&8191),v+=o[et])}else E(n,v,Y[nt]),v+=J[nt]}return E(n,v,Y[256]),v+J[256]},j=new e([65540,131080,131088,131104,262176,1048704,1048832,2114560,2117632]),N=new n(0),P=function(t,s,a,u,h,l){var c=l.z||t.length,v=new n(u+c+5*(1+Math.ceil(c/7e3))+h),d=v.subarray(u,v.length-h),g=l.l,y=7&(l.r||0);if(s){y&&(d[0]=l.r>>3);for(var m=j[s-1],b=m>>13,w=8191&m,x=(1<<a)-1,z=l.p||new r(32768),k=l.h||new r(x+1),M=Math.ceil(a/3),S=2*M,A=function(n){return(t[n]^t[n+1]<<M^t[n+2]<<S)&x},C=new e(25e3),I=new r(288),U=new r(32),F=0,E=0,Z=l.i||0,q=0,O=l.w||0,G=0;Z+2<c;++Z){var N=A(Z),P=32767&Z,B=k[N];if(z[P]=B,k[N]=P,O<=Z){var Y=c-Z;if((F>7e3||q>24576)&&(Y>423||!g)){y=H(t,d,0,C,I,U,E,q,G,Z-G,y),q=F=E=0,G=Z;for(var J=0;J<286;++J)I[J]=0;for(J=0;J<30;++J)U[J]=0}var K=2,Q=0,R=w,V=P-B&32767;if(Y>2&&N==A(Z-V))for(var W=Math.min(b,Y)-1,X=Math.min(32767,Z),$=Math.min(258,Y);V<=X&&--R&&P!=B;){if(t[Z+K]==t[Z+K-V]){for(var _=0;_<$&&t[Z+_]==t[Z+_-V];++_);if(_>K){if(K=_,Q=V,_>W)break;var tt=Math.min(V,_-2),nt=0;for(J=0;J<tt;++J){var rt=Z-V+J&32767,et=rt-z[rt]&32767;et>nt&&(nt=et,B=rt)}}}V+=(P=B)-(B=z[P])&32767}if(Q){C[q++]=268435456|f[K]<<18|p[Q];var it=31&f[K],ot=31&p[Q];E+=i[it]+o[ot],++I[257+it],++U[ot],O=Z+K,++F}else C[q++]=t[Z],++I[t[Z]]}}for(Z=Math.max(Z,O);Z<c;++Z)C[q++]=t[Z],++I[t[Z]];y=H(t,d,g,C,I,U,E,q,G,Z-G,y),g||(l.r=7&y|d[y/8|0]<<3,y-=7,l.h=k,l.p=z,l.i=Z,l.w=O)}else{for(Z=l.w||0;Z<c+g;Z+=65535){var st=Z+65535;st>=c&&(d[y/8|0]=g,st=c),y=L(d,y+1,t.subarray(Z,st))}l.i=c}return D(v,0,u+T(y)+h)},B=function(){for(var t=new Int32Array(256),n=0;n<256;++n){for(var r=n,e=9;--e;)r=(1&r&&-306674912)^r>>>1;t[n]=r}return t}(),Y=function(){var t=-1;return{p:function(n){for(var r=t,e=0;e<n.length;++e)r=B[255&r^n[e]]^r>>>8;t=r},d:function(){return~t}}},J=function(){var t=1,n=0;return{p:function(r){for(var e=t,i=n,o=0|r.length,s=0;s!=o;){for(var a=Math.min(s+2655,o);s<a;++s)i+=e+=r[s];e=(65535&e)+15*(e>>16),i=(65535&i)+15*(i>>16)}t=e,n=i},d:function(){return(255&(t%=65521))<<24|(65280&t)<<8|(255&(n%=65521))<<8|n>>8}}},K=function(t,r,e,i,o){if(!o&&(o={l:1},r.dictionary)){var s=r.dictionary.subarray(-32768),a=new n(s.length+t.length);a.set(s),a.set(t,s.length),t=a,o.w=s.length}return P(t,null==r.level?6:r.level,null==r.mem?o.l?Math.ceil(1.5*Math.max(8,Math.min(13,Math.log(t.length)))):20:12+r.mem,e,i,o)},Q=function(t,n){var r={};for(var e in t)r[e]=t[e];for(var e in n)r[e]=n[e];return r},R=function(t,n,r){for(var e=t(),i=""+t,o=i.slice(i.indexOf("[")+1,i.lastIndexOf("]")).replace(/\s+/g,"").split(","),s=0;s<e.length;++s){var a=e[s],u=o[s];if("function"==typeof a){n+=";"+u+"=";var h=""+a;if(a.prototype)if(-1!=h.indexOf("[native code]")){var f=h.indexOf(" ",8)+1;n+=h.slice(f,h.indexOf("(",f))}else for(var l in n+=h,a.prototype)n+=";"+u+".prototype."+l+"="+a.prototype[l];else n+=h}else r[u]=a}return n},V=[],W=function(t){var n=[];for(var r in t)t[r].buffer&&n.push((t[r]=new t[r].constructor(t[r])).buffer);return n},X=function(n,r,e,i){if(!V[e]){for(var o="",s={},a=n.length-1,u=0;u<a;++u)o=R(n[u],o,s);V[e]={c:R(n[a],o,s),e:s}}var h=Q({},V[e].e);return(0,t.default)(V[e].c+";onmessage=function(e){for(var k in e.data)self[k]=e.data[k];onmessage="+r+"}",e,h,W(h),i)},$=function(){return[n,r,e,i,o,s,h,c,x,k,v,C,y,M,S,A,T,D,I,U,Tt,it,ot]},_=function(){return[n,r,e,i,o,s,f,p,w,m,z,b,v,j,N,y,F,E,Z,q,O,G,L,H,T,D,P,K,kt,it]},tt=function(){return[pt,gt,ct,Y,B]},nt=function(){return[vt,dt]},rt=function(){return[yt,ct,J]},et=function(){return[mt]},it=function(t){return postMessage(t,[t.buffer])},ot=function(t){return t&&{out:t.size&&new n(t.size),dictionary:t.dictionary}},st=function(t,n,r,e,i,o){var s=X(r,e,i,(function(t,n){s.terminate(),o(t,n)}));return s.postMessage([t,n],n.consume?[t.buffer]:[]),function(){s.terminate()}},at=function(t){return t.ondata=function(t,n){return postMessage([t,n],[t.buffer])},function(n){n.data.length?(t.push(n.data[0],n.data[1]),postMessage([n.data[0].length])):t.flush()}},ut=function(t,n,r,e,i,o,s){var a,u=X(t,e,i,(function(t,r){t?(u.terminate(),n.ondata.call(n,t)):Array.isArray(r)?1==r.length?(n.queuedSize-=r[0],n.ondrain&&n.ondrain(r[0])):(r[1]&&u.terminate(),n.ondata.call(n,t,r[0],r[1])):s(r)}));u.postMessage(r),n.queuedSize=0,n.push=function(t,r){n.ondata||I(5),a&&n.ondata(I(4,0,1),null,!!r),n.queuedSize+=t.length,u.postMessage([t,a=r],[t.buffer])},n.terminate=function(){u.terminate()},o&&(n.flush=function(){u.postMessage([])})},ht=function(t,n){return t[n]|t[n+1]<<8},ft=function(t,n){return(t[n]|t[n+1]<<8|t[n+2]<<16|t[n+3]<<24)>>>0},lt=function(t,n){return ft(t,n)+4294967296*ft(t,n+4)},ct=function(t,n,r){for(;r;++n)t[n]=r,r>>>=8},pt=function(t,n){var r=n.filename;if(t[0]=31,t[1]=139,t[2]=8,t[8]=n.level<2?4:9==n.level?2:0,t[9]=3,0!=n.mtime&&ct(t,4,Math.floor(new Date(n.mtime||Date.now())/1e3)),r){t[3]=8;for(var e=0;e<=r.length;++e)t[e+10]=r.charCodeAt(e)}},vt=function(t){31==t[0]&&139==t[1]&&8==t[2]||I(6,"invalid gzip data");var n=t[3],r=10;4&n&&(r+=2+(t[10]|t[11]<<8));for(var e=(n>>3&1)+(n>>4&1);e>0;e-=!t[r++]);return r+(2&n)},dt=function(t){var n=t.length;return(t[n-4]|t[n-3]<<8|t[n-2]<<16|t[n-1]<<24)>>>0},gt=function(t){return 10+(t.filename?t.filename.length+1:0)},yt=function(t,n){var r=n.level,e=0==r?0:r<6?1:9==r?3:2;if(t[0]=120,t[1]=e<<6|(n.dictionary&&32),t[1]|=31-(t[0]<<8|t[1])%31,n.dictionary){var i=J();i.p(n.dictionary),ct(t,2,i.d())}},mt=function(t,n){return(8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31)&&I(6,"invalid zlib data"),(t[1]>>5&1)==+!n&&I(6,"invalid zlib data: "+(32&t[1]?"need":"unexpected")+" dictionary"),2+(t[1]>>3&4)};function bt(t,n){return"function"==typeof t&&(n=t,t={}),this.ondata=n,t}var wt=function(){function t(t,r){if("function"==typeof t&&(r=t,t={}),this.ondata=r,this.o=t||{},this.s={l:0,i:32768,w:32768,z:32768},this.b=new n(98304),this.o.dictionary){var e=this.o.dictionary.subarray(-32768);this.b.set(e,32768-e.length),this.s.i=32768-e.length}}return t.prototype.p=function(t,n){this.ondata(K(t,this.o,0,0,this.s),n)},t.prototype.push=function(t,r){this.ondata||I(5),this.s.l&&I(4);var e=t.length+this.s.z;if(e>this.b.length){if(e>2*this.b.length-32768){var i=new n(-32768&e);i.set(this.b.subarray(0,this.s.z)),this.b=i}var o=this.b.length-this.s.z;this.b.set(t.subarray(0,o),this.s.z),this.s.z=this.b.length,this.p(this.b,!1),this.b.set(this.b.subarray(-32768)),this.b.set(t.subarray(o),32768),this.s.z=t.length-o+32768,this.s.i=32766,this.s.w=32768}else this.b.set(t,this.s.z),this.s.z+=t.length;this.s.l=1&r,(this.s.z>this.s.w+8191||r)&&(this.p(this.b,r||!1),this.s.w=this.s.i,this.s.i-=2)},t.prototype.flush=function(){this.ondata||I(5),this.s.l&&I(4),this.p(this.b,!1),this.s.w=this.s.i,this.s.i-=2},t}();_e.Deflate=wt;var xt=function(){return function(t,n){ut([_,function(){return[at,wt]}],this,bt.call(this,t,n),(function(t){var n=new wt(t.data);onmessage=at(n)}),6,1)}}();function zt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_],(function(t){return it(kt(t.data[0],t.data[1]))}),0,r)}function kt(t,n){return K(t,n||{},0,0)}_e.AsyncDeflate=xt,_e.deflate=zt,_e.deflateSync=kt;var Mt=function(){function t(t,r){"function"==typeof t&&(r=t,t={}),this.ondata=r;var e=t&&t.dictionary&&t.dictionary.subarray(-32768);this.s={i:0,b:e?e.length:0},this.o=new n(32768),this.p=new n(0),e&&this.o.set(e)}return t.prototype.e=function(t){if(this.ondata||I(5),this.d&&I(4),this.p.length){if(t.length){var r=new n(this.p.length+t.length);r.set(this.p),r.set(t,this.p.length),this.p=r}}else this.p=t},t.prototype.c=function(t){this.s.i=+(this.d=t||!1);var n=this.s.b,r=U(this.p,this.s,this.o);this.ondata(D(r,n,this.s.b),this.d),this.o=D(r,this.s.b-32768),this.s.b=this.o.length,this.p=D(this.p,this.s.p/8|0),this.s.p&=7},t.prototype.push=function(t,n){this.e(t),this.c(n)},t}();_e.Inflate=Mt;var St=function(){return function(t,n){ut([$,function(){return[at,Mt]}],this,bt.call(this,t,n),(function(t){var n=new Mt(t.data);onmessage=at(n)}),7,0)}}();function At(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$],(function(t){return it(Tt(t.data[0],ot(t.data[1])))}),1,r)}function Tt(t,n){return U(t,{i:2},n&&n.out,n&&n.dictionary)}_e.AsyncInflate=St,_e.inflate=At,_e.inflateSync=Tt;var Dt=function(){function t(t,n){this.c=Y(),this.l=0,this.v=1,wt.call(this,t,n)}return t.prototype.push=function(t,n){this.c.p(t),this.l+=t.length,wt.prototype.push.call(this,t,n)},t.prototype.p=function(t,n){var r=K(t,this.o,this.v&&gt(this.o),n&&8,this.s);this.v&&(pt(r,this.o),this.v=0),n&&(ct(r,r.length-8,this.c.d()),ct(r,r.length-4,this.l)),this.ondata(r,n)},t.prototype.flush=function(){wt.prototype.flush.call(this)},t}();_e.Gzip=Dt,_e.Compress=Dt;var Ct=function(){return function(t,n){ut([_,tt,function(){return[at,wt,Dt]}],this,bt.call(this,t,n),(function(t){var n=new Dt(t.data);onmessage=at(n)}),8,1)}}();function It(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_,tt,function(){return[Ut]}],(function(t){return it(Ut(t.data[0],t.data[1]))}),2,r)}function Ut(t,n){n||(n={});var r=Y(),e=t.length;r.p(t);var i=K(t,n,gt(n),8),o=i.length;return pt(i,n),ct(i,o-8,r.d()),ct(i,o-4,e),i}_e.AsyncGzip=Ct,_e.AsyncCompress=Ct,_e.gzip=It,_e.compress=It,_e.gzipSync=Ut,_e.compressSync=Ut;var Ft=function(){function t(t,n){this.v=1,this.r=0,Mt.call(this,t,n)}return t.prototype.push=function(t,r){if(Mt.prototype.e.call(this,t),this.r+=t.length,this.v){var e=this.p.subarray(this.v-1),i=e.length>3?vt(e):4;if(i>e.length){if(!r)return}else this.v>1&&this.onmember&&this.onmember(this.r-e.length);this.p=e.subarray(i),this.v=0}Mt.prototype.c.call(this,r),!this.s.f||this.s.l||r||(this.v=T(this.s.p)+9,this.s={i:0},this.o=new n(0),this.push(new n(0),r))},t}();_e.Gunzip=Ft;var Et=function(){return function(t,n){var r=this;ut([$,nt,function(){return[at,Mt,Ft]}],this,bt.call(this,t,n),(function(t){var n=new Ft(t.data);n.onmember=function(t){return postMessage(t)},onmessage=at(n)}),9,0,(function(t){return r.onmember&&r.onmember(t)}))}}();function Zt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$,nt,function(){return[qt]}],(function(t){return it(qt(t.data[0],t.data[1]))}),3,r)}function qt(t,r){var e=vt(t);return e+8>t.length&&I(6,"invalid gzip data"),U(t.subarray(e,-8),{i:2},r&&r.out||new n(dt(t)),r&&r.dictionary)}_e.AsyncGunzip=Et,_e.gunzip=Zt,_e.gunzipSync=qt;var Ot=function(){function t(t,n){this.c=J(),this.v=1,wt.call(this,t,n)}return t.prototype.push=function(t,n){this.c.p(t),wt.prototype.push.call(this,t,n)},t.prototype.p=function(t,n){var r=K(t,this.o,this.v&&(this.o.dictionary?6:2),n&&4,this.s);this.v&&(yt(r,this.o),this.v=0),n&&ct(r,r.length-4,this.c.d()),this.ondata(r,n)},t.prototype.flush=function(){wt.prototype.flush.call(this)},t}();_e.Zlib=Ot;var Gt=function(){return function(t,n){ut([_,rt,function(){return[at,wt,Ot]}],this,bt.call(this,t,n),(function(t){var n=new Ot(t.data);onmessage=at(n)}),10,1)}}();function Lt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_,rt,function(){return[Ht]}],(function(t){return it(Ht(t.data[0],t.data[1]))}),4,r)}function Ht(t,n){n||(n={});var r=J();r.p(t);var e=K(t,n,n.dictionary?6:2,4);return yt(e,n),ct(e,e.length-4,r.d()),e}_e.AsyncZlib=Gt,_e.zlib=Lt,_e.zlibSync=Ht;var jt=function(){function t(t,n){Mt.call(this,t,n),this.v=t&&t.dictionary?2:1}return t.prototype.push=function(t,n){if(Mt.prototype.e.call(this,t),this.v){if(this.p.length<6&&!n)return;this.p=this.p.subarray(mt(this.p,this.v-1)),this.v=0}n&&(this.p.length<4&&I(6,"invalid zlib data"),this.p=this.p.subarray(0,-4)),Mt.prototype.c.call(this,n)},t}();_e.Unzlib=jt;var Nt=function(){return function(t,n){ut([$,et,function(){return[at,Mt,jt]}],this,bt.call(this,t,n),(function(t){var n=new jt(t.data);onmessage=at(n)}),11,0)}}();function Pt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$,et,function(){return[Bt]}],(function(t){return it(Bt(t.data[0],ot(t.data[1])))}),5,r)}function Bt(t,n){return U(t.subarray(mt(t,n&&n.dictionary),-4),{i:2},n&&n.out,n&&n.dictionary)}_e.AsyncUnzlib=Nt,_e.unzlib=Pt,_e.unzlibSync=Bt;var Yt=function(){function t(t,n){this.o=bt.call(this,t,n)||{},this.G=Ft,this.I=Mt,this.Z=jt}return t.prototype.i=function(){var t=this;this.s.ondata=function(n,r){t.ondata(n,r)}},t.prototype.push=function(t,r){if(this.ondata||I(5),this.s)this.s.push(t,r);else{if(this.p&&this.p.length){var e=new n(this.p.length+t.length);e.set(this.p),e.set(t,this.p.length)}else this.p=t;this.p.length>2&&(this.s=31==this.p[0]&&139==this.p[1]&&8==this.p[2]?new this.G(this.o):8!=(15&this.p[0])||this.p[0]>>4>7||(this.p[0]<<8|this.p[1])%31?new this.I(this.o):new this.Z(this.o),this.i(),this.s.push(this.p,r),this.p=null)}},t}();_e.Decompress=Yt;var Jt=function(){function t(t,n){Yt.call(this,t,n),this.queuedSize=0,this.G=Et,this.I=St,this.Z=Nt}return t.prototype.i=function(){var t=this;this.s.ondata=function(n,r,e){t.ondata(n,r,e)},this.s.ondrain=function(n){t.queuedSize-=n,t.ondrain&&t.ondrain(n)}},t.prototype.push=function(t,n){this.queuedSize+=t.length,Yt.prototype.push.call(this,t,n)},t}();function Kt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),31==t[0]&&139==t[1]&&8==t[2]?Zt(t,n,r):8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31?At(t,n,r):Pt(t,n,r)}function Qt(t,n){return 31==t[0]&&139==t[1]&&8==t[2]?qt(t,n):8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31?Tt(t,n):Bt(t,n)}_e.AsyncDecompress=Jt,_e.decompress=Kt,_e.decompressSync=Qt;var Rt=function(t,r,e,i){for(var o in t){var s=t[o],a=r+o,u=i;Array.isArray(s)&&(u=Q(i,s[1]),s=s[0]),s instanceof n?e[a]=[s,u]:(e[a+="/"]=[new n(0),u],Rt(s,a,e,i))}},Vt="undefined"!=typeof TextEncoder&&new TextEncoder,Wt="undefined"!=typeof TextDecoder&&new TextDecoder,Xt=0;try{Wt.decode(N,{stream:!0}),Xt=1}catch(t){}var $t=function(t){for(var n="",r=0;;){var e=t[r++],i=(e>127)+(e>223)+(e>239);if(r+i>t.length)return{s:n,r:D(t,r-1)};i?3==i?(e=((15&e)<<18|(63&t[r++])<<12|(63&t[r++])<<6|63&t[r++])-65536,n+=String.fromCharCode(55296|e>>10,56320|1023&e)):n+=String.fromCharCode(1&i?(31&e)<<6|63&t[r++]:(15&e)<<12|(63&t[r++])<<6|63&t[r++]):n+=String.fromCharCode(e)}},_t=function(){function t(t){this.ondata=t,Xt?this.t=new TextDecoder:this.p=N}return t.prototype.push=function(t,r){if(this.ondata||I(5),r=!!r,this.t)return this.ondata(this.t.decode(t,{stream:!0}),r),void(r&&(this.t.decode().length&&I(8),this.t=null));this.p||I(4);var e=new n(this.p.length+t.length);e.set(this.p),e.set(t,this.p.length);var i=$t(e),o=i.s,s=i.r;r?(s.length&&I(8),this.p=null):this.p=s,this.ondata(o,r)},t}();_e.DecodeUTF8=_t;var tn=function(){function t(t){this.ondata=t}return t.prototype.push=function(t,n){this.ondata||I(5),this.d&&I(4),this.ondata(nn(t),this.d=n||!1)},t}();function nn(t,r){if(r){for(var e=new n(t.length),i=0;i<t.length;++i)e[i]=t.charCodeAt(i);return e}if(Vt)return Vt.encode(t);var o=t.length,s=new n(t.length+(t.length>>1)),a=0,u=function(t){s[a++]=t};for(i=0;i<o;++i){if(a+5>s.length){var h=new n(a+8+(o-i<<1));h.set(s),s=h}var f=t.charCodeAt(i);f<128||r?u(f):f<2048?(u(192|f>>6),u(128|63&f)):f>55295&&f<57344?(u(240|(f=65536+(1047552&f)|1023&t.charCodeAt(++i))>>18),u(128|f>>12&63),u(128|f>>6&63),u(128|63&f)):(u(224|f>>12),u(128|f>>6&63),u(128|63&f))}return D(s,0,a)}function rn(t,n){if(n){for(var r="",e=0;e<t.length;e+=16384)r+=String.fromCharCode.apply(null,t.subarray(e,e+16384));return r}if(Wt)return Wt.decode(t);var i=$t(t),o=i.s;return(r=i.r).length&&I(8),o}_e.EncodeUTF8=tn,_e.strToU8=nn,_e.strFromU8=rn;var en=function(t){return 1==t?3:t<6?2:9==t?1:0},on=function(t,n){return n+30+ht(t,n+26)+ht(t,n+28)},sn=function(t,n,r){var e=ht(t,n+28),i=rn(t.subarray(n+46,n+46+e),!(2048&ht(t,n+8))),o=n+46+e,s=ft(t,n+20),a=r&&4294967295==s?an(t,o):[s,ft(t,n+24),ft(t,n+42)],u=a[0],h=a[1],f=a[2];return[ht(t,n+10),u,h,i,o+ht(t,n+30)+ht(t,n+32),f]},an=function(t,n){for(;1!=ht(t,n);n+=4+ht(t,n+2));return[lt(t,n+12),lt(t,n+4),lt(t,n+20)]},un=function(t){var n=0;if(t)for(var r in t){var e=t[r].length;e>65535&&I(9),n+=e+4}return n},hn=function(t,n,r,e,i,o,s,a){var u=e.length,h=r.extra,f=a&&a.length,l=un(h);ct(t,n,null!=s?33639248:67324752),n+=4,null!=s&&(t[n++]=20,t[n++]=r.os),t[n]=20,n+=2,t[n++]=r.flag<<1|(o<0&&8),t[n++]=i&&8,t[n++]=255&r.compression,t[n++]=r.compression>>8;var c=new Date(null==r.mtime?Date.now():r.mtime),p=c.getFullYear()-1980;if((p<0||p>119)&&I(10),ct(t,n,p<<25|c.getMonth()+1<<21|c.getDate()<<16|c.getHours()<<11|c.getMinutes()<<5|c.getSeconds()>>1),n+=4,-1!=o&&(ct(t,n,r.crc),ct(t,n+4,o<0?-o-2:o),ct(t,n+8,r.size)),ct(t,n+12,u),ct(t,n+14,l),n+=16,null!=s&&(ct(t,n,f),ct(t,n+6,r.attrs),ct(t,n+10,s),n+=14),t.set(e,n),n+=u,l)for(var v in h){var d=h[v],g=d.length;ct(t,n,+v),ct(t,n+2,g),t.set(d,n+4),n+=4+g}return f&&(t.set(a,n),n+=f),n},fn=function(t,n,r,e,i){ct(t,n,101010256),ct(t,n+8,r),ct(t,n+10,r),ct(t,n+12,e),ct(t,n+16,i)},ln=function(){function t(t){this.filename=t,this.c=Y(),this.size=0,this.compression=0}return t.prototype.process=function(t,n){this.ondata(null,t,n)},t.prototype.push=function(t,n){this.ondata||I(5),this.c.p(t),this.size+=t.length,n&&(this.crc=this.c.d()),this.process(t,n||!1)},t}();_e.ZipPassThrough=ln;var cn=function(){function t(t,n){var r=this;n||(n={}),ln.call(this,t),this.d=new wt(n,(function(t,n){r.ondata(null,t,n)})),this.compression=8,this.flag=en(n.level)}return t.prototype.process=function(t,n){try{this.d.push(t,n)}catch(t){this.ondata(t,null,n)}},t.prototype.push=function(t,n){ln.prototype.push.call(this,t,n)},t}();_e.ZipDeflate=cn;var pn=function(){function t(t,n){var r=this;n||(n={}),ln.call(this,t),this.d=new xt(n,(function(t,n,e){r.ondata(t,n,e)})),this.compression=8,this.flag=en(n.level),this.terminate=this.d.terminate}return t.prototype.process=function(t,n){this.d.push(t,n)},t.prototype.push=function(t,n){ln.prototype.push.call(this,t,n)},t}();_e.AsyncZipDeflate=pn;var vn=function(){function t(t){this.ondata=t,this.u=[],this.d=1}return t.prototype.add=function(t){var r=this;if(this.ondata||I(5),2&this.d)this.ondata(I(4+8*(1&this.d),0,1),null,!1);else{var e=nn(t.filename),i=e.length,o=t.comment,s=o&&nn(o),a=i!=t.filename.length||s&&o.length!=s.length,u=i+un(t.extra)+30;i>65535&&this.ondata(I(11,0,1),null,!1);var h=new n(u);hn(h,0,t,e,a,-1);var f=[h],l=function(){for(var t=0,n=f;t<n.length;t++)r.ondata(null,n[t],!1);f=[]},c=this.d;this.d=0;var p=this.u.length,v=Q(t,{f:e,u:a,o:s,t:function(){t.terminate&&t.terminate()},r:function(){if(l(),c){var t=r.u[p+1];t?t.r():r.d=1}c=1}}),d=0;t.ondata=function(e,i,o){if(e)r.ondata(e,i,o),r.terminate();else if(d+=i.length,f.push(i),o){var s=new n(16);ct(s,0,134695760),ct(s,4,t.crc),ct(s,8,d),ct(s,12,t.size),f.push(s),v.c=d,v.b=u+d+16,v.crc=t.crc,v.size=t.size,c&&v.r(),c=1}else c&&l()},this.u.push(v)}},t.prototype.end=function(){var t=this;2&this.d?this.ondata(I(4+8*(1&this.d),0,1),null,!0):(this.d?this.e():this.u.push({r:function(){1&t.d&&(t.u.splice(-1,1),t.e())},t:function(){}}),this.d=3)},t.prototype.e=function(){for(var t=0,r=0,e=0,i=0,o=this.u;i<o.length;i++)e+=46+(h=o[i]).f.length+un(h.extra)+(h.o?h.o.length:0);for(var s=new n(e+22),a=0,u=this.u;a<u.length;a++){var h;hn(s,t,h=u[a],h.f,h.u,-h.c-2,r,h.o),t+=46+h.f.length+un(h.extra)+(h.o?h.o.length:0),r+=h.b}fn(s,t,this.u.length,e,r),this.ondata(null,s,!0),this.d=2},t.prototype.terminate=function(){for(var t=0,n=this.u;t<n.length;t++)n[t].t();this.d=2},t}();function dn(t,r,e){e||(e=r,r={}),"function"!=typeof e&&I(7);var i={};Rt(t,"",i,r);var o=Object.keys(i),s=o.length,a=0,u=0,h=s,f=Array(s),l=[],c=function(){for(var t=0;t<l.length;++t)l[t]()},p=function(t,n){xn((function(){e(t,n)}))};xn((function(){p=e}));var v=function(){var t=new n(u+22),r=a,e=u-a;u=0;for(var i=0;i<h;++i){var o=f[i];try{var s=o.c.length;hn(t,u,o,o.f,o.u,s);var l=30+o.f.length+un(o.extra),c=u+l;t.set(o.c,c),hn(t,a,o,o.f,o.u,s,u,o.m),a+=16+l+(o.m?o.m.length:0),u=c+s}catch(t){return p(t,null)}}fn(t,a,f.length,e,r),p(null,t)};s||v();for(var d=function(t){var n=o[t],r=i[n],e=r[0],h=r[1],d=Y(),g=e.length;d.p(e);var y=nn(n),m=y.length,b=h.comment,w=b&&nn(b),x=w&&w.length,z=un(h.extra),k=0==h.level?0:8,M=function(r,e){if(r)c(),p(r,null);else{var i=e.length;f[t]=Q(h,{size:g,crc:d.d(),c:e,f:y,m:w,u:m!=n.length||w&&b.length!=x,compression:k}),a+=30+m+z+i,u+=76+2*(m+z)+(x||0)+i,--s||v()}};if(m>65535&&M(I(11,0,1),null),k)if(g<16e4)try{M(null,kt(e,h))}catch(t){M(t,null)}else l.push(zt(e,h,M));else M(null,e)},g=0;g<h;++g)d(g);return c}function gn(t,r){r||(r={});var e={},i=[];Rt(t,"",e,r);var o=0,s=0;for(var a in e){var u=e[a],h=u[0],f=u[1],l=0==f.level?0:8,c=(M=nn(a)).length,p=f.comment,v=p&&nn(p),d=v&&v.length,g=un(f.extra);c>65535&&I(11);var y=l?kt(h,f):h,m=y.length,b=Y();b.p(h),i.push(Q(f,{size:h.length,crc:b.d(),c:y,f:M,m:v,u:c!=a.length||v&&p.length!=d,o:o,compression:l})),o+=30+c+g+m,s+=76+2*(c+g)+(d||0)+m}for(var w=new n(s+22),x=o,z=s-o,k=0;k<i.length;++k){var M;hn(w,(M=i[k]).o,M,M.f,M.u,M.c.length);var S=30+M.f.length+un(M.extra);w.set(M.c,M.o+S),hn(w,o,M,M.f,M.u,M.c.length,M.o,M.m),o+=16+S+(M.m?M.m.length:0)}return fn(w,o,i.length,z,x),w}_e.Zip=vn,_e.zip=dn,_e.zipSync=gn;var yn=function(){function t(){}return t.prototype.push=function(t,n){this.ondata(null,t,n)},t.compression=0,t}();_e.UnzipPassThrough=yn;var mn=function(){function t(){var t=this;this.i=new Mt((function(n,r){t.ondata(null,n,r)}))}return t.prototype.push=function(t,n){try{this.i.push(t,n)}catch(t){this.ondata(t,null,n)}},t.compression=8,t}();_e.UnzipInflate=mn;var bn=function(){function t(t,n){var r=this;n<32e4?this.i=new Mt((function(t,n){r.ondata(null,t,n)})):(this.i=new St((function(t,n,e){r.ondata(t,n,e)})),this.terminate=this.i.terminate)}return t.prototype.push=function(t,n){this.i.terminate&&(t=D(t,0)),this.i.push(t,n)},t.compression=8,t}();_e.AsyncUnzipInflate=bn;var wn=function(){function t(t){this.onfile=t,this.k=[],this.o={0:yn},this.p=N}return t.prototype.push=function(t,r){var e=this;if(this.onfile||I(5),this.p||I(4),this.c>0){var i=Math.min(this.c,t.length),o=t.subarray(0,i);if(this.c-=i,this.d?this.d.push(o,!this.c):this.k[0].push(o),(t=t.subarray(i)).length)return this.push(t,r)}else{var s=0,a=0,u=void 0,h=void 0;this.p.length?t.length?((h=new n(this.p.length+t.length)).set(this.p),h.set(t,this.p.length)):h=this.p:h=t;for(var f=h.length,l=this.c,c=l&&this.d,p=function(){var t,n=ft(h,a);if(67324752==n){s=1,u=a,v.d=null,v.c=0;var r=ht(h,a+6),i=ht(h,a+8),o=2048&r,c=8&r,p=ht(h,a+26),d=ht(h,a+28);if(f>a+30+p+d){var g=[];v.k.unshift(g),s=2;var y,m=ft(h,a+18),b=ft(h,a+22),w=rn(h.subarray(a+30,a+=30+p),!o);4294967295==m?(t=c?[-2]:an(h,a),m=t[0],b=t[1]):c&&(m=-1),a+=d,v.c=m;var x={name:w,compression:i,start:function(){if(x.ondata||I(5),m){var t=e.o[i];t||x.ondata(I(14,"unknown compression type "+i,1),null,!1),(y=m<0?new t(w):new t(w,m,b)).ondata=function(t,n,r){x.ondata(t,n,r)};for(var n=0,r=g;n<r.length;n++)y.push(r[n],!1);e.k[0]==g&&e.c?e.d=y:y.push(N,!0)}else x.ondata(null,N,!0)},terminate:function(){y&&y.terminate&&y.terminate()}};m>=0&&(x.size=m,x.originalSize=b),v.onfile(x)}return"break"}if(l){if(134695760==n)return u=a+=12+(-2==l&&8),s=3,v.c=0,"break";if(33639248==n)return u=a-=4,s=3,v.c=0,"break"}},v=this;a<f-4&&"break"!==p();++a);if(this.p=N,l<0){var d=h.subarray(0,s?u-12-(-2==l&&8)-(134695760==ft(h,u-16)&&4):a);c?c.push(d,!!s):this.k[+(2==s)].push(d)}if(2&s)return this.push(h.subarray(a),r);this.p=h.subarray(a)}r&&(this.c&&I(13),this.p=null)},t.prototype.register=function(t){this.o[t.compression]=t},t}();_e.Unzip=wn;var xn="function"==typeof queueMicrotask?queueMicrotask:"function"==typeof setTimeout?setTimeout:function(t){t()};function zn(t,r,e){e||(e=r,r={}),"function"!=typeof e&&I(7);var i=[],o=function(){for(var t=0;t<i.length;++t)i[t]()},s={},a=function(t,n){xn((function(){e(t,n)}))};xn((function(){a=e}));for(var u=t.length-22;101010256!=ft(t,u);--u)if(!u||t.length-u>65558)return a(I(13,0,1),null),o;var h=ht(t,u+8);if(h){var f=h,l=ft(t,u+16),c=4294967295==l||65535==f;if(c){var p=ft(t,u-12);(c=101075792==ft(t,p))&&(f=h=ft(t,p+32),l=ft(t,p+48))}for(var v=r&&r.filter,d=function(r){var e=sn(t,l,c),u=e[0],f=e[1],p=e[2],d=e[3],g=e[4],y=on(t,e[5]);l=g;var m=function(t,n){t?(o(),a(t,null)):(n&&(s[d]=n),--h||a(null,s))};if(!v||v({name:d,size:f,originalSize:p,compression:u}))if(u)if(8==u){var b=t.subarray(y,y+f);if(p<524288||f>.8*p)try{m(null,Tt(b,{out:new n(p)}))}catch(t){m(t,null)}else i.push(At(b,{size:p},m))}else m(I(14,"unknown compression type "+u,1),null);else m(null,D(t,y,y+f));else m(null,null)},g=0;g<f;++g)d()}else a(null,{});return o}function kn(t,r){for(var e={},i=t.length-22;101010256!=ft(t,i);--i)(!i||t.length-i>65558)&&I(13);var o=ht(t,i+8);if(!o)return{};var s=ft(t,i+16),a=4294967295==s||65535==o;if(a){var u=ft(t,i-12);(a=101075792==ft(t,u))&&(o=ft(t,u+32),s=ft(t,u+48))}for(var h=r&&r.filter,f=0;f<o;++f){var l=sn(t,s,a),c=l[0],p=l[1],v=l[2],d=l[3],g=l[4],y=on(t,l[5]);s=g,h&&!h({name:d,size:p,originalSize:v,compression:c})||(c?8==c?e[d]=Tt(t.subarray(y,y+p),{out:new n(v)}):I(14,"unknown compression type "+c):e[d]=D(t,y,y+p))}return e}_e.unzip=zn,_e.unzipSync=kn;return _e});
+  return module.exports;
+})();
 
 // ==================== 存档 ====================
 
@@ -31524,18 +32067,10 @@ Game.prototype.loadGame = function() {
 };
 
 
-// ==================== R182：存档导出 / 导入**已整体下线** ====================
-// 号主原话：「这个存档不能导出，万一有玩家在里面去修改进度什么的，也就不好了。
-// 不要让它导出，就在本机里玩就行了。」
-//
-// 所以 exportSave / importSave 两个方法**连同实现一起删掉**，不是隐藏入口：
-//   · 之前只是撤了 UI 按钮，方法还挂在实例上，调试控制台（小游戏菜单「打开调试」）
-//     仍能调 __dmaxGame.exportSave() / importSave(改过的 JSON) —— 那就是一条现成的改档通道。
-//   · 现在没有这两个方法，玩家既拿不到存档原文，也没有任何接口能把外部 JSON 灌进存档。
-// 存档仍然只在本机 localStorage 里，读写只走 saveGame() / loadGame() 这两条内部路径。
-//
-// 代价（如实记录）：换设备无法搬档，这是号主明确接受的取舍（联网做不了 → 云存档做不了）。
-// 玩家侧由设置页那张「存档只在这台手机」的卡片负责告知。
+// ==================== R237：加密存档码撤回（保持单机，不调用隐私接口） ====================
+// R235 曾加入剪贴板导出 / 导入，但微信把剪贴板列为隐私接口；本作按单机申报、承诺不处理用户信息，
+// 真机无法调用剪贴板，后台也锁定不能声明，故整套 UI、方法与加密库一并撤掉。
+// 与 R182 同口径：不提供存档导出 / 导入，存档只在 localStorage，读写只走 saveGame() / loadGame()。
 
 Game.prototype.copyTextToClipboard = function(text, cb) {
   var finish = function(ok, how) { if (cb) cb(ok, how); };
@@ -31624,7 +32159,7 @@ Game.prototype.getShareCardImage = function(kind) {
   try {
     var cards = (typeof window !== 'undefined' && window) ? window.DMAX_SHARE_CARDS : null;
     if (!cards) return '';
-    var f = (kind === 'game') ? cards.game : cards.score;
+    var f = (kind === 'game') ? cards.game : (kind === 'backup' ? cards.backup : cards.score);
     return f ? String(f) : '';
   } catch (e) { return ''; }
 };
@@ -31697,6 +32232,691 @@ Game.prototype.shareRecord = function(cb) {
     }
   } catch (e) {}
   this.copyTextToClipboard(text, function(ok) { finish(ok, 'clipboard'); });
+};
+
+// ==================== R238：存档备份卡（分享卡片 query） ====================
+// 与普通分享完全分离：
+//   · 普通分享：getSharePayload() / getShareGamePayload()，query 用 from=share / from=invite；
+//   · 存档备份卡：query 用 from=save_backup，带 id / p / n / d。互不识别、互不覆盖。
+// 单机守则：全程只用微信自带的分享 / 启动参数，不调剪贴板、不调相机、不请求网络。
+Game.prototype.buildSaveBackupPackage = function() {
+  try { this.saveGame(); } catch (eSave) {}
+  var raw = null;
+  try { raw = localStorage.getItem('gujiyouxi_egret'); } catch (eRead) {}
+  if (!raw) return { ok: false, message: '当前没有可备份的存档' };
+  var obj = null;
+  try { obj = JSON.parse(raw); } catch (eJson) {}
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+    return { ok: false, message: '当前存档无法读取，请先确认本机存档正常' };
+  }
+  try {
+    delete obj._chk;
+    delete obj.sessionStamp;
+  } catch (eDel) {}
+  var zipped = null;
+  try {
+    var packed = dmaxPackBackupSave(obj);
+    zipped = DMAX_FFLATE.deflateSync(DMAX_FFLATE.strToU8(JSON.stringify(packed)), { level: 9 });
+  } catch (eZip) {
+    return { ok: false, message: '生成存档备份卡失败，请稍后重试' };
+  }
+  if (!zipped || !zipped.length) return { ok: false, message: '当前存档没有可备份的数据' };
+  var token = null;
+  try { token = dmaxBackupB64UrlEncode(zipped); } catch (eB64) {}
+  if (!token || token.length > DMAX_BACKUP_MAX_TOKEN_CHARS) {
+    return { ok: false, message: '当前存档数据过大，暂时无法生成分享备份卡' };
+  }
+  var total = Math.max(1, Math.ceil(token.length / DMAX_BACKUP_PART_CHARS));
+  if (total > DMAX_BACKUP_MAX_PARTS) {
+    return { ok: false, message: '当前存档数据过大，需要拆分太多张备份卡' };
+  }
+  var id = String(dmaxSaveChecksum(token)).slice(0, 8);
+  var createdAt = Date.now();
+  var createdBase = createdAt.toString(36);
+  var timeLabel = dmaxFormatBackupTime(createdAt, false);
+  var timeFull = dmaxFormatBackupTime(createdAt, true);
+  var lv = Math.max(1, Math.floor(Number(obj.mainLevel) || 1));
+  var wave = Math.max(1, Math.floor(Number(obj.wave) || 1));
+  var best = Math.max(wave, Math.floor(Number(obj.maxWaveReached) || 0));
+  var gold = Math.max(0, Math.round(Number(obj.gold) || 0));
+  var summary = '等级 Lv.' + lv + ' · 当前第 ' + wave + ' 波 · 历史最高 ' + best + ' 波 · 金币 ' + gold;
+  var parts = [];
+  for (var i = 0; i < total; i++) {
+    var chunk = token.slice(i * DMAX_BACKUP_PART_CHARS, (i + 1) * DMAX_BACKUP_PART_CHARS);
+    var query = 'from=' + DMAX_BACKUP_QUERY_FROM + '&v=' + DMAX_BACKUP_QUERY_VERSION +
+      '&id=' + id + '&t=' + createdBase + '&p=' + (i + 1) + '&n=' + total + '&d=' + chunk;
+    var title = '【存档备份卡' + (total > 1 ? ' ' + (i + 1) + '/' + total : '') + '】' +
+      timeLabel + ' Lv.' + lv + ' 第' + wave + '波';
+    parts.push({
+      index: i + 1,
+      total: total,
+      title: title,
+      query: query,
+      chars: query.length,
+      createdAt: createdAt
+    });
+  }
+  return {
+    ok: true,
+    id: id,
+    createdAt: createdAt,
+    timeLabel: timeLabel,
+    timeFull: timeFull,
+    total: total,
+    parts: parts,
+    tokenChars: token.length,
+    summary: summary
+  };
+};
+
+Game.prototype.shareSaveBackupPart = function(pack, index) {
+  if (!pack || !pack.ok || !pack.parts || !pack.parts[index]) return false;
+  var part = pack.parts[index];
+  var wxCtx = (typeof wx !== 'undefined' && wx) ? wx : null;
+  if (!wxCtx || typeof wxCtx.shareAppMessage !== 'function') {
+    try { this.showToast('当前环境不支持微信分享，请在微信里打开'); } catch (e0) {}
+    return false;
+  }
+  try {
+    var sharePayload = { title: part.title, query: part.query };
+    var backupImg = this.getShareCardImage('backup');
+    if (backupImg) sharePayload.imageUrl = backupImg;
+    wxCtx.shareAppMessage(sharePayload);
+    try {
+      if (pack.total > 1) {
+        this.showToast('已打开分享 · 请把第 ' + part.index + '/' + pack.total + ' 张发给文件传输助手');
+      } else {
+        this.showToast('已打开分享 · 请发给文件传输助手保存');
+      }
+    } catch (e1) {}
+    return true;
+  } catch (e2) {
+    try { this.showToast('打开微信分享失败，请稍后重试'); } catch (e3) {}
+    return false;
+  }
+};
+
+// R238：分享备份卡前必须明确提醒「只发给自己」，避免误发朋友/群造成进度扩散。
+Game.prototype.confirmSaveBackupSend = function(pack, index) {
+  if (!pack || !pack.ok || !pack.parts || !pack.parts[index]) return false;
+  var self = this;
+  var part = pack.parts[index];
+  var wxCtx = (typeof wx !== 'undefined' && wx) ? wx : null;
+  var content = '建议只发给文件传输助手或自己。\n' +
+    '如果误发到其他聊天，可在微信里及时撤回。';
+  if (pack.total > 1) content += '\n本次共 ' + pack.total + ' 张，请尽量发在同一个聊天。';
+  if (wxCtx && typeof wxCtx.showModal === 'function') {
+    try {
+      wxCtx.showModal({
+        title: pack.total > 1
+          ? ('发送第 ' + part.index + '/' + pack.total + ' 张备份卡')
+          : '发送存档备份卡',
+        content: content,
+        confirmText: '继续发送',
+        cancelText: '取消',
+        success: function(res) {
+          if (res && res.confirm) self.shareSaveBackupPart(pack, index);
+        }
+      });
+      return true;
+    } catch (eModal) { /* 低版本或测试环境回退到直接分享 */ }
+  }
+  return this.shareSaveBackupPart(pack, index);
+};
+
+Game.prototype.openSaveBackupPanel = function(options) {
+  options = options || {};
+  var self = this;
+  var pack = this.buildSaveBackupPackage();
+  var undoPrep = this.preparePreviousImportRestore();
+  var overlay = this.createPanelOverlay({ name: 'saveBackup' });
+  var panel = this.addPanelContent(overlay, {
+    wallet: false,
+    backText: options.backText || '返回',
+    onBack: options.onBack
+  });
+  var title = new eui.Label();
+  title.text = '存档备份卡'; title.size = 20; title.textColor = 0xffffff; title.bold = true;
+  title.horizontalCenter = 0; title.top = 13;
+  panel.addChild(title);
+
+  var list = this.createPanelScrollContent(panel, panel._headerH + 10, 14);
+  list._contentX = panel._contentX;
+  list._contentW = panel._contentW;
+  var scroller = panel._scroller;
+  if (scroller) { scroller.x = 0; scroller.width = panel.width; }
+  var y = 0;
+  function addCard(cardTitle, lines, accent) {
+    self.addPanelFooterCard(list, y, cardTitle, lines, accent);
+    y += 34 + lines.length * 18 + 10;
+  }
+
+  if (!pack.ok) {
+    addCard('⚠ 暂时无法生成', [
+      pack.message || '当前存档暂时无法生成备份卡',
+      '本机存档没有变化，可以稍后再试',
+      '请不要清理微信缓存，先保留当前进度'
+    ], 0xffc6a0);
+    list.height = y;
+    this.setPanelContentHeight(panel, y + panel._headerH + 10);
+    return;
+  }
+
+  for (var pi = 0; pi < pack.parts.length; pi++) {
+    (function(idx) {
+      var p = pack.parts[idx];
+      var label = pack.total > 1
+        ? ('发送第 ' + p.index + '/' + pack.total + ' 张备份卡')
+        : '发送存档备份卡';
+      var btn = self.createButton(label, 0x2f7d5b, panel._contentW, 36, function() {
+        self.confirmSaveBackupSend(pack, idx);
+      }, self);
+      btn.name = 'saveBackupSendBtn' + (idx + 1);
+      btn.x = panel._contentX; btn.y = y;
+      y += 40;
+      list.addChild(btn);
+    })(pi);
+  }
+
+  if (undoPrep && undoPrep.ok) {
+    var undoBtn = self.createButton('撤销上次导入', 0x5a3448, panel._contentW, 34, function() {
+      self.openShareBackupImportConfirm(undoPrep, {
+        undo: true,
+        backText: '存档备份卡',
+        onBack: function() { self.openSaveBackupPanel(options); }
+      });
+    }, self);
+    undoBtn.name = 'saveBackupUndoBtn';
+    undoBtn.x = panel._contentX; undoBtn.y = y;
+    y += 40;
+    list.addChild(undoBtn);
+  }
+
+  var snapshotLines = [
+    '备份时间 · ' + pack.timeLabel,
+    '当前：' + self.getSaveStatusLine(),
+    '生成的是此刻的完整进度快照',
+    '之后玩出的新进度需要重新生成',
+    '旧卡仍可导入，但会回到当时进度',
+    pack.total > 1 ? ('本次共 ' + pack.total + ' 张，需全部发给同一个聊天') : '本次生成 1 张备份卡'
+  ];
+  if (undoPrep && undoPrep.ok) snapshotLines.push('误导入可点上方「撤销上次导入」');
+  addCard('◇ 这份备份卡', snapshotLines, THEME.textGold);
+  addCard('▣ 怎么保存', [
+    '点上方按钮，按提示确认后再发送',
+    '在微信里选择文件传输助手，把卡发给自己',
+    '认准标题里的时间、进度和分卡序号',
+    '建议只发给自己；误发请及时在微信里撤回',
+    pack.total > 1 ? '少发任何一张都会无法恢复' : '专属封面写着「存档备份卡·请勿转发」'
+  ], THEME.accent);
+  addCard('▣ 怎么恢复', [
+    '以后点开保存的「存档备份卡」',
+    '一份备份有多张时，请每张都点开',
+    '确认页会显示时间、当前进度与备份进度',
+    '核对后才会覆盖；取消或失败时本机不变',
+    '导入后回到生成时进度，之后的不再保留'
+  ], THEME.sky);
+  addCard('⚠ 说明与限制', [
+    '备份卡靠微信聊天消息保存，不经过游戏服务器',
+    '卡片被删除或聊天记录清空后无法找回',
+    '卡片含游戏进度，转发前请确认聊天对象',
+    '取消后可以再次点开同一张卡，不必重启',
+    '导入前会自动留底，可在本页撤销一次'
+  ], 0x9b8fd0);
+
+  list.height = y;
+  this.setPanelContentHeight(panel, y + panel._headerH + 10);
+};
+
+Game.prototype.prepareShareBackupImport = function(token, meta) {
+  meta = meta || {};
+  if (typeof token !== 'string' || !token || token.length > DMAX_BACKUP_MAX_TOKEN_CHARS) {
+    return { ok: false, message: '存档备份卡数据无效，本机存档没有变化' };
+  }
+  var text = null;
+  try {
+    var bytes = dmaxBackupB64UrlDecode(token);
+    if (!bytes || !bytes.length) throw new Error('bad base64');
+    var inflated = DMAX_FFLATE.inflateSync(bytes);
+    if (!inflated || !inflated.length || inflated.length > DMAX_BACKUP_MAX_INFLATED_BYTES) {
+      return { ok: false, message: '存档备份卡数据过大或已损坏，本机存档没有变化' };
+    }
+    text = DMAX_FFLATE.strFromU8(inflated);
+  } catch (eData) {
+    return { ok: false, message: '存档备份卡数据无效或已损坏，本机存档没有变化' };
+  }
+  var arr = null;
+  try { arr = JSON.parse(text); } catch (eJson) {
+    return { ok: false, message: '存档备份卡内容无法识别，本机存档没有变化' };
+  }
+  var obj = null;
+  try { obj = dmaxUnpackBackupSave(arr); } catch (eUnpack) {}
+  if (!obj) return { ok: false, message: '存档备份卡内容无法识别，本机存档没有变化' };
+  var migrated = null;
+  try { migrated = this.migrateSave(obj); } catch (eMig) { migrated = null; }
+  if (!migrated || typeof migrated !== 'object' || Array.isArray(migrated)) {
+    return { ok: false, message: '存档备份卡内容无法识别，本机存档没有变化' };
+  }
+  if (migrated.v !== 1) migrated.v = 1;
+  var payload = '';
+  try {
+    delete migrated._chk;
+    var body = JSON.stringify(migrated);
+    migrated._chk = dmaxSaveChecksum(body);
+    payload = JSON.stringify(migrated);
+  } catch (ePack) {
+    return { ok: false, message: '存档备份卡内容无法打包，本机存档没有变化' };
+  }
+  var lv = Math.max(1, Math.floor(Number(migrated.mainLevel) || 1));
+  var wave = Math.max(1, Math.floor(Number(migrated.wave) || 1));
+  var best = Math.max(wave, Math.floor(Number(migrated.maxWaveReached) || 0));
+  var gold = Math.max(0, Math.round(Number(migrated.gold) || 0));
+  var backupId = String(meta.id || dmaxSaveChecksum(token)).slice(0, 8);
+  var createdAt = Math.max(0, Math.floor(Number(meta.createdAt) || 0));
+  return {
+    ok: true,
+    migrated: migrated,
+    payload: payload,
+    summary: '等级 Lv.' + lv + ' · 当前第 ' + wave + ' 波 · 历史最高 ' + best + ' 波 · 金币 ' + gold,
+    backupId: backupId,
+    createdAt: createdAt,
+    target: {
+      lv: lv,
+      wave: wave,
+      best: best,
+      gold: gold,
+      rebirthCount: Math.max(0, Math.floor(Number(migrated.rebirthCount) || 0))
+    }
+  };
+};
+
+// 导入前自动留底的那份本机存档：可反悔一次，换回刚被覆盖的进度。
+Game.prototype.preparePreviousImportRestore = function() {
+  var raw = null, at = 0;
+  try {
+    raw = localStorage.getItem('gujiyouxi_egret_pre_import');
+    at = Number(localStorage.getItem('gujiyouxi_egret_pre_import_at') || 0);
+  } catch (eRead) {}
+  if (!raw) return { ok: false };
+  var obj = null;
+  try { obj = JSON.parse(raw); } catch (eJson) { return { ok: false }; }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { ok: false };
+  try {
+    if (obj._chk !== undefined && !this.saveChecksumOk(raw)) return { ok: false };
+  } catch (eChk) { return { ok: false }; }
+  var migrated = null;
+  try { migrated = this.migrateSave(obj); } catch (eMig) { migrated = null; }
+  if (!migrated || typeof migrated !== 'object' || Array.isArray(migrated)) return { ok: false };
+  if (migrated.v !== 1) migrated.v = 1;
+  var payload = '';
+  try {
+    delete migrated._chk;
+    var body = JSON.stringify(migrated);
+    migrated._chk = dmaxSaveChecksum(body);
+    payload = JSON.stringify(migrated);
+  } catch (ePack) { return { ok: false }; }
+  var lv = Math.max(1, Math.floor(Number(migrated.mainLevel) || 1));
+  var wave = Math.max(1, Math.floor(Number(migrated.wave) || 1));
+  var best = Math.max(wave, Math.floor(Number(migrated.maxWaveReached) || 0));
+  var gold = Math.max(0, Math.round(Number(migrated.gold) || 0));
+  return {
+    ok: true,
+    migrated: migrated,
+    payload: payload,
+    undo: true,
+    createdAt: isFinite(at) ? Math.max(0, Math.floor(at)) : 0,
+    summary: '等级 Lv.' + lv + ' · 当前第 ' + wave + ' 波 · 历史最高 ' + best + ' 波 · 金币 ' + gold,
+    target: {
+      lv: lv,
+      wave: wave,
+      best: best,
+      gold: gold,
+      rebirthCount: Math.max(0, Math.floor(Number(migrated.rebirthCount) || 0))
+    }
+  };
+};
+
+Game.prototype.applyPreparedShareBackupImport = function(prepared, options) {
+  if (!prepared || !prepared.ok || typeof prepared.payload !== 'string' || !prepared.payload) {
+    return { ok: false, message: '没有可导入的存档备份' };
+  }
+  options = options || {};
+  var isUndo = !!options.undo;
+  var self = this;
+  var keys = ['gujiyouxi_egret', 'gujiyouxi_egret_time', 'gujiyouxi_egret_bak',
+    'gujiyouxi_music_mute', 'gujiyouxi_sfx_mute', 'gujiyouxi_detail_mode'];
+  var before = {};
+  for (var ki = 0; ki < keys.length; ki++) {
+    try { before[keys[ki]] = localStorage.getItem(keys[ki]); } catch (eRead) { before[keys[ki]] = null; }
+  }
+  if (!isUndo) {
+    try {
+      if (before.gujiyouxi_egret) localStorage.setItem('gujiyouxi_egret_pre_import', before.gujiyouxi_egret);
+      localStorage.setItem('gujiyouxi_egret_pre_import_at', String(Date.now()));
+    } catch (ePre) {}
+  }
+  var rememberedLastSession = this.lastSession;
+  try {
+    var d = prepared.migrated;
+    localStorage.setItem('gujiyouxi_egret', prepared.payload);
+    localStorage.setItem('gujiyouxi_egret_time', Date.now().toString());
+    localStorage.setItem('gujiyouxi_egret_bak', prepared.payload);
+    localStorage.setItem('gujiyouxi_music_mute', d.musicMuted ? '1' : '0');
+    localStorage.setItem('gujiyouxi_sfx_mute', d.sfxMuted ? '1' : '0');
+    localStorage.setItem('gujiyouxi_detail_mode', d.detailMode === false ? '0' : '1');
+    this.loadGame();
+    this.lastSession = rememberedLastSession;
+    this.resetTransientState();
+    this.saveGame();
+    try { this.updateUI(); } catch (eUI) {}
+    try { this.spawnWave(); } catch (eWave) {}
+    if (isUndo) {
+      try {
+        localStorage.removeItem('gujiyouxi_egret_pre_import');
+        localStorage.removeItem('gujiyouxi_egret_pre_import_at');
+      } catch (eClearUndo) {}
+    } else if (prepared.backupId) {
+      try {
+        var stageStore = this.readSaveBackupStage();
+        if (stageStore && Object.prototype.hasOwnProperty.call(stageStore, prepared.backupId)) {
+          delete stageStore[prepared.backupId];
+          this.writeSaveBackupStage(stageStore);
+        }
+      } catch (eClearStage) {}
+    }
+    return { ok: true, message: isUndo ? '已撤销上次导入，进度已恢复' : '存档备份已导入，进度已恢复' };
+  } catch (eApply) {
+    try {
+      for (var ri = 0; ri < keys.length; ri++) {
+        var k = keys[ri], v = before[k];
+        if (v === null || v === undefined) localStorage.removeItem(k);
+        else localStorage.setItem(k, v);
+      }
+    } catch (eRestore) {}
+    try {
+      this.lastSession = rememberedLastSession;
+      this.loadGame();
+      try { this.updateUI(); } catch (eUI2) {}
+    } catch (eReload) {}
+    return { ok: false, message: '导入失败，已恢复导入前的本机存档' };
+  }
+};
+
+Game.prototype.openShareBackupImportConfirm = function(prepared, options) {
+  if (!prepared || !prepared.ok) {
+    try { this.showToast('没有可导入的存档备份'); } catch (e0) {}
+    return;
+  }
+  options = options || {};
+  var self = this;
+  var isUndo = !!options.undo;
+  var overlay = this.createPanelOverlay({ name: 'saveBackupImportConfirm', dismissible: false });
+  var closed = false;
+  var onBack = function() {
+    if (options.onBack) {
+      try { options.onBack.call(self); } catch (eBack) {}
+    } else {
+      try { self.closePanel(); } catch (eClose) {}
+    }
+  };
+  function leave() {
+    if (closed) return;
+    closed = true;
+    try { if (typeof options.onClosed === 'function') options.onClosed.call(self, 'cancel'); } catch (eC) {}
+    onBack();
+  }
+  var panel = this.addPanelContent(overlay, {
+    wallet: false,
+    backText: options.backText || '返回',
+    onBack: leave
+  });
+  this.setPanelContentHeight(panel, 356);
+
+  function finishSuccess() {
+    if (closed) return;
+    closed = true;
+    try { if (typeof options.onClosed === 'function') options.onClosed.call(self, 'success'); } catch (eC2) {}
+    try { self.closePanel(); } catch (eClose2) {}
+  }
+
+  var t = prepared.target || {};
+  if (!t.lv) t = {
+    lv: Math.max(1, Math.floor(Number(prepared.migrated && prepared.migrated.mainLevel) || 1)),
+    wave: Math.max(1, Math.floor(Number(prepared.migrated && prepared.migrated.wave) || 1)),
+    best: Math.max(1, Math.floor(Number(prepared.migrated && prepared.migrated.maxWaveReached) || 0)),
+    gold: Math.max(0, Math.round(Number(prepared.migrated && prepared.migrated.gold) || 0)),
+    rebirthCount: Math.max(0, Math.floor(Number(prepared.migrated && prepared.migrated.rebirthCount) || 0))
+  };
+  var cur = {
+    lv: Math.max(1, Math.floor(Number(self.mainLevel) || 1)),
+    wave: Math.max(1, Math.floor(Number(self.wave) || 1)),
+    best: Math.max(1, Math.floor(Number(self.maxWaveReached) || 0)),
+    gold: Math.max(0, Math.round(Number(self.gold) || 0)),
+    rebirthCount: Math.max(0, Math.floor(Number(self.rebirthCount) || 0))
+  };
+  var rollback = !isUndo && (t.best < cur.best || t.lv < cur.lv);
+  var timeFull = prepared.createdAt ? dmaxFormatBackupTime(prepared.createdAt, true) : '';
+
+  var title = new eui.Label();
+  // 标题要和左上角返回键留出安全距离：保持在 8 个字以内，居中不压返回键。
+  title.text = isUndo ? '确认撤销导入？' : '确认导入备份卡？';
+  title.size = 20; title.textColor = 0xffffff;
+  title.horizontalCenter = 0; title.top = 12;
+  panel.addChild(title);
+
+  var meta = new eui.Label();
+  if (isUndo) {
+    meta.text = '导入前自动留底' + (timeFull ? (' · ' + timeFull) : '');
+  } else {
+    meta.text = timeFull ? ('备份时间 ' + timeFull) : '备份时间未记录';
+  }
+  meta.size = 12; meta.textColor = THEME.textGold; meta.textAlign = 'center';
+  meta.x = panel._contentX; meta.y = 44; meta.width = panel._contentW; meta.height = 18;
+  panel.addChild(meta);
+
+  var box = new eui.Rect();
+  box.width = panel._contentW; box.height = 84;
+  box.x = panel._contentX; box.y = 70;
+  box.fillColor = 0x151038; box.ellipseWidth = 12; box.ellipseHeight = 12;
+  box.strokeColor = isUndo ? THEME.sky : THEME.strokeGold;
+  box.strokeWeight = 1; box.strokeAlpha = 0.56;
+  panel.addChild(box);
+  var cap = new eui.Label();
+  cap.text = isUndo ? '将恢复到导入前的本机进度' : '这份备份卡里的进度';
+  cap.size = 12; cap.bold = true; cap.textColor = isUndo ? THEME.sky : THEME.textGold;
+  cap.x = panel._contentX + 12; cap.y = 78; cap.width = panel._contentW - 24; cap.height = 16;
+  panel.addChild(cap);
+  var mainSum = new eui.Label();
+  mainSum.text = 'Lv.' + t.lv + ' · 当前第 ' + t.wave + ' 波 · 最高 ' + t.best + ' 波';
+  mainSum.size = 16; mainSum.bold = true; mainSum.textColor = THEME.textMain;
+  mainSum.x = panel._contentX + 12; mainSum.y = 101; mainSum.width = panel._contentW - 24; mainSum.height = 22;
+  panel.addChild(mainSum);
+  var subSum = new eui.Label();
+  subSum.text = '金币 ' + dmaxFormatBackupNumber(t.gold) + ' · 转生 ' + t.rebirthCount + ' 次';
+  subSum.size = 12; subSum.textColor = THEME.textMain;
+  subSum.x = panel._contentX + 12; subSum.y = 127; subSum.width = panel._contentW - 24; subSum.height = 18;
+  panel.addChild(subSum);
+
+  var curLb = new eui.Label();
+  curLb.text = '当前本机：Lv.' + cur.lv + ' · 第 ' + cur.wave + ' 波 · 最高 ' + cur.best + ' 波\n' +
+    '金币 ' + dmaxFormatBackupNumber(cur.gold) + ' · 转生 ' + cur.rebirthCount + ' 次';
+  curLb.size = 12; curLb.textColor = THEME.textDim; curLb.lineSpacing = 4; curLb.wordWrap = true;
+  curLb.x = panel._contentX; curLb.y = 164; curLb.width = panel._contentW; curLb.height = 38;
+  panel.addChild(curLb);
+
+  var warn = new eui.Label();
+  if (isUndo) {
+    warn.text = '⚠ 恢复后会用导入前的存档覆盖当前进度。\n' +
+      '撤销完成后，这份自动留底会被清除。\n' +
+      '请先核对上面的等级、波次和金币。';
+  } else {
+    var warnHead = rollback
+      ? '⚠ 这份备份低于当前进度，导入后会回退。'
+      : '⚠ 导入会覆盖当前进度，之后的进度不保留。';
+    warn.text = warnHead + '\n' +
+      '导入前会自动留底，可在「存档备份卡」页撤销。\n' +
+      '若不是你自己保存的备份卡，请点取消，不要导入。';
+  }
+  warn.size = 12; warn.textColor = 0xffc6a0; warn.lineSpacing = 4; warn.wordWrap = true;
+  warn.x = panel._contentX; warn.y = 212; warn.width = panel._contentW; warn.height = 68;
+  panel.addChild(warn);
+
+  var cancelBtn = this.createButton('取消', 0x3a3358, 108, 34, function() {
+    leave();
+  }, self);
+  cancelBtn.name = 'saveBackupImportCancelBtn';
+  cancelBtn.x = panel._contentX; cancelBtn.y = 294;
+  panel.addChild(cancelBtn);
+
+  var okBtn = this.createButton(isUndo ? '确认撤销导入' : '确认覆盖并导入', 0x2f7d5b, panel._contentW - 118, 34, function() {
+    var res = self.applyPreparedShareBackupImport(prepared, { undo: isUndo });
+    if (res.ok) {
+      finishSuccess();
+      self.showToast(res.message || (isUndo ? '已撤销上次导入' : '存档备份已导入，进度已恢复'));
+    } else {
+      self.showToast(res.message || '操作失败，本机存档没有变化');
+    }
+  }, self);
+  okBtn.name = 'saveBackupImportConfirmBtn';
+  okBtn.x = panel._contentX + 118; okBtn.y = 294;
+  panel.addChild(okBtn);
+};
+
+Game.prototype.readSaveBackupStage = function() {
+  if (!this._saveBackupStageMem) this._saveBackupStageMem = {};
+  try {
+    var raw = localStorage.getItem(DMAX_BACKUP_STAGE_KEY);
+    if (raw) {
+      var got = JSON.parse(raw);
+      if (got && typeof got === 'object' && !Array.isArray(got)) this._saveBackupStageMem = got;
+    }
+  } catch (e) {}
+  return this._saveBackupStageMem;
+};
+
+Game.prototype.writeSaveBackupStage = function(store) {
+  this._saveBackupStageMem = (store && typeof store === 'object') ? store : {};
+  try { localStorage.setItem(DMAX_BACKUP_STAGE_KEY, JSON.stringify(this._saveBackupStageMem)); } catch (e) {}
+};
+
+Game.prototype.handleSaveBackupArrival = function(explicitQuery) {
+  if (!this._bootReady) return null;
+  var q = explicitQuery;
+  if (!q) {
+    try {
+      if (typeof wx !== 'undefined' && wx && typeof wx.getLaunchOptionsSync === 'function') {
+        var o = wx.getLaunchOptionsSync();
+        q = o && o.query;
+      }
+    } catch (e0) {}
+  }
+  if (!q) {
+    try { if (typeof window !== 'undefined' && window && window.location) q = window.location.search; } catch (e1) {}
+  }
+  if (!q) return null;
+  var rawSig = '';
+  try { rawSig = (typeof q === 'string') ? q : JSON.stringify(q); } catch (eSig) { rawSig = String(q); }
+  var now = Date.now();
+  if (this._lastBackupRawQuery === rawSig && this._lastBackupRawAt &&
+      (now - this._lastBackupRawAt) < 1500) return null;
+  this._lastBackupRawQuery = rawSig;
+  this._lastBackupRawAt = now;
+  var p = this.parseShareQuery(q);
+  if (p.from !== DMAX_BACKUP_QUERY_FROM) return null;
+  if (this._backupImportPromptOpen) return null;
+  if (String(p.v || '') !== DMAX_BACKUP_QUERY_VERSION) {
+    try { this.showToast('存档备份卡版本不受支持，请更新游戏后再试'); } catch (e2) {}
+    return { ok: false, reason: 'version' };
+  }
+  var id = String(p.id || '');
+  var total = Math.floor(Number(p.n));
+  var partNo = Math.floor(Number(p.p));
+  var d = String(p.d || '');
+  var createdAt = 0;
+  try {
+    var tRaw = String(p.t || '');
+    if (/^[0-9a-zA-Z]{1,12}$/.test(tRaw)) {
+      var tVal = parseInt(tRaw, 36);
+      if (isFinite(tVal) && tVal > 0 && tVal < 4102444800000) createdAt = Math.floor(tVal);
+    }
+  } catch (eTime) {}
+  var validId = /^[A-Za-z0-9_-]{1,24}$/.test(id);
+  var validD = !!d && d.length <= DMAX_BACKUP_PART_CHARS && !/[^A-Za-z0-9_-]/.test(d);
+  if (!validId || !(total >= 1 && total <= DMAX_BACKUP_MAX_PARTS) ||
+      !(partNo >= 1 && partNo <= total) || !validD) {
+    try { this.showToast('存档备份卡格式无效，本机存档没有变化'); } catch (e3) {}
+    return { ok: false, reason: 'format' };
+  }
+  var token = d;
+  if (total > 1) {
+    var store = this.readSaveBackupStage();
+    var rec = store[id];
+    if (!rec || rec.n !== total) rec = { n: total, parts: {}, at: now };
+    if (!rec.parts || typeof rec.parts !== 'object') rec.parts = {};
+    rec.parts[String(partNo)] = d;
+    rec.at = now;
+    store[id] = rec;
+    // 只保留最近 5 组未完成的分卡暂存，避免无限增长。
+    var ids = Object.keys(store);
+    var aged = [];
+    for (var si = 0; si < ids.length; si++) {
+      var key = ids[si], rr = store[key];
+      if (!rr || typeof rr !== 'object' || !rr.parts || !rr.n ||
+          (now - Number(rr.at || 0)) > 7 * 24 * 3600 * 1000) {
+        delete store[key];
+      } else aged.push(key);
+    }
+    aged.sort(function(a, b) { return Number(store[b].at || 0) - Number(store[a].at || 0); });
+    for (var xi = 5; xi < aged.length; xi++) delete store[aged[xi]];
+    var gotCount = 0;
+    var joined = [];
+    var missing = [];
+    for (var i = 1; i <= total; i++) {
+      var chunk = rec.parts[String(i)];
+      if (chunk) { gotCount++; joined.push(chunk); }
+      else missing.push(i);
+    }
+    this.writeSaveBackupStage(store);
+    if (gotCount < total) {
+      try {
+        this.showToast('已收到 ' + gotCount + '/' + total + ' 张，还差第 ' + missing.join('、') + ' 张备份卡');
+      } catch (eToast) {}
+      return { ok: false, partial: true, got: gotCount, total: total, missing: missing };
+    }
+    token = joined.join('');
+    // 完成的分卡暂存先保留：取消导入后，再点其中任意一张即可重新弹出确认。
+  }
+  var tokenSig = id + ':' + total + ':' + dmaxSaveChecksum(token);
+  if (this._backupAppliedTokens && this._backupAppliedTokens[tokenSig]) return null;
+  var prep = this.prepareShareBackupImport(token, { id: id, createdAt: createdAt });
+  if (!prep.ok) {
+    if (total > 1) {
+      try {
+        var badStore = this.readSaveBackupStage();
+        if (badStore && badStore[id]) {
+          delete badStore[id];
+          this.writeSaveBackupStage(badStore);
+        }
+      } catch (ePurgeBad) {}
+    }
+    try { this.showToast(prep.message || '存档备份卡无效，本机存档没有变化'); } catch (e4) {}
+    return prep;
+  }
+  this._backupImportPromptOpen = true;
+  var self = this;
+  this.openShareBackupImportConfirm(prep, {
+    backText: '返回',
+    onClosed: function(outcome) {
+      self._backupImportPromptOpen = false;
+      self._lastBackupRawQuery = '';
+      self._lastBackupRawAt = 0;
+      if (outcome === 'success') {
+        if (!self._backupAppliedTokens) self._backupAppliedTokens = {};
+        self._backupAppliedTokens[tokenSig] = true;
+      }
+    }
+  });
+  return { ok: true, total: total, prepared: prep };
 };
 
 
